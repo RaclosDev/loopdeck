@@ -181,7 +181,7 @@ public class PasswordResetService {
     }
 
     /** Purga diaria de enlaces caducados. */
-    @Scheduled(cron = "0 40 4 * * *", zone = "UTC")
+    @Scheduled(cron = "0 1 4 * * *", zone = "Europe/Madrid")
     public void purgeExpired() {
         Integer deleted = transactions.execute(status -> tokenRepository.deleteExpiredBefore(Instant.now()));
         if (deleted != null && deleted > 0) {

@@ -29,8 +29,11 @@ public class SiblingBurying {
         return cards.burySiblings(noteId, cardId, now);
     }
 
-    /** Devuelve las enterradas antes del inicio del día de estudio actual. Se revisa cada hora. */
-    @Scheduled(cron = "0 5 * * * *")
+    /**
+     * Devuelve las enterradas antes del inicio del día de estudio actual. Corre una vez al día, al empezar el día
+     * de estudio y junto a las demás purgas, para despertar la base de datos (Neon) una sola vez al día.
+     */
+    @Scheduled(cron = "0 0 4 * * *", zone = "${loopdeck.study.zone:Europe/Madrid}")
     @Transactional
     public int unburyForNewStudyDay() {
         return unburyForNewStudyDay(Instant.now());

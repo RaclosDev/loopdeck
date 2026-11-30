@@ -108,7 +108,7 @@ public class RefreshTokenService {
     }
 
     /** Purga diaria de sesiones caducadas para que la tabla no crezca sin límite. */
-    @Scheduled(cron = "0 30 4 * * *", zone = "UTC")
+    @Scheduled(cron = "0 1 4 * * *", zone = "Europe/Madrid")
     @Transactional
     public void purgeExpired() {
         int deleted = refreshTokenRepository.deleteExpiredBefore(Instant.now());
