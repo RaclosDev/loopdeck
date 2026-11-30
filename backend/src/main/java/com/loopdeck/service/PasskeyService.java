@@ -205,7 +205,7 @@ public class PasskeyService {
     }
 
     /** Retos que nadie llegó a completar. */
-    @Scheduled(cron = "0 40 4 * * *", zone = "UTC")
+    @Scheduled(cron = "0 1 4 * * *", zone = "Europe/Madrid")
     @Transactional
     public void purgeExpiredChallenges() {
         int removed = challengeRepository.deleteExpired(Instant.now());
