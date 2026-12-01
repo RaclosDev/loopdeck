@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#0F172A",
   "backgroundColor": "#E6DFCF",
   "enableNotifications": false,
-  "startUrl": "/?app=android&login=nativo&version=1",
+  "startUrl": "/?app=android&login=nativo&version=2",
   "iconUrl": "https://loopdeck.raclos.es/loopdeck-deck-512.png",
   "maskableIconUrl": "https://loopdeck.raclos.es/loopdeck-deck-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
@@ -20,8 +20,8 @@
     "path": "./loopdeck-upload.keystore",
     "alias": "loopdeck-upload"
   },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "appVersionName": "1.0.1",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://loopdeck.raclos.es/manifest.json",
@@ -30,7 +30,7 @@
   "alphaDependencies": {
     "enabled": false
   },
-  "enableSiteSettingsShortcut": false,
+  "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://loopdeck.raclos.es/",
@@ -40,5 +40,5 @@
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "displayOverride": [],
-  "appVersion": "1.0.0"
+  "appVersion": "1.0.1"
 }

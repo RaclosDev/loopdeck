@@ -130,12 +130,18 @@ Hecho el 1 de diciembre de 2026 en la cuenta de desarrollador RaclosDEV:
   contraseña: la pones tú en Play Console (_Contenido de la app_ → _Datos de inicio de sesión_) y
   la cuenta tiene que existir en LoopDeck con correo y contraseña y algún mazo.
 - **Prueba cerrada «Alpha»** — 178 países, testers del grupo `porrapp-testers@googlegroups.com`
-  (el mismo de PorrApp, Ascension y la cartera), versión 1 (1.0.0) guardada. Falta pulsar
-  _Enviar cambios a revisión_ en _Resumen de publicación_.
+  (el mismo de PorrApp, Ascension y la cartera). La versión 1 (1.0.0) se cerraba al abrirla (ver
+  abajo); la sustituye la 2 (1.0.1). Falta pulsar _Enviar cambios a revisión_ en _Resumen de
+  publicación_.
 - **Google Cloud** (proyecto `498045926443`, «MiPorra», consentimiento en producción) — cuatro
   clientes OAuth Android para `es.raclos.loopdeck.twa`, uno por SHA-1: Play clásica, poscuántica,
   original y clave de subida. No hay que copiar sus ids en ningún sitio.
 - **Firebase** — no hace falta: LoopDeck no tiene avisos.
+
+> **`enableSiteSettingsShortcut` tiene que estar a `true`** en `twa-manifest.json`. Con `false`
+> Bubblewrap no declara `ManageDataLauncherActivity` en el manifiesto, pero el `LauncherActivity`
+> de androidbrowserhelper la sigue usando y la app se cierra al abrirla
+> (`Component class … does not exist`). Le pasó a la versión 1.
 
 ## Pasos manuales pendientes
 
