@@ -68,8 +68,18 @@ public class AccountService {
         this.entityManager = entityManager;
     }
 
-    public record AccountInfo(String id, String email, String name, boolean googleLinked, boolean hasPassword, Instant createdAt) {}
+    public record AccountInfo(String id, String email, String name, boolean googleLinked, boolean hasPassword, Instant createdAt,
+                              Integer androidAppVersion, Instant androidAppSeenAt) {}
     public record DocumentInfo(String deckId, String fileName, String contentType) {}
+
+    /**
+     * Apunta en la cuenta con qué versión de la app de Android de Google Play se ha abierto por última vez:
+     * así se sabe quién la tiene instalada y quién no la ha actualizado.
+     */
+    @Transactional
+    public void recordAndroidAppVersion(String userId, int version) {
+        userRepository.recordAndroidAppVersion(userId, version, Instant.now());
+    }
 
     /** Falla con {@link IllegalArgumentException} si la cuenta no existe. Se llama antes de empezar a escribir. */
     @Transactional(readOnly = true)
@@ -108,7 +118,8 @@ public class AccountService {
         List<Deck> decks = deckRepository.findByUserIdOrderByNameAsc(userId);
         List<String> deckIds = decks.stream().map(Deck::getId).toList();
         AccountInfo account = new AccountInfo(user.getId(), user.getEmail(), user.getName(),
-                user.getGoogleId() != null, user.getPasswordHash() != null, user.getCreatedAt());
+                user.getGoogleId() != null, user.getPasswordHash() != null, user.getCreatedAt(),
+                user.getAndroidAppVersion(), user.getAndroidAppSeenAt());
 
         try (JsonGenerator json = objectMapper.createGenerator(out)) {
             json.writeStartObject();

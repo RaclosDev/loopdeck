@@ -17,6 +17,13 @@ import { requestReload } from './lib/reloadGuard';
 
 import { applyThemeColor } from './utils/colorHelper';
 import { EMBED } from './demo/mode';
+import { rememberAndroidApp } from './services/androidApp';
+import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
+
+// App de Google Play: recordar que la web va dentro de ella y recoger, antes de pintar, lo que
+// devuelva el selector de cuentas nativo (va en el fragmento de la URL).
+rememberAndroidApp();
+initAndroidGoogleSignIn();
 
 // Initialize theme before rendering to avoid FOUC
 const savedColor = localStorage.getItem('loopdeck_custom_color');

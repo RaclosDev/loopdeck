@@ -1,0 +1,13 @@
+# Bubblewrap genera aquí el proyecto Gradle a partir de twa-manifest.json: se rehace con
+# `bubblewrap update`, así que solo se guardan la configuración, las instrucciones, el código
+# nativo propio y los materiales de la ficha de Google Play. La clave de subida
+# (loopdeck-upload.keystore), sus contraseñas (.claves-firma) y los .aab/.apk quedan fuera.
+*
+!.gitignore
+!twa-manifest.json
+!README.md
+!build-native.ps1
+!native-login/
+!native-login/**
+!store/
+!store/**

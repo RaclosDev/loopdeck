@@ -97,6 +97,10 @@ export const accountApi = {
   logoutEverywhere: async (): Promise<void> => {
     await api.delete('/users/me/sessions');
   },
+  /** Apunta en la cuenta con qué versión (versionCode) de la app de Android se está usando. */
+  recordAndroidAppVersion: async (version: number): Promise<void> => {
+    await api.put('/users/me/android-app', { version });
+  },
 };
 
 /**

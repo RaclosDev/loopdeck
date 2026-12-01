@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AUTH_PATHS } from '../../lib/authRedirect';
+import { isAndroidApp } from '../../services/androidApp';
 
 const SECTIONS = [
   { href: '#como-funciona', label: 'Cómo funciona' },
@@ -9,18 +10,36 @@ const SECTIONS = [
 /**
  * Cabecera de las páginas públicas, la misma que en Ascension y PorrApp: marca a la izquierda,
  * secciones y «Demo» en medio, «Iniciar sesión» a la derecha. En /login y /registro, solo «← Volver».
+ *
+ * En la app de Google Play no hay portada: la marca no enlaza a ningún sitio y «← Volver» lleva a
+ * donde diga `backTo` (o no aparece si es `null`).
  */
-export default function PublicHeader({ auth = false }: { auth?: boolean }) {
+export default function PublicHeader({
+  auth = false,
+  backTo = '/',
+}: {
+  auth?: boolean;
+  backTo?: string | null;
+}) {
+  const app = isAndroidApp();
   return (
     <header className="fam-container fam-header">
-      <Link className="fam-brand" to="/" aria-label="LoopDeck, inicio">
-        <span>LoopDeck</span>
-      </Link>
+      {app ? (
+        <span className="fam-brand">
+          <span>LoopDeck</span>
+        </span>
+      ) : (
+        <Link className="fam-brand" to="/" aria-label="LoopDeck, inicio">
+          <span>LoopDeck</span>
+        </Link>
+      )}
       <div className="fam-header__end">
         {auth ? (
-          <Link className="fam-navlink" to="/">
-            ← Volver
-          </Link>
+          backTo && (
+            <Link className="fam-navlink" to={backTo}>
+              ← Volver
+            </Link>
+          )
         ) : (
           <>
             <nav className="fam-nav" aria-label="Secciones">

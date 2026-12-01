@@ -10,6 +10,11 @@ for (const [name, paths, expected] of [
   ["documentation", ["README.md", "docs/plan.md", "AGENTS.md"], none],
   ["empty diff", [], none],
   [
+    "Google Play app",
+    ["android/twa-manifest.json", "android/store/ficha.md"],
+    none,
+  ],
+  [
     "frontend UI",
     ["frontend/src/pages/Study.tsx"],
     { ...none, frontend: true },

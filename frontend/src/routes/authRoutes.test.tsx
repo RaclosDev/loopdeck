@@ -8,6 +8,7 @@ vi.mock('../pages/LoginPage', () => ({ default: () => <h1>Entrar</h1> }));
 vi.mock('../pages/RegisterPage', () => ({ default: () => <h1>Registro</h1> }));
 vi.mock('../pages/ForgotPasswordPage', () => ({ default: () => <h1>Recuperar</h1> }));
 vi.mock('../pages/ResetPasswordPage', () => ({ default: () => <h1>Nueva contraseña</h1> }));
+vi.mock('../pages/PrivacyPage', () => ({ default: () => <h1>Privacidad</h1> }));
 
 function Where() {
   const { pathname, search } = useLocation();
@@ -29,9 +30,21 @@ describe('public routes', () => {
     ['/registro', 'Registro'],
     ['/recuperar', 'Recuperar'],
     ['/reset-password?token=abc', 'Nueva contraseña'],
+    ['/privacidad', 'Privacidad'],
   ])('%s renders its own page', (path, heading) => {
     renderAt(path);
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
+  it('inside the Google Play app the root opens sign-in instead of the landing page', () => {
+    sessionStorage.setItem('loopdeck:android-app', '1');
+    try {
+      renderAt('/');
+      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Portada' })).not.toBeInTheDocument();
+    } finally {
+      sessionStorage.clear();
+    }
   });
 
   it('sends a private route to /login remembering where to go back', () => {

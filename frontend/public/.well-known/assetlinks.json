@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "es.raclos.loopdeck.twa",
+      "sha256_cert_fingerprints": [
+        "E6:55:7F:27:52:84:88:A2:09:C7:4E:7D:57:5E:94:5E:F6:18:C2:57:D5:EF:B7:8F:9B:36:78:45:E4:B0:9F:FE"
+      ]
+    }
+  }
+]

@@ -55,6 +55,25 @@ class UserControllerTest {
     }
 
     @Test
+    void theAndroidAppVersionIsRecordedOnTheTokensAccount() throws Exception {
+        mockMvc.perform(put("/api/users/me/android-app").principal(user()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":3}"))
+                .andExpect(status().isNoContent());
+
+        verify(accountService).recordAndroidAppVersion("u1", 3);
+    }
+
+    @Test
+    void anInvalidAndroidAppVersionIsRejected() throws Exception {
+        for (String body : new String[]{"{\"version\":0}", "{\"version\":100001}", "{}"}) {
+            mockMvc.perform(put("/api/users/me/android-app").principal(user()).contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(accountService, never()).recordAndroidAppVersion(any(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
     void logoutEverywhereRevokesEveryTokenAndClearsTheCookie() throws Exception {
         mockMvc.perform(delete("/api/users/me/sessions").principal(user()))
                 .andExpect(status().isNoContent())

@@ -37,6 +37,16 @@ class DataIntegrityIntegrationTest {
     @AfterEach void cleanUsers() {
         for (String user : List.of(owner, other)) jdbc.update("DELETE FROM users WHERE id = ?", user);
     }
+    @Test void theAndroidAppVersionIsRecordedOnlyOnItsOwnAccountAndExported() throws Exception {
+        accounts.recordAndroidAppVersion(owner, 3);
+        assertEquals(3, jdbc.queryForObject("SELECT android_app_version FROM users WHERE id=?", Integer.class, owner));
+        assertNotNull(jdbc.queryForObject("SELECT android_app_seen_at FROM users WHERE id=?", java.sql.Timestamp.class, owner));
+        assertNull(jdbc.queryForObject("SELECT android_app_version FROM users WHERE id=?", Integer.class, other));
+
+        var out = new java.io.ByteArrayOutputStream();
+        accounts.exportTo(owner, out);
+        assertTrue(out.toString(java.nio.charset.StandardCharsets.UTF_8).contains("\"androidAppVersion\":3"));
+    }
     Deck deck(String user) { return decks.createDeck(user, new DeckService.CreateDeckRequest("Mazo", "", null)); }
     @Test void preparationIsBoundedPerDeckOwnedOrderedAndExpiresAtNextDue() {
         var first = deck(owner); var second = deck(owner); var foreign = deck(other);
