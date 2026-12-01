@@ -39,7 +39,7 @@ selector falla, la web vuelve al botón de Google de siempre.
 
 El token se pide para el cliente OAuth **web** de LoopDeck
 (`498045926443-f4bj…apps.googleusercontent.com`), así que el backend lo valida como siempre. Para
-que Google reconozca la app hace falta además un cliente OAuth **Android** (ver pasos manuales).
+que Google reconozca la app hay además clientes OAuth **Android**, uno por huella SHA-1 (ver más abajo).
 
 ## Generar el paquete
 
@@ -94,15 +94,20 @@ Huellas de la clave de subida:
 ## Verificar el dominio (Digital Asset Links)
 
 Sin esto la app muestra la barra de direcciones de Chrome. `frontend/public/.well-known/assetlinks.json`
-ya lleva la huella SHA-256 de la clave de subida (sirve para los `.apk` instalados a mano). Falta la
-de Play:
+lleva las huellas SHA-256 de las tres claves de firma de apps de Google Play (la clásica, la
+poscuántica y la original) y la de la clave de subida (para los `.apk` instalados a mano). Están en
+Play Console → _Protegida con Play_ → _Firma de aplicaciones_.
 
-1. En Play Console → _Integridad de la app_ → _Firma de apps_, copia la huella SHA-256 del
-   certificado de firma de apps de Google.
-2. Añádela a `sha256_cert_fingerprints` en `frontend/public/.well-known/assetlinks.json`, junto a
-   la que ya hay.
-3. Tras desplegar, comprueba que `https://loopdeck.raclos.es/.well-known/assetlinks.json` responde
-   con las dos.
+Huellas de la firma de apps de Google Play (app id 4973645671086365226):
+
+| Clave       | SHA-256                                                                                           | SHA-1                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Clásica     | `BB:32:A8:0C:CF:B8:9D:E2:E7:80:9A:7E:F3:D1:51:87:83:9A:B3:50:12:3C:31:C0:5F:EF:03:45:16:7B:51:15` | `AB:5C:C6:FE:82:05:B6:38:85:45:BA:DC:FE:BA:4F:26:A0:96:C9:4E` |
+| Poscuántica | `AE:1C:51:0E:82:98:E9:F0:27:CC:C7:78:86:0B:0E:50:FD:A7:92:82:1A:92:81:F7:70:EE:62:72:2D:18:88:E6` | `FA:C3:1C:68:1C:DB:97:44:29:C6:79:16:2A:9D:3A:32:13:2E:33:F6` |
+| Original    | `6B:21:E7:3B:B6:21:0A:1B:D9:0F:D8:B1:E5:4F:83:93:62:7F:E7:81:19:36:7C:7F:44:B6:23:C3:6B:DC:72:84` | `6E:29:87:0A:7A:86:3C:ED:06:17:AB:74:E9:FB:62:5B:4E:3F:87:2C` |
+
+Si Play cambia o añade una clave, añade su SHA-256 a `assetlinks.json` y su SHA-1 como cliente OAuth
+Android (ver abajo).
 
 ## Ficha de Google Play
 
@@ -112,27 +117,33 @@ contenido, seguridad de los datos, público objetivo, acceso a producción) en
 capturas reales de 1080 × 2160. La política de privacidad está en
 https://loopdeck.raclos.es/privacidad (`frontend/src/pages/PrivacyPage.tsx`).
 
+## Estado en Google Play y Google Cloud
+
+Hecho el 1 de diciembre de 2026 en la cuenta de desarrollador RaclosDEV:
+
+- **Play Console** — app «LoopDeck: flashcards y repaso» (id 4973645671086365226), gratuita, en
+  español, categoría Educación. Ficha con textos, icono, gráfico destacado y seis capturas.
+  _Contenido de la app_ completo: privacidad, sin anuncios, sin ID de publicidad, no gubernamental,
+  sin funciones financieras ni de salud, IARC (PEGI 3), público de 16-17 y 18+, seguridad de los
+  datos con la URL de borrado de cuenta.
+- **Datos de inicio de sesión** — cuenta de revisión `raclosdev+playreview@gmail.com`, sin
+  contraseña: la pones tú en Play Console (_Contenido de la app_ → _Datos de inicio de sesión_) y
+  la cuenta tiene que existir en LoopDeck con correo y contraseña y algún mazo.
+- **Prueba cerrada «Alpha»** — 178 países, testers del grupo `porrapp-testers@googlegroups.com`
+  (el mismo de PorrApp, Ascension y la cartera), versión 1 (1.0.0) guardada. Falta pulsar
+  _Enviar cambios a revisión_ en _Resumen de publicación_.
+- **Google Cloud** (proyecto `498045926443`, «MiPorra», consentimiento en producción) — cuatro
+  clientes OAuth Android para `es.raclos.loopdeck.twa`, uno por SHA-1: Play clásica, poscuántica,
+  original y clave de subida. No hay que copiar sus ids en ningún sitio.
+- **Firebase** — no hace falta: LoopDeck no tiene avisos.
+
 ## Pasos manuales pendientes
 
-Necesitan tu cuenta, así que no los hace nadie más:
-
-1. **Cliente OAuth Android** — en [Google Cloud Console](https://console.cloud.google.com/apis/credentials),
-   en el proyecto `498045926443` (el mismo del cliente web de LoopDeck y de PorrApp): _Crear
-   credenciales_ → _ID de cliente de OAuth_ → tipo **Android**, paquete `es.raclos.loopdeck.twa`,
-   huella SHA-1 de la clave de subida (arriba). Cuando Play dé la huella SHA-1 de la firma de apps
-   de Google (_Integridad de la app_ → _Firma de apps_), crea un segundo cliente Android igual con
-   ella: es la que llevan las instalaciones desde Play. No hay que copiar el id de esos clientes en
-   ningún sitio. Sin ellos el selector nativo falla y la app pasa al botón de Google de la web.
-2. **Firebase / `google-services.json`** — no hace falta: LoopDeck no tiene avisos.
-3. **Alta en Play Console** — _Crear app_ → nombre `LoopDeck: flashcards y repaso`, español
-   (España), app, gratuita. Rellena la ficha y el _Contenido de la app_ con `store/ficha.md`.
-   Crea antes una cuenta de prueba de LoopDeck (correo y contraseña) con algún mazo para las
-   instrucciones de _Acceso a la app_.
-4. **Prueba cerrada** — _Pruebas_ → _Prueba cerrada_ → crea la pista, añade como testers el
-   Google Group de PorrApp, sube `app-release-bundle.aab` (acepta Play App Signing) y envíala a
-   revisión. Comparte con los testers el enlace de inscripción. Las cuentas personales necesitan
-   12 testers durante 14 días seguidos antes de pedir producción.
-5. **Huella de Play en `assetlinks.json`** — el paso 1 de _Verificar el dominio_, en cuanto Play
-   muestre la firma de apps (al subir el primer `.aab`).
-6. **Acceso a producción** — pasados los 14 días, _Panel_ → _Solicitar acceso a producción_, con
+1. **Contraseña de la cuenta de revisión** — crea la cuenta en LoopDeck si no existe y pon su
+   contraseña en _Datos de inicio de sesión_.
+2. **Enviar a revisión** — _Resumen de publicación_ → _Enviar cambios a revisión_. Comparte con
+   los testers el enlace de inscripción (https://play.google.com/apps/testing/es.raclos.loopdeck.twa).
+   Las cuentas personales necesitan 12 testers apuntados durante 14 días seguidos antes de pedir
+   producción.
+3. **Acceso a producción** — pasados los 14 días, _Panel_ → _Solicitar acceso a producción_, con
    las respuestas preparadas en `store/ficha.md`.
