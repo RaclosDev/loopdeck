@@ -17,9 +17,12 @@ precacheAndRoute(self.__WB_MANIFEST);
 // Toda navegación (la raíz con `?v=3` de la PWA instalada, /decks/…, /study/…) recibe el index.html
 // precacheado: es una app de una sola página y sin esto no abre sin conexión. Se excluyen la API y
 // los archivos con extensión (sitemap, robots, imágenes…), que no son pantallas de la app.
+// También la demo: el portfolio la enmarca y solo la respuesta de /demo del servidor lo permite
+// (frame-ancestors); el index.html guardado trae las cabeceras de /index.html, que lo prohíben,
+// y en la segunda visita el marco se quedaba en «ha rechazado la conexión».
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
-    denylist: [/^\/api\//, /\/[^/?]+\.[^/]+$/],
+    denylist: [/^\/api\//, /^\/demo(\/|$)/, /\/[^/?]+\.[^/]+$/],
   }),
 );
 

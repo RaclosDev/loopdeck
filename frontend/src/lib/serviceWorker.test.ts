@@ -93,4 +93,9 @@ describe('service worker offline navigation', () => {
     for (const path of ['/api/decks', '/api/auth/refresh', '/robots.txt', '/assets/index-1.js'])
       expect(denied(path), path).toBe(true);
   });
+
+  it('serves the demo from the network, whose headers let the portfolio frame it', () => {
+    for (const path of ['/demo', '/demo/', '/demo/decks/d1']) expect(denied(path), path).toBe(true);
+    for (const path of ['/demos', '/demo-x']) expect(denied(path), path).toBe(false);
+  });
 });
