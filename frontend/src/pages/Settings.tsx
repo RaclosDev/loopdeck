@@ -81,15 +81,15 @@ export default function Settings() {
   // logout() borra lo local y espera a que el servidor anule la cookie; navegar antes la cortaría.
   const handleClearLocalData = async () => {
     await logout();
-    if (!DEMO) {
-      localStorage.clear();
-      await clearReviewOutbox();
-    }
+    if (DEMO) return; // logout() ya ha salido de la demo
+    localStorage.clear();
+    await clearReviewOutbox();
     window.location.href = '/';
   };
 
   const handleLogout = async () => {
     await logout();
+    if (DEMO) return; // logout() ya ha salido de la demo
     window.location.href = '/';
   };
 
