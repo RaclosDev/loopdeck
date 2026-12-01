@@ -35,4 +35,12 @@ public class User {
 
     @Column(name = "created_at")
     private Instant createdAt;
+
+    /** Versión (versionCode) de la app de Android con la que abrió la cuenta por última vez; null si nunca. */
+    @Column(name = "android_app_version")
+    private Integer androidAppVersion;
+
+    /** Cuándo abrió la cuenta por última vez desde la app de Android. */
+    @Column(name = "android_app_seen_at")
+    private Instant androidAppSeenAt;
 }

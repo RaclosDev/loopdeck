@@ -1,12 +1,23 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import {
+  nativeGoogleSignInAvailable,
+  onNativeGoogleResult,
+  startNativeGoogleSignIn,
+  takeNativeGoogleResult,
+} from '../services/androidGoogleSignIn';
 
 /** Google no pinta su botón a más de 400 px. */
 const GOOGLE_MAX_WIDTH = 400;
+/** Si el selector nativo no llega a abrirse, el botón vuelve a estar disponible. */
+const NATIVE_OPENING_MS = 4000;
 
 /**
  * El botón «Continuar con Google» de Google, incrustado al ancho de la tarjeta como en PorrApp y
  * Ascension: un solo clic abre la cuenta, sin diálogo intermedio.
+ *
+ * En la app de Google Play abre en su lugar el selector de cuentas nativo de Android
+ * (`services/androidGoogleSignIn`). Si ese selector falla en el móvil, se pasa al botón de la web.
  */
 export default function GoogleSignInButton({
   onCredential,
@@ -17,6 +28,7 @@ export default function GoogleSignInButton({
   const [width, setWidth] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [nativeGoogle, setNativeGoogle] = useState(nativeGoogleSignInAvailable);
 
   useLayoutEffect(() => {
     const row = rowRef.current;
@@ -45,33 +57,63 @@ export default function GoogleSignInButton({
     }
   };
 
+  // Lo que devuelve el selector nativo entra como el token del botón de la web.
+  const handleSuccessRef = useRef(handleSuccess);
+  useEffect(() => {
+    handleSuccessRef.current = handleSuccess;
+  });
+  useEffect(() => {
+    const consume = () => {
+      const result = takeNativeGoogleResult();
+      if (!result) return;
+      if ('credential' in result) {
+        void handleSuccessRef.current({ credential: result.credential });
+      } else if (result.error === 'unexpected') {
+        setError('No se ha podido comprobar el acceso con Google. Vuelve a intentarlo.');
+      } else {
+        setNativeGoogle(false);
+        setError(
+          result.error === 'unavailable'
+            ? 'El selector de cuentas de Google no está disponible en este móvil. Prueba otra vez.'
+            : 'No se ha podido entrar con Google. Vuelve a intentarlo.',
+        );
+      }
+    };
+    consume();
+    return onNativeGoogleResult(consume);
+  }, []);
+
   const googleWidth = Math.min(GOOGLE_MAX_WIDTH, width);
 
   return (
     <div ref={rowRef} className="flex w-full flex-col items-center gap-2" aria-busy={pending}>
-      <div className="fam-google">
-        {/* Nuestra cara (borde negro y sombra, como los demás botones); el botón de Google va encima,
+      {nativeGoogle ? (
+        <NativeGoogleButton disabled={pending} onStart={() => setError('')} />
+      ) : (
+        <div className="fam-google">
+          {/* Nuestra cara (borde negro y sombra, como los demás botones); el botón de Google va encima,
             casi transparente, y es el que recibe el clic. */}
-        <span className="fam-btn fam-btn--block fam-google__face" aria-hidden="true">
-          <GoogleLogo />
-          Continuar con Google
-        </span>
-        <div className="fam-google__hit">
-          <GoogleLogin
-            onSuccess={handleSuccess}
-            onError={() =>
-              setError('Inicio de sesión cancelado o fallido. Puedes volver a intentarlo.')
-            }
-            theme="outline"
-            size="large"
-            shape="rectangular"
-            text="continue_with"
-            width={googleWidth > 0 ? String(googleWidth) : undefined}
-            // FedCM: «Continuar como…» con nombre y foto aunque el navegador bloquee cookies de terceros.
-            use_fedcm_for_button
-          />
+          <span className="fam-btn fam-btn--block fam-google__face" aria-hidden="true">
+            <GoogleLogo />
+            Continuar con Google
+          </span>
+          <div className="fam-google__hit">
+            <GoogleLogin
+              onSuccess={handleSuccess}
+              onError={() =>
+                setError('Inicio de sesión cancelado o fallido. Puedes volver a intentarlo.')
+              }
+              theme="outline"
+              size="large"
+              shape="rectangular"
+              text="continue_with"
+              width={googleWidth > 0 ? String(googleWidth) : undefined}
+              // FedCM: «Continuar como…» con nombre y foto aunque el navegador bloquee cookies de terceros.
+              use_fedcm_for_button
+            />
+          </div>
         </div>
-      </div>
+      )}
       {pending && (
         <p role="status" className="text-sm">
           Iniciando sesión…
@@ -83,6 +125,33 @@ export default function GoogleSignInButton({
         </p>
       )}
     </div>
+  );
+}
+
+/** «Continuar con Google» que abre el selector de cuentas nativo de Android. */
+function NativeGoogleButton({ disabled, onStart }: { disabled: boolean; onStart: () => void }) {
+  const [opening, setOpening] = useState(false);
+
+  useEffect(() => {
+    if (!opening) return;
+    const timer = window.setTimeout(() => setOpening(false), NATIVE_OPENING_MS);
+    return () => window.clearTimeout(timer);
+  }, [opening]);
+
+  return (
+    <button
+      type="button"
+      className="fam-btn fam-btn--block"
+      disabled={disabled || opening}
+      onClick={() => {
+        onStart();
+        setOpening(true);
+        startNativeGoogleSignIn();
+      }}
+    >
+      <GoogleLogo />
+      Continuar con Google
+    </button>
   );
 }
 

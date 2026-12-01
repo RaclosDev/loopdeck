@@ -502,3 +502,41 @@ section[id] {
   overflow: hidden;
   opacity: 0.01;
 }
+
+/* Política de privacidad: la tarjeta de la familia, más ancha y con texto corrido. */
+.fam-privacy {
+  display: grid;
+  justify-items: center;
+  padding-block: clamp(8px, 2vw, 24px) 48px;
+}
+.fam-privacy__card {
+  max-width: 720px;
+  line-height: 1.6;
+}
+.fam-privacy__card h2 {
+  margin: 28px 0 8px;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.fam-privacy__card p,
+.fam-privacy__card ul {
+  margin: 0 0 12px;
+}
+.fam-privacy__card ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.fam-privacy__card li + li {
+  margin-top: 6px;
+}
+.fam-privacy__card a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fam-privacy__updated {
+  color: var(--fam-muted);
+  font-size: 0.9rem;
+}
+.fam-privacy__back {
+  margin-top: 24px;
+}

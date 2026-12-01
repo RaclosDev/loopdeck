@@ -4,7 +4,10 @@ import com.loopdeck.security.RefreshCookies;
 import com.loopdeck.service.AccountService;
 import com.loopdeck.service.AuthService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +44,17 @@ public class UserController {
         response.setCharacterEncoding("UTF-8");
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"loopdeck-datos.json\"");
         accountService.exportTo(auth.getName(), response.getOutputStream());
+    }
+
+    /** Versión (versionCode) de la app de Android de Google Play con la que se está usando la cuenta. */
+    public record AndroidAppVersionBody(@NotNull @Min(1) @Max(100_000) Integer version) {
+    }
+
+    /** La app de Android cuenta con qué versión se está usando la cuenta (siempre la del token). */
+    @PutMapping("/me/android-app")
+    public ResponseEntity<Void> recordAndroidAppVersion(Authentication auth, @Valid @RequestBody AndroidAppVersionBody body) {
+        accountService.recordAndroidAppVersion(auth.getName(), body.version());
+        return ResponseEntity.noContent().build();
     }
 
     public record ChangePasswordBody(

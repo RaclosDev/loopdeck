@@ -7,15 +7,31 @@ const require = createRequire(
   new URL("../../frontend/package.json", import.meta.url),
 );
 const { chromium, expect } = require("@playwright/test");
-const output = fileURLToPath(new URL("./", import.meta.url));
-const origin = new URL(process.argv[2] ?? "http://127.0.0.1:3000").origin;
+// --play: capturas para la ficha de Google Play, en modo app (sin «Instalar app») y a 1080 × 2160
+// (relación 1:2, la más alargada que admite Play), en android/store/screenshots.
+const play = process.argv.includes("--play");
+const args = process.argv.slice(2).filter((arg) => arg !== "--play");
+const output = fileURLToPath(
+  new URL(play ? "../../android/store/screenshots/" : "./", import.meta.url),
+);
+const origin = new URL(args[0] ?? "http://127.0.0.1:3000").origin;
 
 // Retrato de stock de randomuser.me guardado en el repositorio: la captura no depende de la red.
 const AVATAR_URL = "https://randomuser.me/api/portraits/men/32.jpg";
 const avatar = readFileSync(new URL("./avatar.jpg", import.meta.url));
 
 // Tamaño final de las imágenes del repositorio (la captura se hace a 3× y se reduce).
-const FINAL = { width: 860, height: 1864 };
+const FINAL = play ? { width: 1080, height: 2160 } : { width: 860, height: 1864 };
+// En Google Play se muestran en este orden.
+const PLAY_NAMES = {
+  "decks-mobile": "01-mazos",
+  "study-mobile": "02-repaso",
+  "study-hub-mobile": "03-centro-de-estudio",
+  "quiz-mobile": "04-test",
+  "tutor-mobile": "05-tutor-ia",
+  "stats-mobile": "06-estadisticas",
+};
+const VIEWPORT = play ? { width: 400, height: 800 } : { width: 430, height: 932 };
 
 const USER = "u-7f3a2c";
 const day = (n) => new Date(Date.UTC(2026, 10, 27) - n * 86_400_000).toISOString();
@@ -204,7 +220,7 @@ const browser = await chromium.launch();
 const unexpected = [];
 try {
   const context = await browser.newContext({
-    viewport: { width: 430, height: 932 },
+    viewport: VIEWPORT,
     deviceScaleFactor: 3,
     isMobile: true,
     hasTouch: true,
@@ -215,7 +231,9 @@ try {
     colorScheme: "light",
   });
   await context.addInitScript(
-    ({ picture, user }) => {
+    ({ picture, user, play }) => {
+      // Como la abre la app de Android: sin ofrecer instalarla.
+      if (play) sessionStorage.setItem("loopdeck:android-app", "1");
       // Fixture local sin firma; nunca llega a un backend.
       const encode = (value) =>
         btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -234,7 +252,7 @@ try {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     },
-    { picture: AVATAR_URL, user: USER },
+    { picture: AVATAR_URL, user: USER, play },
   );
   await context.route("**/*", async (route) => {
     const request = route.request();
@@ -295,7 +313,7 @@ try {
       )
       .toBe(true);
     const full = await page.screenshot({ fullPage: false, animations: "disabled" });
-    // Reducción a 860 × 1864 con el remuestreo de alta calidad de Chromium.
+    // Reducción al tamaño final con el remuestreo de alta calidad de Chromium.
     const dataUrl = await shrinker.evaluate(
       async ({ src, width, height }) => {
         const img = new Image();
@@ -312,7 +330,8 @@ try {
       },
       { src: `data:image/png;base64,${full.toString("base64")}`, ...FINAL },
     );
-    await writeFile(`${output}/${name}.png`, Buffer.from(dataUrl.split(",")[1], "base64"));
+    const file = play ? PLAY_NAMES[name] : name;
+    await writeFile(`${output}/${file}.png`, Buffer.from(dataUrl.split(",")[1], "base64"));
   }
 
   // 1. Colección de mazos.

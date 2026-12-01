@@ -6,6 +6,9 @@ import { useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from './ThemeToggle';
 import { DEMO, EMBED } from '../demo/mode';
+import AndroidUpdatePrompt from './AndroidUpdatePrompt';
+import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
+import { accountApi } from '../services/api';
 import {
   Folder,
   PlusCircle,
@@ -67,6 +70,11 @@ export default function Layout() {
   const userInitial = (user?.name?.trim()[0] ?? 'U').toUpperCase();
   const deferredPrompt = useStore((s) => s.deferredPrompt);
   const setDeferredPrompt = useStore((s) => s.setDeferredPrompt);
+
+  // En la app de Google Play, apunta en la cuenta con qué versión se usa (una vez por visita).
+  useEffect(() => {
+    if (user?.id && !DEMO) reportAndroidAppVersion(user.id, accountApi.recordAndroidAppVersion);
+  }, [user?.id]);
 
   const isStudyPage =
     location.pathname.startsWith('/study') || /^\/hub\/[^/]+\/[^/]+/.test(location.pathname);
@@ -166,7 +174,9 @@ export default function Layout() {
     );
   };
 
-  const showIosInstall = isIos() && !isStandalone();
+  // La app de Google Play ya es la app: nunca se ofrece instalarla.
+  const showIosInstall = isIos() && !isStandalone() && !isAndroidApp();
+  const canInstall = (Boolean(deferredPrompt) || showIosInstall) && !isAndroidApp();
 
   const handleInstallClick = async () => {
     if (showIosInstall) {
@@ -289,7 +299,7 @@ export default function Layout() {
                       <Settings className="w-4 h-4" aria-hidden="true" />
                       Configuración
                     </button>
-                    {(deferredPrompt || showIosInstall) && (
+                    {canInstall && (
                       <button
                         type="button"
                         role="menuitem"
@@ -353,6 +363,8 @@ export default function Layout() {
           </div>
         </main>
       </div>
+
+      <AndroidUpdatePrompt />
 
       {!isStudyPage && (
         <nav

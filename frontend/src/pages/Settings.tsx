@@ -1,6 +1,7 @@
 import { DEMO } from '../demo/mode';
 import useStore from '../store/useStore';
 import { useState } from 'react';
+import { PRIVACY_PATH } from '../lib/authRedirect';
 import { useAuth } from '../context/AuthContext';
 import { applyThemeColor } from '../utils/colorHelper';
 import { setTheme, useTheme } from '../utils/theme';
@@ -287,6 +288,12 @@ export default function Settings() {
                   Borrar mi cuenta
                 </Button>
               </div>
+              <p className="text-sm text-muted-foreground mt-4">
+                {/* El menú intercepta los enlaces internos y navega sin recargar. */}
+                <a className="underline underline-offset-2" href={PRIVACY_PATH}>
+                  Política de privacidad
+                </a>
+              </p>
             </div>
           )}
         </div>

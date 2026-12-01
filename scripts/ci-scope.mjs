@@ -5,7 +5,8 @@ export function scopeForPaths(paths) {
   const scope = { frontend: false, backend: false, docker: false };
   for (const path of paths) {
     if (
-      /^(docs\/|anti-slop\/)/.test(path) ||
+      // android/: la app de Google Play se compila a mano con Bubblewrap, no en CI.
+      /^(docs\/|anti-slop\/|android\/)/.test(path) ||
       /^[^/]+\.md$/.test(path) ||
       path === "LICENSE"
     )

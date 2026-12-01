@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthForm, { type AuthMode } from '../../components/AuthForm';
-import { AUTH_PATHS } from '../../lib/authRedirect';
+import { AUTH_PATHS, PRIVACY_PATH } from '../../lib/authRedirect';
+import { isAndroidApp } from '../../services/androidApp';
 import PublicFooter from './PublicFooter';
 import PublicHeader from './PublicHeader';
 import Reveal from './Reveal';
@@ -11,7 +12,10 @@ import '../landing.css';
 
 const TITLE: Record<AuthMode, string> = { login: 'Inicia sesión', register: 'Crea tu cuenta' };
 
-/** Página de acceso compartida por /login y /registro: la tarjeta común de la familia. */
+/**
+ * Página de acceso compartida por /login y /registro: la tarjeta común de la familia. En la app de
+ * Google Play es la primera pantalla (no hay portada ni demo) y lleva la nota de privacidad.
+ */
 export default function AuthLayout({
   mode,
   googleEnabled,
@@ -21,6 +25,7 @@ export default function AuthLayout({
 }) {
   const navigate = useNavigate();
   const { search } = useLocation();
+  const app = isAndroidApp();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -35,7 +40,7 @@ export default function AuthLayout({
 
   return (
     <div className="landing-page ld-page fam">
-      <PublicHeader auth />
+      <PublicHeader auth backTo={app ? null : '/'} />
       <main className="fam-container fam-auth">
         <Reveal
           as="section"
@@ -49,9 +54,15 @@ export default function AuthLayout({
           </h1>
           <AuthForm googleEnabled={googleEnabled} mode={mode} onModeChange={changeMode} />
         </Reveal>
-        <a href="/demo" className="fam-btn fam-auth__demo">
-          Probar la demo sin registrarte
-        </a>
+        {app ? (
+          <p className="fam-legal">
+            Al continuar aceptas la <Link to={PRIVACY_PATH}>política de privacidad</Link>.
+          </p>
+        ) : (
+          <a href="/demo" className="fam-btn fam-auth__demo">
+            Probar la demo sin registrarte
+          </a>
+        )}
       </main>
       <PublicFooter />
     </div>
