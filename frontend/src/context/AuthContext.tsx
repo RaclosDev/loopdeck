@@ -5,7 +5,7 @@ import { jwtDecode, JwtPayload } from 'jwt-decode';
 import { adoptAccount } from '../lib/offlineCache';
 import { TOKEN_KEY, endLocalSession, revokeRefreshCookie } from '../lib/session';
 import { refreshAcrossTabs } from '../lib/refreshLock';
-import { DEMO, DEMO_TOKEN } from '../demo/mode';
+import { DEMO, DEMO_TOKEN, leaveDemo } from '../demo/mode';
 
 // En el modo demo la sesión es ficticia y no se lee ni se escribe la del navegador.
 const storedToken = () => (DEMO ? DEMO_TOKEN : localStorage.getItem(TOKEN_KEY));
@@ -226,7 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // sesión ya está cerrada en este navegador. Después se anula la cookie de refresco en el servidor.
   const logout = async () => {
     if (DEMO) {
-      window.location.href = '/';
+      leaveDemo();
       return;
     }
     const cleared = endLocalSession(); // quita el token ya, de forma síncrona

@@ -10,6 +10,19 @@ export const DEMO = /^\/demo(\/|$)/.test(window.location.pathname);
  */
 export const EMBED = DEMO && window.parent !== window;
 
+/**
+ * Salir de la demo a la aplicación real. Incrustada en el portfolio, la portada (/) no se deja
+ * enmarcar desde otro dominio (frame-ancestors 'self'), así que se abre en una pestaña nueva y la
+ * demo sigue en su sitio en vez de quedarse en «ha rechazado la conexión».
+ */
+export function leaveDemo() {
+  if (EMBED) {
+    window.open('/', '_blank', 'noopener');
+    return;
+  }
+  window.location.href = '/';
+}
+
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();
   get length() {
