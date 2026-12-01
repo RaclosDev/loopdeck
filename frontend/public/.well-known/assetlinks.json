@@ -5,6 +5,9 @@
       "namespace": "android_app",
       "package_name": "es.raclos.loopdeck.twa",
       "sha256_cert_fingerprints": [
+        "BB:32:A8:0C:CF:B8:9D:E2:E7:80:9A:7E:F3:D1:51:87:83:9A:B3:50:12:3C:31:C0:5F:EF:03:45:16:7B:51:15",
+        "AE:1C:51:0E:82:98:E9:F0:27:CC:C7:78:86:0B:0E:50:FD:A7:92:82:1A:92:81:F7:70:EE:62:72:2D:18:88:E6",
+        "6B:21:E7:3B:B6:21:0A:1B:D9:0F:D8:B1:E5:4F:83:93:62:7F:E7:81:19:36:7C:7F:44:B6:23:C3:6B:DC:72:84",
         "E6:55:7F:27:52:84:88:A2:09:C7:4E:7D:57:5E:94:5E:F6:18:C2:57:D5:EF:B7:8F:9B:36:78:45:E4:B0:9F:FE"
       ]
     }
