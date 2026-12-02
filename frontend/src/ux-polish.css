@@ -125,6 +125,12 @@
 .study-session {
   height: max(650px, calc(100dvh - 66px));
 }
+.flashcard-text {
+  /* Una palabra larga que no cabe se parte por sílaba y con guion, no por cualquier letra. */
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+}
 .study-session .flashcard-frame {
   min-height: 240px;
 }

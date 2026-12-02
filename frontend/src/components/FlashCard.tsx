@@ -81,13 +81,17 @@ export default function FlashCard({
           }}
         >
           <div
-            className={frontProse ? 'card-reading' : undefined}
+            className={frontProse ? 'flashcard-text card-reading' : 'flashcard-text'}
             style={{
               // margen automático: centra si cabe y, si no cabe, no recorta el principio
               margin: 'auto 0',
               width: frontProse ? '100%' : undefined,
               maxWidth: frontProse ? '46rem' : '100%',
-              fontSize: frontProse ? '1.1rem' : reading ? '1.35rem' : '1.75rem',
+              fontSize: frontProse
+                ? '1.1rem'
+                : reading
+                  ? '1.35rem'
+                  : 'clamp(1.35rem, 1rem + 2.5vw, 1.75rem)',
               lineHeight: 1.6,
               color: 'var(--text-primary)',
               fontWeight: 500,
@@ -128,7 +132,7 @@ export default function FlashCard({
           }}
         >
           <div
-            className={reading ? 'card-reading' : undefined}
+            className={reading ? 'flashcard-text card-reading' : 'flashcard-text'}
             style={{
               // en modo lectura el texto empieza arriba, como una página
               margin: reading ? 0 : 'auto 0',
