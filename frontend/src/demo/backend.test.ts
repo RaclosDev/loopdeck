@@ -118,4 +118,19 @@ describe('backend del modo demo', () => {
     });
     await expect(call('get', '/desconocido')).rejects.toMatchObject({ response: { status: 404 } });
   });
+
+  it('el tutor de ejemplo responde con la tarjeta que se nombra, no con la primera que comparte una palabra', async () => {
+    const context =
+      'Pregunta: to keep up with\nRespuesta: Seguir el ritmo de.\n' +
+      'Pregunta: to put off\nRespuesta: Aplazar.\n' +
+      'Pregunta: to look forward to\nRespuesta: Tener ganas de.\n';
+    const ask = async (prompt: string) =>
+      (await call<{ response: string }>('post', '/ai/chat', { prompt, context })).response;
+
+    const reply = await ask('¿Qué diferencia hay entre put off y put up with?');
+    expect(reply).toContain('to put off');
+    expect(reply).not.toContain('keep up with');
+    expect(await ask('¿Cómo se dice aplazar?')).toContain('to put off');
+    expect(await ask('háblame de química')).toContain('No encuentro eso');
+  });
 });
