@@ -519,17 +519,45 @@ function batchOf(deckId: string, limit: number, order: string): StudyBatch {
 
 // ---------- tutor de ejemplo ----------
 
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+// Palabras de la pregunta que no dicen de qué concepto se habla.
+const FILLER = new Set(
+  'que cual cuales como cuando donde entre diferencia diferencias significa quiere decir sobre para with from that this what explica explicame dime puedes ejemplo ejemplos usar uso'.split(
+    ' ',
+  ),
+);
+
 function tutorReply(prompt: string, context: string): string {
   const pairs = [...context.matchAll(/Pregunta: (.*)\nRespuesta: (.*)\n/g)].map(
     (match) => [match[1], match[2]] as const,
   );
-  const words = prompt.toLowerCase().match(/[a-záéíóúñü]{4,}/g) ?? [];
-  const hit = pairs.find(([front, back]) =>
-    words.some((word) => `${front} ${back}`.toLowerCase().includes(word)),
-  );
+  const asked = plain(prompt);
+  // Primero, las tarjetas cuyo concepto aparece tal cual en la pregunta («put off», «Mitocondria»…).
+  const term = (front: string) => plain(front).replace(/^(to|the|an?|el|la|los|las)\s+/, '').trim();
+  let hits = pairs.filter(([front]) => term(front).length > 2 && asked.includes(term(front)));
+  if (hits.length === 0) {
+    // Si no, la tarjeta que comparte más palabras con sentido, mirando antes el anverso que el reverso.
+    const words = (asked.match(/[a-zñü]{4,}/g) ?? []).filter((word) => !FILLER.has(word));
+    const score = ([front, back]: readonly [string, string]) =>
+      words.reduce(
+        (sum, word) => sum + (plain(front).includes(word) ? 2 : plain(back).includes(word) ? 1 : 0),
+        0,
+      );
+    const best = Math.max(0, ...pairs.map(score));
+    hits = best > 0 ? pairs.filter((pair) => score(pair) === best) : [];
+  }
   const note =
     '\n\n_Respuesta de ejemplo del modo demo: en tu cuenta, el tutor responde con IA a partir de tus tarjetas._';
-  if (hit) return `Según tus tarjetas:\n\n**${hit[0]}**\n${hit[1]}${note}`;
+  if (hits.length > 0)
+    return `Según tus tarjetas:\n\n${hits
+      .slice(0, 3)
+      .map(([front, back]) => `**${front}**\n${back}`)
+      .join('\n\n')}${note}`;
   const sample = pairs.slice(0, 3).map(([front]) => `- ${front}`);
   return `No encuentro eso en este mazo. Prueba a preguntarme por alguno de estos conceptos:\n\n${sample.join('\n')}${note}`;
 }
