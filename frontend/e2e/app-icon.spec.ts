@@ -1,9 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('installation uses one manifest and correctly sized app icons', async ({
-  page,
-  request,
-}) => {
+test('installation uses one manifest and correctly sized app icons', async ({ page, request }) => {
   await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
   await page.goto('/');
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
@@ -23,8 +20,13 @@ test('installation uses one manifest and correctly sized app icons', async ({
     'href',
     '/apple-touch-icon-deck.png',
   );
-  await expect(page.locator('link[rel="icon"][type="image/x-icon"]')).toHaveAttribute(
-    'href',
-    '/favicon-deck.ico',
-  );
+  for (const [scheme, href] of [
+    ['light', '/favicon-deck.png'],
+    ['dark', '/favicon-deck-dark.png'],
+  ]) {
+    const link = page.locator(`link[rel="icon"][media="(prefers-color-scheme: ${scheme})"]`);
+    await expect(link).toHaveAttribute('href', href);
+    const png = await (await request.get(href)).body();
+    expect(png.readUInt32BE(16)).toBe(64);
+  }
 });
