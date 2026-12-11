@@ -19,7 +19,7 @@ const VERSION_KEY = 'loopdeck:android-app-version';
  * Última versión de la app (versionCode) aprobada en Google Play. Se sube al publicar cada versión,
  * cuando Google la aprueba: las que estén por debajo verán el aviso para actualizar.
  */
-export const LATEST_ANDROID_VERSION = 1;
+export const LATEST_ANDROID_VERSION = 3;
 
 function launchedAsStandalone(): boolean {
   return (
