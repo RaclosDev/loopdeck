@@ -531,13 +531,10 @@ test('login, registration and safe errors', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, false);
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Crea una gratis' }).click();
-  await expect(page.getByLabel('Tu nombre')).toBeVisible();
-  await page.getByLabel('Tu nombre').fill('Prueba');
   await page.getByLabel('Email', { exact: true }).fill('fixture@example.invalid');
   await page.getByLabel('Contraseña', { exact: true }).fill('fixture-only');
   await page.locator('button[type=submit]').click();
-  await expect(page.getByRole('alert')).toContainText('No se ha podido crear la cuenta');
+  await expect(page.getByRole('alert')).toContainText('No se ha podido entrar');
   await noOverflow(page);
   if (process.env.LOOPDECK_SCREENSHOTS)
     await page.screenshot({

@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import AuthForm, { type AuthMode } from '../../components/AuthForm';
-import { AUTH_PATHS, PRIVACY_PATH } from '../../lib/authRedirect';
-import { isAndroidApp } from '../../services/androidApp';
+import { useLocation, useNavigate } from 'react-router-dom';
+import AuthForm from '../../components/AuthForm';
+import { useAuth } from '../../context/AuthContext';
+import { usePasskeyAutoSignIn } from '../../hooks/usePasskeySignIn';
+import { PASSKEY_TRIED_STATE } from '../../lib/passkeyDevice';
+import AuthDialog from './AuthDialog';
 import PublicFooter from './PublicFooter';
 import PublicHeader from './PublicHeader';
 import Reveal from './Reveal';
@@ -10,59 +12,95 @@ import { motionStyle } from './motion';
 import './family.css';
 import '../landing.css';
 
-const TITLE: Record<AuthMode, string> = { login: 'Inicia sesión', register: 'Crea tu cuenta' };
+/** Titular junto a la tarjeta en la página de acceso suelta (solo en pantallas anchas). */
+const PITCH_POINTS = [
+  'Tus tarjetas, en el móvil y en el ordenador.',
+  'El repaso de cada día, calculado por ti.',
+  'Gratis y sin instalar nada.',
+];
 
 /**
- * Página de acceso compartida por /login y /registro: la tarjeta común de la familia. En la app de
- * Google Play es la primera pantalla (no hay portada ni demo) y lleva la nota de privacidad.
+ * Acceso único de /login y /registro: la misma puerta para entrar o crear la cuenta. Abierto encima
+ * de la portada (`overlay`, ver authOverlay.ts) va en una ventana; quien entra directamente ve la
+ * página sola, con un titular junto a la tarjeta en escritorio.
  */
 export default function AuthLayout({
-  mode,
   googleEnabled,
+  overlay = false,
 }: {
-  mode: AuthMode;
   googleEnabled: boolean;
+  overlay?: boolean;
 }) {
   const navigate = useNavigate();
-  const { search } = useLocation();
-  const app = isAndroidApp();
+  const location = useLocation();
+  const { login } = useAuth();
+  // Si ya se pidió al tocar «Iniciar sesión» y la cerraron, no se vuelve a abrir sola.
+  const passkeyTried = Boolean(
+    (location.state as Record<string, unknown> | null)?.[PASSKEY_TRIED_STATE],
+  );
+  usePasskeyAutoSignIn(!passkeyTried, login);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!overlay) window.scrollTo(0, 0);
     document
-      .querySelector<HTMLInputElement>('.fam-auth input[name="email"]')
+      .querySelector<HTMLInputElement>('.ld-auth-card input[name="email"]')
       ?.focus({ preventScroll: true });
-  }, [mode]);
+  }, [overlay]);
 
-  // Cambiar de modo cambia de ruta sin apilar historial: «atrás» sigue llevando a la portada.
-  const changeMode = (next: AuthMode) =>
-    navigate({ pathname: AUTH_PATHS[next], search }, { replace: true });
+  const card = (
+    <>
+      <h1 id="auth-title" className="fam-card__title">
+        Entra en LoopDeck
+      </h1>
+      <p className="fam-card__sub">
+        ¿Es tu primera vez? Con tu email se crea la cuenta al momento.
+      </p>
+      <AuthForm googleEnabled={googleEnabled} />
+    </>
+  );
+
+  if (overlay)
+    return (
+      <AuthDialog
+        labelledBy="auth-title"
+        onClose={() => {
+          // Se abrió desde la página de debajo: «atrás» la deja como estaba (scroll incluido).
+          if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
+          else navigate('/', { replace: true });
+        }}
+      >
+        <section className="fam-card ld-auth-card" aria-labelledby="auth-title">
+          {card}
+        </section>
+      </AuthDialog>
+    );
 
   return (
     <div className="landing-page ld-page fam">
-      <PublicHeader auth backTo={app ? null : '/'} />
-      <main className="fam-container fam-auth">
-        <Reveal
-          as="section"
-          onLoad
-          className="fam-card"
-          aria-labelledby="auth-title"
-          style={motionStyle({ '--from-y': '24px', '--dur': '0.6s' })}
-        >
-          <h1 id="auth-title" className="fam-card__title">
-            {TITLE[mode]}
-          </h1>
-          <AuthForm googleEnabled={googleEnabled} mode={mode} onModeChange={changeMode} />
-        </Reveal>
-        {app ? (
-          <p className="fam-legal">
-            Al continuar aceptas la <Link to={PRIVACY_PATH}>política de privacidad</Link>.
-          </p>
-        ) : (
+      <PublicHeader auth />
+      <main className="fam-container ld-auth-split">
+        <div className="ld-auth-split__pitch">
+          <p className="ld-auth-split__title">Lo que estudias hoy, lo recuerdas en el examen.</p>
+          <ul className="ld-auth-split__points">
+            {PITCH_POINTS.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="fam-auth">
+          <Reveal
+            as="section"
+            onLoad
+            className="fam-card ld-auth-card"
+            aria-labelledby="auth-title"
+            style={motionStyle({ '--from-y': '24px', '--dur': '0.6s' })}
+          >
+            {card}
+          </Reveal>
           <a href="/demo" className="fam-btn fam-auth__demo">
             Probar la demo sin registrarte
           </a>
-        )}
+        </div>
       </main>
       <PublicFooter />
     </div>

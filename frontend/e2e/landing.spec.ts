@@ -12,13 +12,17 @@ for (const width of [320, 390, 1440]) {
     ).toBeVisible();
     await page.getByRole('link', { name: 'Empezar a estudiar' }).click();
     await expect(page).toHaveURL(/\/registro$/);
-    await expect(page.getByLabel('Tu nombre')).toBeVisible();
-    await expect(page.getByLabel('Email', { exact: true })).toBeInViewport();
+    // El acceso único se abre encima de la portada, que sigue montada debajo.
+    const dialog = page.getByRole('dialog', { name: 'Entra en LoopDeck' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Email', { exact: true })).toBeInViewport();
+    await expect(page.locator('#landing-title')).toBeAttached();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await page.getByRole('link', { name: /Volver/ }).click();
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
     await expect(page).toHaveURL(/\/$/);
+    await expect(dialog).toBeHidden();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Deja de empollar.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -31,18 +35,46 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
-test('Iniciar sesión opens /login and the browser back button returns to the landing', async ({
+test('Iniciar sesión opens /login over the landing and the back button closes it', async ({
   page,
 }) => {
   await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
   await page.goto('/');
   await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).first().click();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inicia sesión');
+  const dialog = page.getByRole('dialog', { name: 'Entra en LoopDeck' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Continuar', exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Deja de empollar.');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#landing-title')).toContainText('Deja de empollar.');
+  // Quien entra directamente en /login ve la página de acceso sola.
   await page.goto('/login');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Entra en LoopDeck');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+});
+
+test('Continuar crea la cuenta si el email no entra', async ({ page }) => {
+  await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
+  const calls: string[] = [];
+  await page.route('**/api/auth/login', (route) => {
+    calls.push('login');
+    return route.fulfill({
+      status: 400,
+      json: { message: 'La solicitud contiene datos no válidos' },
+    });
+  });
+  await page.route('**/api/auth/register', (route) => {
+    calls.push(`register:${(route.request().postDataJSON() as { name: string }).name}`);
+    return route.fulfill({ status: 400, json: {} });
+  });
+  await page.goto('/registro');
+  await page.getByLabel('Email', { exact: true }).fill('ana.garcia@example.com');
+  await page.getByLabel('Contraseña', { exact: true }).fill('secreta');
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Revisa el email y la contraseña');
+  expect(calls).toEqual(['login', 'register:Ana']);
 });
 
 test('a private route without a session opens /login and returns there after signing in', async ({
@@ -52,7 +84,5 @@ test('a private route without a session opens /login and returns there after sig
   await page.goto('/stats');
   await expect(page).toHaveURL(/\/login\?next=%2Fstats$/);
   await expect(page.getByLabel('Email', { exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'Crea una gratis' }).click();
-  await expect(page).toHaveURL(/\/registro\?next=%2Fstats$/);
-  await expect(page.getByLabel('Tu nombre')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Entra en LoopDeck');
 });

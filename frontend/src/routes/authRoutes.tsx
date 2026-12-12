@@ -1,12 +1,14 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import LandingPage from '../pages/LandingPage';
-import LoginPage from '../pages/LoginPage';
-import RegisterPage from '../pages/RegisterPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
 import PrivacyPage from '../pages/PrivacyPage';
+import { authBackground } from '../pages/landing/authOverlay';
 import { AUTH_PATHS, PRIVACY_PATH, loginPathFor, safeNext } from '../lib/authRedirect';
-import { isAndroidApp } from '../services/androidApp';
+
+// El acceso (formulario, Google y llave) se carga al abrirse: la portada no lo necesita para verse.
+const LoginPage = lazy(() => import('../pages/LoginPage'));
 
 /** Sin sesión, una ruta privada manda a /login recordando adónde se quería ir. */
 function RedirectToLogin() {
@@ -21,22 +23,30 @@ export function RedirectFromAuth() {
 }
 
 /**
- * Rutas públicas: portada, acceso, registro, recuperar la contraseña y privacidad. Todo lo demás
- * pide iniciar sesión. En la app de Google Play no hay portada: se abre directamente el acceso.
+ * Rutas públicas: portada, acceso, recuperar la contraseña y privacidad. Todo lo demás pide iniciar
+ * sesión. La portada es la entrada en todos los sitios (web, app instalada y app de Google Play);
+ * /login y /registro son la misma puerta y, abiertas desde la portada, van encima de ella.
  */
 export function PublicRoutes({ googleEnabled }: { googleEnabled: boolean }) {
+  const location = useLocation();
+  const background = authBackground(location);
+  const login = (overlay: boolean) => (
+    <Suspense fallback={null}>
+      <LoginPage googleEnabled={googleEnabled} overlay={overlay} />
+    </Suspense>
+  );
   return (
-    <Routes>
-      <Route
-        path="/"
-        element={isAndroidApp() ? <LoginPage googleEnabled={googleEnabled} /> : <LandingPage />}
-      />
-      <Route path={PRIVACY_PATH} element={<PrivacyPage />} />
-      <Route path={AUTH_PATHS.login} element={<LoginPage googleEnabled={googleEnabled} />} />
-      <Route path={AUTH_PATHS.register} element={<RegisterPage googleEnabled={googleEnabled} />} />
-      <Route path={AUTH_PATHS.forgot} element={<ForgotPasswordPage />} />
-      <Route path={AUTH_PATHS.reset} element={<ResetPasswordPage />} />
-      <Route path="*" element={<RedirectToLogin />} />
-    </Routes>
+    <>
+      <Routes location={background ?? location}>
+        <Route path="/" element={<LandingPage />} />
+        <Route path={PRIVACY_PATH} element={<PrivacyPage />} />
+        <Route path={AUTH_PATHS.login} element={login(false)} />
+        <Route path={AUTH_PATHS.register} element={login(false)} />
+        <Route path={AUTH_PATHS.forgot} element={<ForgotPasswordPage />} />
+        <Route path={AUTH_PATHS.reset} element={<ResetPasswordPage />} />
+        <Route path="*" element={<RedirectToLogin />} />
+      </Routes>
+      {background && login(true)}
+    </>
   );
 }

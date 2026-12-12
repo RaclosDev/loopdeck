@@ -1,11 +1,26 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { PublicRoutes, RedirectFromAuth } from './authRoutes';
 
-vi.mock('../pages/LandingPage', () => ({ default: () => <h1>Portada</h1> }));
-vi.mock('../pages/LoginPage', () => ({ default: () => <h1>Entrar</h1> }));
-vi.mock('../pages/RegisterPage', () => ({ default: () => <h1>Registro</h1> }));
+vi.mock('../pages/LandingPage', async () => {
+  const { useAuthLinkState } = await import('../pages/landing/authOverlay');
+  return {
+    default: function Landing() {
+      return (
+        <>
+          <h1>Portada</h1>
+          <Link to="/registro" state={useAuthLinkState()}>
+            Empezar
+          </Link>
+        </>
+      );
+    },
+  };
+});
+vi.mock('../pages/LoginPage', () => ({
+  default: ({ overlay }: { overlay?: boolean }) => <h2>{overlay ? 'Acceso encima' : 'Entrar'}</h2>,
+}));
 vi.mock('../pages/ForgotPasswordPage', () => ({ default: () => <h1>Recuperar</h1> }));
 vi.mock('../pages/ResetPasswordPage', () => ({ default: () => <h1>Nueva contraseña</h1> }));
 vi.mock('../pages/PrivacyPage', () => ({ default: () => <h1>Privacidad</h1> }));
@@ -27,29 +42,36 @@ describe('public routes', () => {
   it.each([
     ['/', 'Portada'],
     ['/login', 'Entrar'],
-    ['/registro', 'Registro'],
+    ['/registro', 'Entrar'],
     ['/recuperar', 'Recuperar'],
     ['/reset-password?token=abc', 'Nueva contraseña'],
     ['/privacidad', 'Privacidad'],
-  ])('%s renders its own page', (path, heading) => {
+  ])('%s renders its own page', async (path, heading) => {
     renderAt(path);
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
   });
 
-  it('inside the Google Play app the root opens sign-in instead of the landing page', () => {
+  it('la app de Google Play también abre la portada', () => {
     sessionStorage.setItem('loopdeck:android-app', '1');
     try {
       renderAt('/');
-      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: 'Portada' })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Portada' })).toBeInTheDocument();
     } finally {
       sessionStorage.clear();
     }
   });
 
-  it('sends a private route to /login remembering where to go back', () => {
+  it('el acceso abierto desde la portada va encima, con la portada montada debajo', async () => {
+    renderAt('/');
+    fireEvent.click(screen.getByRole('link', { name: 'Empezar' }));
+    expect(await screen.findByRole('heading', { name: 'Acceso encima' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Portada' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/registro');
+  });
+
+  it('sends a private route to /login remembering where to go back', async () => {
     renderAt('/hub/7?tab=quiz');
-    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('/login?next=%2Fhub%2F7%3Ftab%3Dquiz');
   });
 });

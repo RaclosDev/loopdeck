@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AUTH_PATHS } from '../lib/authRedirect';
+import { useAuthLinkState } from './landing/authOverlay';
 import CardWall from './landing/CardWall';
 import LiveDemo from './landing/LiveDemo';
 import PublicFooter from './landing/PublicFooter';
@@ -76,6 +77,8 @@ function Tiles({ items, mini = false }: { items: string[][]; mini?: boolean }) {
 }
 
 export default function LandingPage() {
+  // Los enlaces al acceso lo abren encima de la portada, que sigue montada debajo.
+  const authState = useAuthLinkState();
   return (
     <div className="landing-page ld-page ld-muro fam">
       <PublicHeader />
@@ -91,7 +94,11 @@ export default function LandingPage() {
             definición y tú solo dices cómo te ha ido.
           </p>
           <div className="fam-cta-row">
-            <Link className="fam-btn fam-btn--ink fam-btn--lg" to={AUTH_PATHS.register}>
+            <Link
+              className="fam-btn fam-btn--ink fam-btn--lg"
+              to={AUTH_PATHS.register}
+              state={authState}
+            >
               Empezar a estudiar
             </Link>
             <a className="fam-btn fam-btn--lg" href="/demo">
@@ -258,10 +265,14 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="fam-cta-row">
-            <Link className="fam-btn fam-btn--ink fam-btn--lg" to={AUTH_PATHS.register}>
+            <Link
+              className="fam-btn fam-btn--ink fam-btn--lg"
+              to={AUTH_PATHS.register}
+              state={authState}
+            >
               Crear cuenta gratis
             </Link>
-            <Link className="fam-btn fam-btn--lg" to={AUTH_PATHS.login}>
+            <Link className="fam-btn fam-btn--lg" to={AUTH_PATHS.login} state={authState}>
               Ya tengo cuenta
             </Link>
           </div>
