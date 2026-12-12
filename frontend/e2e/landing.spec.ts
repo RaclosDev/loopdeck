@@ -5,7 +5,7 @@ for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 960 });
     await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Tus apuntes,');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Deja de empollar.');
     // En el ordenador el móvil lleva la demo de verdad; en móviles y tabletas, la captura que la abre.
     await expect(
       page.locator(width >= 1024 ? '.ld-live__frame' : '.ld-live__poster'),
@@ -19,7 +19,7 @@ for (const width of [320, 390, 1440]) {
     );
     await page.getByRole('link', { name: /Volver/ }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Tus apuntes,');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Deja de empollar.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
@@ -40,7 +40,7 @@ test('Iniciar sesión opens /login and the browser back button returns to the la
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inicia sesión');
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Tus apuntes,');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Deja de empollar.');
   await page.goto('/login');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
 });

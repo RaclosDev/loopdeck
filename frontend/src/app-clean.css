@@ -1,0 +1,449 @@
+/* Lavado de cara: el acabado de la portada dentro de la app. Pared neutra, hojas blancas con
+   borde fino, botones planos y un solo acento. Va la última para afinar las piezas de las
+   hojas anteriores (papel con grano, bordes de 2 px y sombras desplazadas) sin rehacerlas. */
+
+:root {
+  --paper: #ffffff;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f4f3f0;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f4f3f0;
+  --bg-input: #ffffff;
+  --border-subtle: rgba(17, 24, 39, 0.12);
+  --border-medium: rgba(17, 24, 39, 0.3);
+  --border-color: rgba(17, 24, 39, 0.16);
+  --text-secondary: #3f4652;
+  --text-muted: #48505c;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --app-sheet: #ffffff;
+  --app-rule: rgba(17, 24, 39, 0.16);
+  --app-lift: 0 2px 6px rgba(17, 24, 39, 0.05), 0 24px 50px -28px rgba(17, 24, 39, 0.4);
+  --app-shadow: none;
+  --app-hi: rgba(11, 95, 116, 0.2);
+  --tape: rgba(17, 24, 39, 0.07);
+  /* Los tres estados, en tonos de la casa en vez de azul, naranja y verde */
+  --srs-new: #0b5f74;
+  --srs-learning: #6b7280;
+  --srs-review: #111827;
+}
+body.light-mode {
+  --wall: #f4f3f0;
+  --nav-bg: #ffffff;
+  --nav-border: rgba(17, 24, 39, 0.16);
+  --nav-shadow: rgba(17, 24, 39, 0.16);
+  --app-ink-hover: #2b3140;
+}
+/* Oscuro de verdad: hojas oscuras y tinta clara, como la portada. */
+body.dark-mode {
+  --wall: #0e1014;
+  --paper: #181b21;
+  --ink: #eceef2;
+  --bg-primary: #181b21;
+  --bg-secondary: #0e1014;
+  --bg-card: #181b21;
+  --bg-card-hover: #22262e;
+  --bg-input: #181b21;
+  --bg-glass: rgba(236, 238, 242, 0.04);
+  --bg-glass-strong: rgba(236, 238, 242, 0.08);
+  --border-subtle: rgba(236, 238, 242, 0.1);
+  --border-medium: rgba(236, 238, 242, 0.3);
+  --border-color: rgba(236, 238, 242, 0.14);
+  --border-accent: #4fb0c6;
+  --text-primary: #eceef2;
+  --text-main: #eceef2;
+  --text-secondary: #c3c8d0;
+  --text-muted: #8e95a0;
+  --text-accent: #4fb0c6;
+  --accent-primary: #4fb0c6;
+  --accent-primary-light: #4fb0c6;
+  --accent-primary-dark: #7cc6d7;
+  --accent-primary-rgb: 79, 176, 198;
+  --accent-glow: rgba(79, 176, 198, 0.12);
+  --app-sheet: #181b21;
+  --app-rule: rgba(236, 238, 242, 0.14);
+  --app-lift: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 50px -24px rgba(0, 0, 0, 0.8);
+  --app-hi: rgba(79, 176, 198, 0.25);
+  --tape: rgba(236, 238, 242, 0.08);
+  --srs-new: #4fb0c6;
+  --srs-learning: #8e95a0;
+  --srs-review: #eceef2;
+  --nav-bg: #181b21;
+  --nav-border: rgba(236, 238, 242, 0.14);
+  --nav-ink: #eceef2;
+  --nav-muted: #8e95a0;
+  --color-primary-foreground: #0e1014;
+  /* Las variables derivadas se resuelven donde se declaran: se repiten aquí para que sigan al tema. */
+  --app-ink: var(--ink);
+  --app-ink-hover: #d3d7de;
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--text-main);
+  --color-card: var(--bg-card);
+  --color-card-foreground: var(--text-primary);
+  --color-muted: var(--bg-card-hover);
+  --color-muted-foreground: var(--text-muted);
+  --color-primary: var(--accent-primary);
+  --color-border: var(--border-color);
+  --color-secondary: var(--bg-secondary);
+  --color-secondary-foreground: var(--text-primary);
+  --color-ring: var(--accent-primary);
+  --color-accent: var(--bg-card-hover);
+  --color-info: var(--accent-primary);
+  --color-info-bg: var(--accent-glow);
+  --bg-base: var(--bg-primary);
+  --accent-hover: var(--accent-primary-dark);
+  --gradient-primary: linear-gradient(var(--accent-primary), var(--accent-primary));
+  --gradient-card: linear-gradient(var(--bg-card), var(--bg-card));
+  --shadow-border: 0 0 0 1px var(--border-medium);
+  --shadow-border-hover: 0 0 0 1px var(--border-accent);
+  --color-red-400: #ff8a8a;
+  --color-red-500: #ff8a8a;
+  --color-danger: #ff8a8a;
+  --color-destructive: #ff8a8a;
+  --color-success: #6fd39b;
+  --color-emerald-400: #6fd39b;
+  --color-emerald-500: #6fd39b;
+  --color-green-400: #6fd39b;
+  --color-warning: #f0b454;
+  --color-orange-500: #f0b454;
+  --color-amber-400: #f0b454;
+  --color-amber-500: #f0b454;
+  --color-blue-400: #4fb0c6;
+  --color-blue-500: #4fb0c6;
+  --color-cyan-400: #4fb0c6;
+  --color-indigo-400: #4fb0c6;
+  --color-purple-400: #4fb0c6;
+  color-scheme: dark;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------- Pared y hojas: sin grano, borde fino y esquina suave ---------- */
+
+body.light-mode,
+body.dark-mode {
+  background: var(--wall);
+}
+.paper-panel,
+.paper-sheet,
+.flashcard-face,
+.page-canvas .card,
+.page-canvas .kpi-card,
+body.light-mode .page-canvas .card,
+body.light-mode .page-canvas .kpi-card {
+  background-image: none;
+}
+body.light-mode .main-content-inner:not(.sheet-canvas),
+body.light-mode .paper-sheet,
+.paper-sheet {
+  background: var(--app-sheet);
+  border: 1px solid var(--app-rule);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.card,
+.kpi-card,
+.page-canvas .card,
+.page-canvas .kpi-card,
+body.light-mode .page-canvas .card,
+body.light-mode .page-canvas .kpi-card {
+  background: var(--app-sheet);
+  border: 1px solid var(--app-rule);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.page-heading,
+.dashboard-heading {
+  border-bottom: 1px solid var(--app-rule);
+}
+
+/* ---------- Navegación ---------- */
+
+body.light-mode .sidebar {
+  border-right: 1px solid var(--app-rule);
+}
+body.light-mode .sidebar-header,
+body.light-mode .mobile-top-bar {
+  border-bottom: 1px solid var(--app-rule);
+}
+body.light-mode .sidebar .nav-item.active,
+.sidebar .nav-item.active {
+  border: 1px solid var(--app-rule);
+  border-radius: 10px;
+  box-shadow: none;
+}
+body.light-mode .sidebar .nav-item.active {
+  background: var(--app-sheet);
+}
+body.light-mode .mobile-bottom-nav {
+  background: var(--app-sheet);
+  border: 1px solid var(--app-rule);
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+body.light-mode .demo-banner {
+  background: var(--app-sheet);
+  border: 1px dashed var(--border-medium);
+  border-radius: 10px;
+}
+
+/* ---------- Botones: planos, borde fino de tinta y esquina de 10 px ---------- */
+
+.canvas-heading .canvas-create,
+.sheet-action--primary,
+.btn-primary,
+.paper-button.bg-primary,
+.btn {
+  border-radius: 10px;
+  box-shadow: none;
+  transition:
+    background-color 160ms var(--app-ease),
+    color 160ms var(--app-ease),
+    transform 160ms var(--app-ease);
+}
+.canvas-heading .canvas-create,
+.sheet-action--primary {
+  border: 1px solid var(--app-ink);
+  box-shadow: none;
+}
+.canvas-heading .canvas-create:hover,
+.sheet-action--primary:hover:not(:disabled),
+.btn-primary:hover:not(:disabled),
+.paper-button.bg-primary:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+.canvas-heading .canvas-create:active,
+.sheet-action--primary:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.paper-button.bg-primary:active:not(:disabled) {
+  transform: scale(0.97);
+  box-shadow: none;
+}
+
+/* ---------- Tarjeta de estudio y valoración ---------- */
+
+.flashcard-face,
+body.dark-mode .flashcard-face {
+  background: var(--app-sheet);
+  border: 1px solid var(--app-rule);
+  border-radius: 16px;
+  box-shadow: var(--app-lift);
+}
+.rating-btn {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  align-content: center;
+  min-height: 68px;
+  padding: 10px 16px;
+  background: var(--app-sheet);
+  color: var(--app-ink);
+  border: 1px solid var(--app-ink);
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--app-ease),
+    color 160ms var(--app-ease),
+    transform 160ms var(--app-ease);
+}
+.rating-btn__label {
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.15rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rating-btn__interval {
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rating-btn__key {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: none;
+  min-width: 20px;
+  padding: 2px 0;
+  text-align: center;
+  font:
+    600 0.68rem/1.2 ui-monospace,
+    'JetBrains Mono',
+    monospace;
+  color: var(--text-muted);
+  border: 1px solid var(--app-rule);
+  border-radius: 5px;
+}
+@media (hover: hover) and (min-width: 640px) {
+  .rating-btn__key {
+    display: block;
+  }
+}
+.rating-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 7.1%, transparent);
+}
+.rating-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--app-ink);
+  color: var(--app-sheet);
+}
+.rating-btn:active:not(:disabled) .rating-btn__interval {
+  color: inherit;
+}
+.rating-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.rating-btn--compact {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 8px;
+  gap: 3px;
+  justify-items: center;
+  text-align: center;
+}
+.rating-btn--compact .rating-btn__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+.rating-btn--compact .rating-btn__interval {
+  font-size: 0.7rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rating-btn {
+    transition: none;
+  }
+}
+
+/* ---------- Títulos de página: Anton limpio, sin caja ---------- */
+
+.sheet-canvas .canvas-heading h1,
+body.light-mode .sheet-canvas .canvas-heading h1 {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: inherit;
+  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+  line-height: 1.05;
+}
+.canvas-heading .canvas-create {
+  background: var(--app-sheet);
+  color: var(--app-ink);
+  border: 1px solid var(--app-ink);
+  border-radius: 10px;
+}
+.canvas-heading .canvas-create:hover {
+  background: var(--bg-card-hover);
+}
+
+/* ---------- Acciones: la principal en tinta, las demás con borde fino ---------- */
+
+.sheet-action {
+  border: 1px solid var(--border-medium);
+  border-radius: 10px;
+  background: var(--app-sheet);
+}
+.sheet-action--primary,
+.btn-primary,
+.paper-button.bg-primary {
+  background: var(--app-ink);
+  border: 1px solid var(--app-ink);
+  color: var(--paper);
+}
+.sheet-action--primary:hover:not(:disabled),
+.btn-primary:hover:not(:disabled),
+.paper-button.bg-primary:hover:not(:disabled) {
+  background: var(--app-ink-hover);
+  border-color: var(--app-ink-hover);
+}
+.btn-secondary {
+  background: var(--app-sheet);
+  border: 1px solid var(--app-ink);
+}
+
+/* ---------- Contadores, etiquetas y pestañas ---------- */
+
+.study-counts:not(.study-counts--compact) {
+  border: 1px solid var(--app-rule);
+  border-radius: 12px;
+  background: var(--app-sheet);
+}
+.stats-deck-due,
+.deck-study-summary .ink-status {
+  border: 1px solid var(--app-ink);
+  border-radius: 6px;
+  background: var(--app-ink);
+  color: var(--paper);
+}
+.stats-deck-due.is-clear {
+  background: none;
+  border-color: var(--app-rule);
+  color: var(--text-muted);
+}
+.paper-tabs button,
+.add-card-page .add-card-types.paper-tabs button {
+  border-radius: 10px;
+}
+.select-menu-btn--field,
+input:not([type='checkbox'], [type='radio'], [type='color']),
+textarea,
+select {
+  border-radius: 10px;
+}
+.cloze-revealed {
+  background: linear-gradient(transparent 60%, var(--app-hi) 60%);
+}
+.brand span:first-child {
+  color: inherit;
+}
+body.dark-mode .brand span:last-child {
+  color: #4fb0c6;
+}
+.sidebar :focus-visible {
+  outline-color: #4fb0c6;
+}
+
+/* ---------- Oscuro: dentro de las hojas la tinta sigue siendo clara ---------- */
+
+body.dark-mode .sheet-canvas {
+  --canvas-ink: #eceef2;
+  --canvas-muted: #8e95a0;
+}
+body.dark-mode
+  .page-canvas
+  :is(.card, .kpi-card, [role='dialog'], .form-input, input, select, textarea),
+body.dark-mode .paper-sheet,
+body.dark-mode .main-content-inner {
+  --text-primary: #eceef2;
+  --text-main: #eceef2;
+  --text-secondary: #c3c8d0;
+  --text-muted: #8e95a0;
+  color: #eceef2;
+}
+body.dark-mode .brand span:first-child {
+  color: #eceef2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-heading .canvas-create,
+  .sheet-action--primary,
+  .btn-primary,
+  .paper-button.bg-primary,
+  .btn {
+    transition: none;
+  }
+}

@@ -6,19 +6,35 @@
 
 html:has(.ld-page),
 html body:has(.ld-page) {
-  background: #e6dfcf url('../assets/paper-grain.png');
+  background: #f4f3f0;
   color: #111827;
+}
+@media (prefers-color-scheme: dark) {
+  html:has(.ld-page),
+  html body:has(.ld-page) {
+    background: #0e1014;
+    color: #eceef2;
+  }
 }
 
 .ld-page {
-  --ld-wall: #e6dfcf;
-  --ld-sheet: #f6f0e2;
+  --ld-wall: #f4f3f0;
+  --ld-sheet: #ffffff;
   --ld-ink: #111827;
-  --ld-ink-soft: #374151;
-  --ld-muted: #4b5563;
+  --ld-ink-soft: #3f4652;
+  --ld-muted: #48505c;
   --ld-accent: #0b5f74;
-  --ld-hi: #ffe68c;
-  --ld-shadow: 6px 8px 0 rgba(17, 24, 39, 0.16);
+  --ld-hi: rgba(11, 95, 116, 0.2);
+  --ld-rule: rgba(17, 24, 39, 0.16);
+  --ld-shadow: 0 2px 6px rgba(17, 24, 39, 0.05), 0 24px 50px -28px rgba(17, 24, 39, 0.4);
+  /* Las piezas compartidas de la familia, con el acabado sobrio: pared neutra y hojas blancas. */
+  --fam-wall: var(--ld-wall);
+  --fam-sheet: var(--ld-sheet);
+  --fam-ink: var(--ld-ink);
+  --fam-ink-soft: var(--ld-ink-soft);
+  --fam-muted: var(--ld-muted);
+  --fam-accent: var(--ld-accent);
+  --fam-rule: var(--ld-rule);
   --ld-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   min-height: 100dvh;
   color: var(--ld-ink);
@@ -534,4 +550,68 @@ html body:has(.ld-page) {
 /* Los enlaces del header bajan hasta su sección con desplazamiento, como en Ascension. */
 html:has(.ld-page) {
   scroll-behavior: smooth;
+}
+
+/* ---------- Acabado sobrio: botones planos, hojas con borde fino y oscuro según el sistema ---------- */
+
+@media (prefers-color-scheme: dark) {
+  .ld-page {
+    --ld-wall: #0e1014;
+    --ld-sheet: #181b21;
+    --ld-ink: #eceef2;
+    --ld-ink-soft: #c3c8d0;
+    --ld-muted: #8e95a0;
+    --ld-accent: #4fb0c6;
+    --ld-hi: rgba(79, 176, 198, 0.25);
+    --ld-rule: rgba(236, 238, 242, 0.14);
+    --ld-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 50px -24px rgba(0, 0, 0, 0.8);
+    color-scheme: dark;
+  }
+}
+.ld-page .fam-btn,
+.ld-page .fam-btn:hover,
+.ld-page .fam-btn:active {
+  border: 1px solid var(--ld-ink);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.ld-page .fam-btn {
+  background: var(--ld-sheet);
+  color: var(--ld-ink);
+  transition:
+    background-color 160ms var(--ld-ease),
+    transform 160ms var(--ld-ease);
+}
+.ld-page .fam-btn:hover {
+  transform: none;
+  background: color-mix(in srgb, var(--ld-ink) 7%, var(--ld-sheet));
+}
+.ld-page .fam-btn:active {
+  transform: scale(0.97);
+}
+.ld-page .fam-btn--ink,
+.ld-page .fam-btn--ink:hover {
+  background: var(--ld-ink);
+  color: var(--ld-sheet);
+}
+.ld-page .fam-btn--ink:hover {
+  background: color-mix(in srgb, var(--ld-ink) 86%, var(--ld-sheet));
+}
+.ld-page .fam-card {
+  border: 1px solid var(--ld-rule);
+  border-radius: 16px;
+  box-shadow: var(--ld-shadow);
+}
+.ld-page .fam-google:hover .fam-google__face {
+  transform: none;
+  box-shadow: none;
+}
+.ld-page .ld-live__phone {
+  background: #0b0c0f;
+  box-shadow: var(--ld-shadow);
+}
+@media (prefers-color-scheme: dark) {
+  .ld-page .ld-live__phone {
+    background: #26262a;
+  }
 }

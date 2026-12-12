@@ -64,40 +64,5 @@ export function useReveal<T extends HTMLElement>(onLoad = false) {
   return ref;
 }
 
-/**
- * Avance del scroll (0 → 1) mientras el elemento cruza la pantalla, entre `start` y `end`
- * (fracciones del alto de la ventana en las que su borde superior empieza y termina).
- */
-export function useScrollProgress(
-  ref: React.RefObject<HTMLElement | null>,
-  onProgress: (progress: number) => void,
-  { start = 0.9, end = 0.35, enabled = true } = {},
-) {
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !enabled) {
-      onProgress(1);
-      return;
-    }
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const top = element.getBoundingClientRect().top / window.innerHeight;
-      onProgress(Math.min(1, Math.max(0, (start - top) / (start - end))));
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-    };
-  }, [ref, onProgress, start, end, enabled]);
-}
-
 /** Variables de una animación: su posición en la cascada y sus ajustes. */
 export const motionStyle = (vars: Record<string, string | number>) => vars as CSSProperties;

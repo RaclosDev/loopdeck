@@ -3,7 +3,7 @@
   background: transparent;
   border: 0;
   box-shadow: none;
-  --canvas-ink: #f3ecdc;
+  --canvas-ink: #eceef2;
   --canvas-muted: #c2c8d2;
 }
 body.light-mode .sheet-canvas {
@@ -50,13 +50,13 @@ body.light-mode .sheet-canvas {
 .canvas-heading .canvas-create {
   min-height: 44px;
   padding: 12px 18px;
-  background: #ffe68c;
-  color: #111827;
-  border: 1px solid #ffe68c;
+  background: var(--accent-primary);
+  color: var(--ink);
+  border: 1px solid var(--accent-primary);
   border-radius: 3px;
 }
 .canvas-heading .canvas-create:hover {
-  background: #fff0b8;
+  background: var(--bg-card-hover);
 }
 .canvas-section-heading {
   display: flex;
@@ -82,10 +82,10 @@ body.light-mode .sheet-canvas {
   min-width: 0;
   padding: 26px;
   color: var(--ink);
-  background: var(--paper) url('./assets/paper-grain.png');
-  border: 2px solid #111827;
+  background: var(--paper);
+  border: 1px solid var(--ink);
   border-radius: 6px;
-  box-shadow: 4px 5px 0 #f3ecdc4d;
+  box-shadow: none;
 }
 .sheet-canvas .deck-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
@@ -116,7 +116,7 @@ body.light-mode .sheet-canvas {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #535967;
+  color: var(--text-muted);
   margin-bottom: 6px;
 }
 .deck-sheet h2 {
@@ -138,7 +138,7 @@ body.light-mode .sheet-canvas {
   flex-wrap: wrap;
   gap: 8px 16px;
   font-size: 0.78rem;
-  color: #535967;
+  color: var(--text-muted);
 }
 .deck-up-to-date {
   color: var(--srs-review);
@@ -160,7 +160,7 @@ body.light-mode .sheet-canvas {
   justify-content: space-between;
   gap: 16px;
   padding: 11px 14px;
-  border: 1px solid #11182718;
+  border: 1px solid color-mix(in srgb, var(--ink) 9.4%, transparent);
   border-radius: 2px;
   background: var(--state-wash);
 }
@@ -209,10 +209,10 @@ body.light-mode .sheet-canvas {
   gap: 9px;
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid #11182760;
+  border: 1px solid color-mix(in srgb, var(--ink) 37.6%, transparent);
   border-radius: 3px;
   color: var(--ink);
-  background: #fffdf78c;
+  background: #ffffff8c;
   text-decoration: none;
   font:
     600 0.85rem/1.4 'Inter',
@@ -220,18 +220,18 @@ body.light-mode .sheet-canvas {
   cursor: pointer;
 }
 .sheet-action:hover {
-  background: #fffdf7;
+  background: var(--paper);
   border-color: var(--ink);
 }
 .sheet-action--primary {
   background: var(--accent-primary);
-  color: #fff;
+  color: var(--paper);
   border-color: var(--accent-primary);
   flex: 1;
 }
 .sheet-action--primary:hover {
   background: var(--accent-primary-dark);
-  color: #fff;
+  color: var(--paper);
 }
 .sheet-action--icon {
   width: 44px;
@@ -253,7 +253,7 @@ body.light-mode .sheet-canvas {
 }
 .today-total {
   font-size: 0.95rem;
-  color: #535967;
+  color: var(--text-muted);
   line-height: 1.2;
 }
 .today-total strong {
@@ -293,7 +293,7 @@ body.light-mode .sheet-canvas {
   font-variant-numeric: tabular-nums;
 }
 .today-legend dt {
-  color: #535967;
+  color: var(--text-muted);
 }
 .today-action {
   margin-top: 4px;
@@ -326,7 +326,7 @@ body.light-mode .sheet-canvas {
   font-size: 1.5rem;
 }
 .sheet-empty p {
-  color: #535967;
+  color: var(--text-muted);
   margin-bottom: 20px;
   line-height: 1.6;
 }
@@ -340,7 +340,7 @@ body.light-mode .sheet-canvas {
 }
 .sheet-placeholder {
   min-height: 30px;
-  background: #11182714;
+  background: color-mix(in srgb, var(--ink) 7.8%, transparent);
   border-radius: 3px;
 }
 .counts-notice {
@@ -392,11 +392,11 @@ body.light-mode .sheet-canvas {
 }
 .deck-study-summary p {
   font-size: 0.85rem;
-  color: #535967;
+  color: var(--text-muted);
 }
 .ink-status {
-  border: 1px solid #0b5f7480;
-  color: #0b5f74;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 50%, transparent);
+  color: var(--accent-primary);
   padding: 7px 10px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -409,7 +409,7 @@ body.light-mode .sheet-canvas {
   gap: 10px;
   flex-wrap: wrap;
   padding-top: 18px;
-  border-top: 1px solid #11182730;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 18.8%, transparent);
   font-size: 0.85rem;
 }
 .deck-document-action > span {
@@ -437,7 +437,7 @@ body.light-mode .sheet-canvas {
   margin-bottom: 8px;
 }
 .study-method p:not(.sheet-eyebrow) {
-  color: #535967;
+  color: var(--text-muted);
   font-size: 0.87rem;
   line-height: 1.6;
 }
@@ -459,13 +459,13 @@ body.light-mode .sheet-canvas {
   font-size: 0.9rem;
 }
 .sheet-canvas :focus-visible {
-  outline-color: #ffe68c;
+  outline-color: var(--accent-primary);
 }
 .sheet-canvas .paper-sheet :focus-visible {
-  outline-color: #0b5f74;
+  outline-color: var(--accent-primary);
 }
 body.light-mode .sheet-canvas :focus-visible {
-  outline-color: #0b5f74;
+  outline-color: var(--accent-primary);
 }
 @media (max-width: 900px) {
   .study-method-grid {
@@ -530,7 +530,7 @@ body.light-mode .sheet-canvas :focus-visible {
 .study-counts--compact dt {
   font-size: 0.8rem;
   font-weight: 500;
-  color: #535967;
+  color: var(--text-muted);
 }
 .study-counts--compact .study-count-mark {
   display: none;

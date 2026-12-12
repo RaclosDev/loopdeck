@@ -515,7 +515,7 @@ for (const width of [390, 1440]) {
         background: getComputedStyle(el).backgroundColor,
       }));
       expect(surface.background, path).toBe(
-        surface.canvas ? 'rgba(0, 0, 0, 0)' : 'rgb(243, 236, 220)',
+        surface.canvas ? 'rgba(0, 0, 0, 0)' : 'rgb(255, 255, 255)',
       );
       if (process.env.LOOPDECK_SCREENSHOTS)
         await page.screenshot({

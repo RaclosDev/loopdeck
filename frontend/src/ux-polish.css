@@ -320,30 +320,30 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #111827;
+  color: var(--ink);
 }
 .add-card-field .select-menu-btn {
   width: 100%;
   min-height: 46px;
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 4px;
-  background: #fffdf7;
-  color: #111827;
+  background: var(--paper);
+  color: var(--ink);
   font-weight: 700;
-  box-shadow: 3px 4px 0 #11182724;
+  box-shadow: none;
 }
 .add-card-field .select-menu-btn:hover:not(:disabled),
 .add-card-field .select-menu-btn[aria-expanded='true'] {
-  border-color: #111827;
-  box-shadow: 3px 4px 0 #0b5f74;
+  border-color: var(--ink);
+  box-shadow: none;
 }
 .add-card-field .select-menu-btn:focus-visible {
-  border-color: #111827;
-  outline: 2px solid #0b5f74;
+  border-color: var(--ink);
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 .add-card-field .select-menu-chevron {
-  color: #111827;
+  color: var(--ink);
 }
 /* Tipo de nota: dos botones como Añadir / Añadir y cerrar; el elegido va en tinta. */
 .add-card-page .add-card-types.paper-tabs {
@@ -356,10 +356,10 @@
   min-width: 0;
   min-height: 46px;
   padding: 6px 8px;
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 4px;
   background: transparent;
-  color: #111827;
+  color: var(--ink);
   font-family: Anton, 'Arial Narrow', sans-serif;
   font-size: 0.9rem;
   font-weight: 400;
@@ -373,15 +373,15 @@
     box-shadow var(--transition-fast);
 }
 .add-card-page .add-card-types.paper-tabs button:hover {
-  background: #1118270f;
+  background: color-mix(in srgb, var(--ink) 5.9%, transparent);
 }
 .add-card-page .add-card-types.paper-tabs button[aria-pressed='true'] {
-  background: #111827;
-  color: #fff;
-  box-shadow: 3px 4px 0 #0b5f74;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
 }
 .add-card-page .add-card-types.paper-tabs button:focus-visible {
-  outline: 2px solid #0b5f74;
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 /* Frente, dorso y etiquetas: un marco de tinta por campo, con sus herramientas dentro. */
@@ -395,21 +395,21 @@
   display: block;
 }
 .add-card-editor {
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 4px;
-  background: #fffdf7;
-  color: #111827;
-  box-shadow: 3px 4px 0 #11182724;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
   transition: box-shadow var(--transition-fast);
 }
 .add-card-editor:focus-within {
-  box-shadow: 3px 4px 0 #0b5f74;
+  box-shadow: none;
 }
 .add-card-tools {
   display: flex;
   flex-wrap: wrap;
-  border-bottom: 1px solid #11182733;
-  background: #f3ecdc;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  background: var(--bg-secondary);
   border-radius: 2px 2px 0 0;
 }
 .add-card-tool {
@@ -421,9 +421,9 @@
   min-height: 40px;
   padding: 6px 10px;
   border: 0;
-  border-right: 1px solid #11182733;
+  border-right: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
   background: transparent;
-  color: #111827;
+  color: var(--ink);
   font:
     600 0.8rem/1 'Inter',
     sans-serif;
@@ -434,10 +434,10 @@
   border-right: 0;
 }
 .add-card-tool:hover:not(:disabled) {
-  background: #11182712;
+  background: color-mix(in srgb, var(--ink) 7.1%, transparent);
 }
 .add-card-tool:focus-visible {
-  outline: 2px solid #0b5f74;
+  outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
 }
 .add-card-tool:disabled {
@@ -460,7 +460,7 @@
   height: auto;
   max-height: 88px;
   margin: 4px 0;
-  border: 1px solid #11182733;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
   border-radius: 3px;
 }
 .add-card-tags {
@@ -483,7 +483,7 @@
   font: inherit;
 }
 .add-card-tags input::placeholder {
-  color: #5b6370;
+  color: var(--text-muted);
 }
 .add-card-chip {
   display: inline-flex;
@@ -491,8 +491,8 @@
   gap: 4px;
   padding: 3px 4px 3px 8px;
   border-radius: 3px;
-  background: #111827;
-  color: #fffdf7;
+  background: var(--ink);
+  color: var(--paper);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -509,7 +509,7 @@
 .add-card-chip button:hover,
 .add-card-chip button:focus-visible {
   opacity: 1;
-  background: #fffdf733;
+  background: #ffffff33;
 }
 .add-card-actions .kbd-hint {
   margin-left: 8px;
@@ -566,15 +566,15 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  color: #111827;
+  color: var(--ink);
   cursor: help;
 }
 .add-card-info-btn:hover,
 .add-card-info-btn[aria-expanded='true'] {
-  background: #11182714;
+  background: color-mix(in srgb, var(--ink) 7.8%, transparent);
 }
 .add-card-info-btn:focus-visible {
-  outline: 2px solid #0b5f74;
+  outline: 2px solid var(--accent-primary);
 }
 .add-card-info-pop {
   position: absolute;
@@ -585,11 +585,11 @@
   gap: 10px;
   width: min(290px, 78vw);
   padding: 12px 14px;
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 4px;
-  background: #fffdf7;
-  color: #111827;
-  box-shadow: 3px 4px 0 #0b5f74;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
   font-size: 0.82rem;
   line-height: 1.4;
   text-transform: none;
@@ -698,8 +698,8 @@
     z-index: 5;
     margin-inline: -8px;
     padding: 8px;
-    background: var(--paper, #f3ecdc);
-    border: 1px solid #11182730;
+    background: var(--paper, #eceef2);
+    border: 1px solid color-mix(in srgb, var(--ink) 18.8%, transparent);
     border-radius: 3px;
     box-shadow: 0 6px 16px #0002;
   }
@@ -735,19 +735,19 @@
 .page-canvas .card,
 .page-canvas .kpi-card {
   color: var(--ink);
-  background: var(--paper) url('./assets/paper-grain.png');
+  background: var(--paper);
   /* En oscuro el borde de tinta no se ve contra la pared: la sombra desplazada va en claro
      para que la hoja conserve el mismo recuadro y la misma sombrita que en claro. */
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 6px;
-  box-shadow: 4px 5px 0 #f3ecdc4d;
+  box-shadow: none;
 }
 body.light-mode .page-canvas .card,
 body.light-mode .page-canvas .kpi-card {
-  background: var(--app-sheet) url('./assets/paper-grain.png');
-  border: 2px solid var(--app-ink);
+  background: var(--app-sheet);
+  border: 1px solid var(--app-ink);
   border-radius: 6px;
-  box-shadow: 4px 5px 0 rgba(17, 24, 39, 0.14);
+  box-shadow: none;
 }
 /* Una hoja dentro de otra no repite marco: queda como un recuadro fino. */
 .page-canvas .card .card,
@@ -793,7 +793,7 @@ body:not(.light-mode)
     border-right: 0;
   }
   .add-card-tool:nth-child(n + 3) {
-    border-top: 1px solid #11182733;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
   }
 }
 
@@ -804,14 +804,13 @@ body:not(.light-mode)
   padding: 7px 16px 6px;
   font-size: clamp(1.3rem, 2.3vw, 1.8rem);
   line-height: 1.15;
-  color: #111827;
-  background: #fffdf7;
-  border: 2px solid #111827;
-  box-shadow: 4px 5px 0 #ffe68c;
-  rotate: -1deg;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: none;
 }
 body.light-mode .sheet-canvas .canvas-heading h1 {
-  box-shadow: 4px 5px 0 #111827;
+  box-shadow: none;
 }
 .sheet-canvas .canvas-heading {
   padding: 4px 6px 4px 2px;
@@ -821,10 +820,10 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 .study-counts:not(.study-counts--compact) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0;
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 4px;
-  background: #fffdf7;
-  box-shadow: 3px 4px 0 #11182726;
+  background: var(--paper);
+  box-shadow: none;
   overflow: hidden;
 }
 .study-counts:not(.study-counts--compact) .study-count {
@@ -839,7 +838,7 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   background: none;
 }
 .study-counts:not(.study-counts--compact) .study-count + .study-count {
-  border-left: 2px solid #111827;
+  border-left: 1px solid var(--ink);
 }
 .study-counts:not(.study-counts--compact) dt {
   font:
@@ -848,7 +847,7 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
     sans-serif;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #111827;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .study-counts:not(.study-counts--compact) .study-count-mark {
@@ -897,14 +896,14 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   align-items: center;
   gap: 6px 20px;
   padding: 12px 0;
-  border-top: 1px dashed #11182750;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 31.4%, transparent);
 }
 .stats-deck-list li:first-child {
   border-top: 0;
 }
 .stats-deck-name {
   min-width: 0;
-  color: #111827;
+  color: var(--ink);
   font-weight: 700;
   font-size: 0.95rem;
   text-decoration: none;
@@ -916,9 +915,9 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 .stats-deck-due {
   min-width: 68px;
   padding: 4px 8px 3px;
-  border: 2px solid #111827;
-  background: #ffe68c;
-  color: #111827;
+  border: 1px solid var(--ink);
+  background: var(--accent-primary);
+  color: var(--ink);
   font:
     400 0.8rem/1.2 'Anton',
     'Arial Narrow',
@@ -949,10 +948,10 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 }
 .deck-study-summary .ink-status {
   padding: 5px 10px 4px;
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 0;
-  background: #ffe68c;
-  color: #111827;
+  background: var(--accent-primary);
+  color: var(--ink);
   font:
     400 0.9rem/1.2 'Anton',
     'Arial Narrow',
@@ -963,7 +962,7 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 }
 .deck-study-summary .deck-document-action {
   padding-top: 14px;
-  border-top: 1px dashed #11182750;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 31.4%, transparent);
 }
 
 /* ---- Explorar tarjetas ---- */
@@ -972,18 +971,18 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #111827;
+  color: var(--ink);
 }
 /* Los mismos campos entintados que en Añadir tarjeta. */
 .browser-filter-field .select-menu-btn,
 .browser-filters .browser-search-input {
   width: 100%;
   min-height: 46px;
-  border: 2px solid #111827;
+  border: 1px solid var(--ink);
   border-radius: 4px;
-  background: #fffdf7;
-  color: #111827;
-  box-shadow: 3px 4px 0 #11182724;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
 }
 .browser-filter-field .select-menu-btn {
   font-weight: 700;
@@ -991,18 +990,18 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 .browser-filter-field .select-menu-btn:hover:not(:disabled),
 .browser-filter-field .select-menu-btn[aria-expanded='true'],
 .browser-filters .browser-search-input:focus {
-  border-color: #111827;
-  box-shadow: 3px 4px 0 #0b5f74;
+  border-color: var(--ink);
+  box-shadow: none;
 }
 .browser-filter-field .select-menu-btn:focus-visible,
 .browser-filters .browser-search-input:focus-visible {
-  border-color: #111827;
-  outline: 2px solid #0b5f74;
+  border-color: var(--ink);
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 .browser-filter-field .select-menu-chevron,
 .browser-search > svg {
-  color: #111827;
+  color: var(--ink);
 }
 .browser-filters {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
@@ -1035,23 +1034,23 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   min-height: 40px;
 }
 .sheet-action--danger {
-  color: #991b1b;
+  color: var(--color-danger);
 }
 .sheet-action--danger:hover {
-  background: #991b1b;
-  border-color: #991b1b;
-  color: #fff;
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--paper);
 }
 .note-chip {
-  border: 1px solid #1118273d;
+  border: 1px solid color-mix(in srgb, var(--ink) 23.9%, transparent);
   border-radius: 2px;
   box-shadow: none;
-  color: #535967;
+  color: var(--text-muted);
   font-weight: 600;
 }
 .note-chip--state {
-  border-color: #111827;
-  color: #fff;
+  border-color: var(--ink);
+  color: var(--paper);
   font:
     400 0.72rem/1.5 'Anton',
     'Arial Narrow',
@@ -1065,7 +1064,7 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 .sheet-canvas .canvas-heading .canvas-create:active {
   background: transparent;
   color: var(--canvas-ink);
-  border: 2px solid currentColor;
+  border: 1px solid currentColor;
   box-shadow: none;
 }
 .sheet-canvas .canvas-heading .canvas-create:hover {
