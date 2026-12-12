@@ -1,17 +1,26 @@
 name: Auto-merge de PRs propios
 
-# Los PR que abre el dueño del repo se fusionan solos (squash) cuando su CI termina en verde.
-# Los de cualquier otra persona o bot (Dependabot incluido) siguen esperando una fusión manual.
+# Los PR que abre el dueño del repo se fusionan solos (squash) cuando todas sus comprobaciones
+# obligatorias están en verde. Los de cualquier otra persona o bot (Dependabot incluido) siguen
+# esperando una fusión manual.
+#
+# Se lanza al terminar la CI y al terminar CodeQL, porque cualquiera de las dos puede acabar la
+# última. La que acaba primero ve el PR aún bloqueado y sale sin error; la última lo fusiona.
 #
 # Lo que fusiona el GITHUB_TOKEN no dispara eventos (ni el push a main ni el borrado automático de
 # la rama), así que este mismo job borra la rama y lanza la CI de main.
 on:
   workflow_run:
-    workflows: [CI/CD Pipeline]
+    workflows: [CI/CD Pipeline, CodeQL]
     types: [completed]
 
 permissions:
   contents: read
+
+# Las dos ejecuciones de un mismo PR, de una en una: nunca intentan fusionar a la vez.
+concurrency:
+  group: automerge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
 
 jobs:
   merge:
@@ -38,8 +47,22 @@ jobs:
             --json number,author,isDraft,headRefOid \
             --jq ".[] | select(.author.login == \"$OWNER\" and (.isDraft | not) and .headRefOid == \"$SHA\") | .number")
           if [ -z "$pr" ]; then
-            echo "Nada que fusionar: PR ajeno, en borrador o con commits más nuevos."
+            echo "Nada que fusionar: PR ajeno, en borrador, ya fusionado o con commits más nuevos."
             exit 0
           fi
+          # GitHub calcula el estado al momento; si aún no lo sabe (UNKNOWN), se espera un poco.
+          state=UNKNOWN
+          for _ in 1 2 3 4 5 6; do
+            state=$(gh pr view "$pr" --json mergeStateStatus --jq .mergeStateStatus)
+            [ "$state" != "UNKNOWN" ] && break
+            sleep 5
+          done
+          case "$state" in
+            CLEAN | HAS_HOOKS) ;;
+            *)
+              echo "El PR #$pr aún no se puede fusionar ($state): falta alguna comprobación. Lo fusionará la última en terminar."
+              exit 0
+              ;;
+          esac
           gh pr merge "$pr" --squash --delete-branch --match-head-commit "$SHA"
           gh workflow run build.yml --ref main
