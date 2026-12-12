@@ -20,7 +20,8 @@ import {
 } from '../types';
 
 import api, { SLOW_REQUEST_TIMEOUT_MS } from '../api/client';
-import { createPasskey, deviceName, getPasskey, type BrowserOptions } from '../lib/webauthn';
+import { createPasskey, deviceName, type BrowserOptions } from '../lib/webauthn';
+import { markDeviceHasPasskey } from '../lib/passkeyDevice';
 
 export const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -129,23 +130,27 @@ export const passkeysApi = {
   addOnThisDevice: async (reauth: Reauth): Promise<PasskeySummary> => {
     const { data } = await api.post<PasskeyCeremony>('/users/me/passkeys/options', reauth);
     const credential = await createPasskey(data.options);
-    return (
+    const saved: PasskeySummary = (
       await api.post('/users/me/passkeys', {
         requestId: data.requestId,
         credential,
         name: deviceName(),
       })
     ).data;
+    // Este dispositivo ya tiene llave: en el acceso, su botón irá el primero.
+    markDeviceHasPasskey();
+    return saved;
   },
   /** Borra la llave y devuelve las que quedan. */
   remove: async (id: number): Promise<PasskeySummary[]> =>
     (await api.delete(`/users/me/passkeys/${id}`)).data,
-  /** Entra con una llave del dispositivo y devuelve el token de la sesión. */
-  login: async (): Promise<string> => {
-    const { data } = await api.post<PasskeyCeremony>('/auth/passkeys/login/options');
-    const credential = await getPasskey(data.options);
+  /** Pide al servidor un reto para entrar con llave (vale 5 minutos y se gasta al usarlo). */
+  startLogin: async (): Promise<PasskeyCeremony> =>
+    (await api.post<PasskeyCeremony>('/auth/passkeys/login/options')).data,
+  /** Comprueba la firma del dispositivo y devuelve el token de la sesión. */
+  finishLogin: async (requestId: string, credential: Record<string, unknown>): Promise<string> => {
     const res = await api.post<{ token?: string }>('/auth/passkeys/login', {
-      requestId: data.requestId,
+      requestId,
       credential,
     });
     if (!res.data.token) throw new Error('Invalid authentication response');

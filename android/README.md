@@ -19,7 +19,7 @@ enfoque que la app de PorrApp.
 `frontend/src/services/androidApp.ts` detecta que la web va dentro de la app (`?app=android` o el
 referrer `android-app://es.raclos.loopdeck.twa`) y entonces:
 
-- Sin sesión no hay portada ni demo: se abre directamente el acceso, con la nota de privacidad.
+- Sin sesión se abre la portada, igual que en la web; «Iniciar sesión» abre encima el acceso único (entrar o crear la cuenta), con la nota de privacidad.
 - Nunca se ofrece «Instalar app».
 - Con sesión, apunta en la cuenta qué versión de la app se usa (`PUT /api/users/me/android-app`,
   columnas `users.android_app_version` y `android_app_seen_at`).

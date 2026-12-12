@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { isAndroidApp } from '../services/androidApp';
-import { AUTH_PATHS } from '../lib/authRedirect';
 import PublicFooter from './landing/PublicFooter';
 import PublicHeader from './landing/PublicHeader';
 import './landing/family.css';
@@ -18,9 +16,6 @@ const UPDATED = '1 de diciembre de 2026';
  */
 export default function PrivacyPage() {
   const { token } = useAuth();
-  // Con sesión, «Volver» va a la app; sin ella, a la portada (o al acceso dentro de la app).
-  const backTo = token ? '/' : isAndroidApp() ? AUTH_PATHS.login : '/';
-
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title = 'Política de privacidad · LoopDeck';
@@ -31,7 +26,8 @@ export default function PrivacyPage() {
 
   return (
     <div className="landing-page ld-page fam">
-      <PublicHeader auth backTo={backTo} />
+      {/* «Volver» va a la portada o, con sesión, a la app (las dos en «/»). */}
+      <PublicHeader auth />
       <main className="fam-container fam-privacy">
         <article className="fam-card fam-privacy__card" aria-labelledby="privacy-title">
           <h1 id="privacy-title" className="fam-card__title">
@@ -132,7 +128,7 @@ export default function PrivacyPage() {
 
           {!token && (
             <p className="fam-privacy__back">
-              <Link className="fam-link" to={backTo}>
+              <Link className="fam-link" to="/">
                 ← Volver
               </Link>
             </p>

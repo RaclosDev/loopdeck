@@ -15,6 +15,9 @@ test('the login links to password recovery and the request shows a neutral confi
   await page.goto('/login');
   await page.getByRole('link', { name: '¿Has olvidado la contraseña?' }).click();
   await expect(page).toHaveURL(/\/recuperar$/);
+  // La dirección cambia antes de que se pinte la página nueva: se espera a su título para no
+  // escribir en el email del acceso que aún se ve.
+  await expect(page.getByRole('heading', { name: 'Recupera tu contraseña' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill('ana@example.com');
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
   await expect(page.getByRole('status')).toContainText('Si hay una cuenta con ese correo');

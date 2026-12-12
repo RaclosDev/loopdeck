@@ -1,11 +1,19 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CredentialResponse } from '@react-oauth/google';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
-import AuthForm from './AuthForm';
+import AuthForm, { nameFromEmail } from './AuthForm';
+import { DEVICE_KEY } from '../lib/passkeyDevice';
 
-const { post, login } = vi.hoisted(() => ({ post: vi.fn(), login: vi.fn() }));
+const { post, login, startLogin, finishLogin } = vi.hoisted(() => ({
+  post: vi.fn(),
+  login: vi.fn(),
+  startLogin: vi.fn(),
+  finishLogin: vi.fn(),
+}));
 vi.mock('../api/client', () => ({ default: { post } }));
+vi.mock('../services/api', () => ({ passkeysApi: { startLogin, finishLogin } }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ login }) }));
 vi.mock('@react-oauth/google', () => ({
   GoogleLogin: ({ onSuccess }: { onSuccess: (response: CredentialResponse) => void }) => (
@@ -15,12 +23,30 @@ vi.mock('@react-oauth/google', () => ({
 
 const withRouter = (ui: React.ReactElement) => <MemoryRouter>{ui}</MemoryRouter>;
 
-describe('Google authentication contract', () => {
-  beforeEach(() => vi.clearAllMocks());
+const httpError = (status: number) =>
+  new AxiosError('fallo', String(status), undefined, undefined, {
+    status,
+    statusText: '',
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+    data: {},
+  });
 
+const fill = (email: string, password: string) => {
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+});
+
+describe('Google authentication contract', () => {
   it('exchanges the Google identity credential for an application session', async () => {
     post.mockResolvedValue({ data: { token: 'application-session' } });
-    render(withRouter(<AuthForm googleEnabled mode="login" onModeChange={() => {}} />));
+    render(withRouter(<AuthForm googleEnabled />));
     fireEvent.click(screen.getByRole('button', { name: 'Elegir cuenta' }));
     await waitFor(() => expect(login).toHaveBeenCalledWith('application-session'));
     expect(post).toHaveBeenCalledWith('/auth/google', { credential: 'google-id-credential' });
@@ -28,35 +54,143 @@ describe('Google authentication contract', () => {
 
   it('does not establish a session when the backend omits its token', async () => {
     post.mockResolvedValue({ data: {} });
-    render(withRouter(<AuthForm googleEnabled mode="login" onModeChange={() => {}} />));
+    render(withRouter(<AuthForm googleEnabled />));
     fireEvent.click(screen.getByRole('button', { name: 'Elegir cuenta' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido iniciar sesión');
     expect(login).not.toHaveBeenCalled();
   });
 });
 
-describe('AuthForm mode switch', () => {
-  it('offers the other mode from the switch line', () => {
-    const onModeChange = vi.fn();
-    const { rerender } = render(withRouter(<AuthForm mode="login" onModeChange={onModeChange} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Crea una gratis' }));
-    expect(onModeChange).toHaveBeenCalledWith('register');
-
-    rerender(withRouter(<AuthForm mode="register" onModeChange={onModeChange} />));
-    expect(screen.getByLabelText('Tu nombre')).toBeRequired();
-    fireEvent.click(screen.getByRole('button', { name: 'Inicia sesión' }));
-    expect(onModeChange).toHaveBeenLastCalledWith('login');
+describe('acceso único con email', () => {
+  it('entra si el email y la contraseña son de una cuenta', async () => {
+    post.mockResolvedValue({ data: { token: 'sesion' } });
+    render(withRouter(<AuthForm />));
+    fill('  ana@example.com ', 'secreta');
+    await waitFor(() => expect(login).toHaveBeenCalledWith('sesion'));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith('/auth/login', {
+      email: 'ana@example.com',
+      password: 'secreta',
+    });
   });
-});
 
-describe('AuthForm forgotten password', () => {
-  it('links to the recovery page in login mode only', () => {
-    const { rerender } = render(withRouter(<AuthForm mode="login" onModeChange={() => {}} />));
+  it('si no entra, crea la cuenta con los mismos datos y un nombre sacado del email', async () => {
+    post
+      .mockRejectedValueOnce(httpError(400))
+      .mockResolvedValueOnce({ data: { token: 'cuenta-nueva' } });
+    render(withRouter(<AuthForm />));
+    fill('ana.garcia@example.com', 'secreta');
+    await waitFor(() => expect(login).toHaveBeenCalledWith('cuenta-nueva'));
+    expect(post).toHaveBeenLastCalledWith('/auth/register', {
+      email: 'ana.garcia@example.com',
+      name: 'Ana',
+      password: 'secreta',
+    });
+  });
+
+  it('con una contraseña corta no intenta crear la cuenta y explica por qué', async () => {
+    post.mockRejectedValueOnce(httpError(401));
+    render(withRouter(<AuthForm />));
+    fill('ana@example.com', '123');
+    expect(await screen.findByRole('alert')).toHaveTextContent('al menos 6 caracteres');
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('si el email ya tenía cuenta, el alta también falla y pide revisar los datos', async () => {
+    post.mockRejectedValueOnce(httpError(400)).mockRejectedValueOnce(httpError(400));
+    render(withRouter(<AuthForm />));
+    fill('ana@example.com', 'equivocada');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se ha podido entrar. Revisa el email y la contraseña.',
+    );
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('con demasiados intentos no prueba a crear la cuenta', async () => {
+    post.mockRejectedValueOnce(httpError(429));
+    render(withRouter(<AuthForm />));
+    fill('ana@example.com', 'secreta');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('enlaza a recuperar la contraseña y a la privacidad', () => {
+    render(withRouter(<AuthForm />));
     expect(screen.getByRole('link', { name: '¿Has olvidado la contraseña?' })).toHaveAttribute(
       'href',
       '/recuperar',
     );
-    rerender(withRouter(<AuthForm mode="register" onModeChange={() => {}} />));
-    expect(screen.queryByRole('link', { name: '¿Has olvidado la contraseña?' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'política de privacidad' })).toHaveAttribute(
+      'href',
+      '/privacidad',
+    );
+  });
+});
+
+describe('nameFromEmail', () => {
+  it.each([
+    ['ana.garcia@example.com', 'Ana'],
+    ['JOSE_luis@example.com', 'Jose'],
+    ['x1@example.com', 'Estudiante'],
+    ['m.perez@example.com', 'Perez'],
+  ])('%s → %s', (email, name) => expect(nameFromEmail(email)).toBe(name));
+});
+
+describe('botón de la llave de acceso', () => {
+  const ceremony = { requestId: 'reto', options: { publicKey: { challenge: 'AAAA' } } };
+  const get = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {});
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get } });
+    get.mockReset();
+    startLogin.mockResolvedValue(ceremony);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'credentials');
+  });
+
+  it('pide el reto en cuanto se ve y, al tocarlo, abre la llave sin esperar a la red', async () => {
+    get.mockReturnValue(new Promise(() => {}));
+    render(withRouter(<AuthForm />));
+    await waitFor(() => expect(startLogin).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.click(screen.getByRole('button', { name: /llave de acceso/ }));
+    // El diálogo del sistema se pide en el mismo toque, con el reto que ya estaba listo.
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: /Toca para cancelar/ })).toBeInTheDocument();
+  });
+
+  it('tocarlo otra vez mientras espera lo cancela', async () => {
+    get.mockImplementation(
+      (options: { signal: AbortSignal }) =>
+        new Promise((_, reject) =>
+          options.signal.addEventListener('abort', () =>
+            reject(new DOMException('Cancelada', 'AbortError')),
+          ),
+        ),
+    );
+    render(withRouter(<AuthForm />));
+    await waitFor(() => expect(startLogin).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: /llave de acceso/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Toca para cancelar/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /llave de acceso/ })).not.toHaveAttribute(
+        'aria-busy',
+        'true',
+      ),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('si el dispositivo ya entró con llave, su botón va el primero', () => {
+    localStorage.setItem(DEVICE_KEY, '1');
+    render(withRouter(<AuthForm googleEnabled />));
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[0]).toHaveAccessibleName(/llave de acceso|Face ID|Windows Hello/);
   });
 });

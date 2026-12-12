@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react';
-import { AUTH_PATHS } from '../../lib/authRedirect';
-import { isAndroidApp } from '../../services/androidApp';
 import PublicFooter from './PublicFooter';
 import PublicHeader from './PublicHeader';
 import Reveal from './Reveal';
@@ -12,8 +10,7 @@ import '../landing.css';
 export default function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="landing-page ld-page fam">
-      {/* En la app no hay portada: «Volver» lleva al acceso. */}
-      <PublicHeader auth backTo={isAndroidApp() ? AUTH_PATHS.login : '/'} />
+      <PublicHeader auth />
       <main className="fam-container fam-auth">
         <Reveal
           as="section"
