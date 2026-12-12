@@ -4,7 +4,7 @@ import { useAuthLinkState } from './authOverlay';
 
 /**
  * Pie de las páginas públicas: marca a la izquierda y enlaces a la derecha, como en la familia.
- * «Iniciar sesión» abre el acceso encima de la página.
+ * «Entrar» abre el acceso encima de la página.
  */
 export default function PublicFooter() {
   const authState = useAuthLinkState();
@@ -19,7 +19,7 @@ export default function PublicFooter() {
           Demo
         </a>
         <Link className="fam-link" to={AUTH_PATHS.login} state={authState}>
-          Iniciar sesión
+          Entrar
         </Link>
         <Link className="fam-link" to={PRIVACY_PATH}>
           Privacidad

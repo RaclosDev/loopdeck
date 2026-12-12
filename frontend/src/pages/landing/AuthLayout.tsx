@@ -34,7 +34,7 @@ export default function AuthLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
-  // Si ya se pidió al tocar «Iniciar sesión» y la cerraron, no se vuelve a abrir sola.
+  // Si ya se pidió al tocar «Entrar» y la cerraron, no se vuelve a abrir sola.
   const passkeyTried = Boolean(
     (location.state as Record<string, unknown> | null)?.[PASSKEY_TRIED_STATE],
   );

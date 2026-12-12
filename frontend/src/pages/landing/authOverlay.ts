@@ -2,7 +2,7 @@ import { useLocation, type Location } from 'react-router-dom';
 import { AUTH_PATHS } from '../../lib/authRedirect';
 
 /**
- * Acceso por encima de la página: «Iniciar sesión» y «Empezar a estudiar» llevan a /login o
+ * Acceso por encima de la página: «Entrar» y «Empezar a estudiar» llevan a /login o
  * /registro con la página de la que salen en `state.background`. Así la dirección cambia (se puede
  * compartir y «atrás» lo cierra) pero la portada sigue montada debajo, sin recargarse. Quien entra
  * directamente en /login ve la página de acceso sola.

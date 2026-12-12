@@ -35,12 +35,10 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
-test('Iniciar sesión opens /login over the landing and the back button closes it', async ({
-  page,
-}) => {
+test('Entrar opens /login over the landing and the back button closes it', async ({ page }) => {
   await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
   await page.goto('/');
-  await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Entrar', exact: true }).first().click();
   await expect(page).toHaveURL(/\/login$/);
   const dialog = page.getByRole('dialog', { name: 'Entra en LoopDeck' });
   await expect(dialog).toBeVisible();
