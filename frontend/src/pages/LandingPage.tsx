@@ -8,6 +8,7 @@ import PublicHeader from './landing/PublicHeader';
 import RateDemo from './landing/RateDemo';
 import Reveal from './landing/Reveal';
 import ReviewTrip from './landing/ReviewTrip';
+import ScrollArrow from './landing/ScrollArrow';
 import TypedTerm from './landing/TypedTerm';
 import { motionStyle } from './landing/motion';
 import './landing/family.css';
@@ -108,6 +109,7 @@ export default function LandingPage() {
         </div>
         <p className="ld-hero__note">Mazos, tarjetas y repasos de ejemplo</p>
       </section>
+      <ScrollArrow sections=".ld-muro main > section" />
 
       <main className="fam-container">
         <section id="como-funciona" className="ld-sec" aria-labelledby="anat-title">
@@ -151,7 +153,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="ld-sec ld-rate" aria-labelledby="rate-title">
+        <section id="pruebalo" className="ld-sec ld-rate" aria-labelledby="rate-title">
           <div>
             <p className="ld-eyebrow">Pruébalo aquí</p>
             <h2 id="rate-title" className="fam-h2">

@@ -105,14 +105,24 @@
   gap: 18px;
   mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 86%, transparent);
 }
-/* Halo justo detrás del texto; el resto del muro se ve. */
+/* Velo parejo sobre todo el muro; el halo del texto va en .ld-hero__copy. */
 .ld-wall::after {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 40% 50% at 50% 50%, var(--ld-wall) 58%, transparent 100%),
-    color-mix(in srgb, var(--ld-wall) 50%, transparent);
+  background: color-mix(in srgb, var(--ld-wall) 50%, transparent);
+}
+/* Halo detrás del texto: una mancha del color de la pared, desenfocada. Sin degradado radial, que
+   en pantalla se ve a escalones (anillos); el desenfoque cae liso y se ciñe al texto. */
+.ld-hero__copy::before {
+  content: '';
+  position: absolute;
+  inset: -8px -40px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--ld-wall);
+  filter: blur(44px);
+  pointer-events: none;
 }
 .ld-wall__row {
   display: flex;
@@ -933,11 +943,6 @@ button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
     gap: 12px;
     justify-content: space-evenly;
   }
-  .ld-wall::after {
-    background:
-      radial-gradient(ellipse 62% 42% at 50% 48%, var(--ld-wall) 52%, transparent 100%),
-      color-mix(in srgb, var(--ld-wall) 50%, transparent);
-  }
   .ld-wall__row {
     gap: 12px;
   }
@@ -1061,4 +1066,46 @@ button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
   font-family: var(--font-main, 'Inter', system-ui, sans-serif);
   letter-spacing: -0.01em;
   text-transform: none;
+}
+
+/* Flecha de la portada: la misma que en Ascension, siempre abajo a la derecha. */
+.fam-down {
+  position: fixed;
+  z-index: 31;
+  right: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--fam-rule);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fam-wall) 88%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--fam-muted);
+  cursor: pointer;
+  transition-property: color, border-color;
+  transition-duration: 150ms;
+}
+.fam-down:hover {
+  color: var(--fam-ink);
+  border-color: color-mix(in srgb, var(--fam-ink) 40%, transparent);
+}
+.fam-down:focus-visible {
+  outline: 3px solid var(--fam-accent);
+  outline-offset: 3px;
+}
+.fam-down svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 200ms var(--fam-ease);
+}
+.fam-down.is-up svg {
+  transform: rotate(180deg);
+}
+@media (max-width: 760px) {
+  .fam-down {
+    right: 16px;
+  }
 }

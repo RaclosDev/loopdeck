@@ -52,10 +52,10 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'credentials');
 });
 
-describe('«Iniciar sesión» con llave en el mismo toque', () => {
+describe('«Entrar» con llave en el mismo toque', () => {
   it('sin llave en el dispositivo, solo abre el acceso y no pide nada', async () => {
     renderHeader();
-    fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Entrar' }));
     expect(await screen.findByRole('heading', { name: 'Acceso' })).toBeInTheDocument();
     expect(startLogin).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe('«Iniciar sesión» con llave en el mismo toque', () => {
     finishLogin.mockResolvedValue('sesion');
     renderHeader();
     await ready();
-    fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Entrar' }));
     expect(get).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(login).toHaveBeenCalledWith('sesion'));
     expect(finishLogin).toHaveBeenCalledWith('reto', expect.objectContaining({ id: 'id' }));
@@ -89,7 +89,7 @@ describe('«Iniciar sesión» con llave en el mismo toque', () => {
     get.mockRejectedValue(new DOMException('Cancelada', 'NotAllowedError'));
     renderHeader();
     await ready();
-    fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Entrar' }));
     expect(await screen.findByRole('heading', { name: 'Acceso' })).toBeInTheDocument();
     expect(seenState?.[PASSKEY_TRIED_STATE]).toBe(true);
     expect(login).not.toHaveBeenCalled();

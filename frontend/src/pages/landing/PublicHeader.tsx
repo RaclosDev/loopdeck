@@ -7,6 +7,7 @@ import { useAuthLinkState } from './authOverlay';
 
 const SECTIONS = [
   { href: '#como-funciona', label: 'Cómo funciona' },
+  { href: '#pruebalo', label: 'Pruébalo' },
   { href: '#metodos', label: 'Métodos' },
 ];
 
@@ -14,10 +15,10 @@ type PasskeyTap = typeof import('../../lib/passkeyOnTap');
 
 /**
  * Cabecera de las páginas públicas, la misma que en Ascension y PorrApp: marca a la izquierda,
- * secciones y «Demo» en medio, «Iniciar sesión» a la derecha. En el acceso y las páginas de cuenta,
+ * secciones y «Demo» en medio, «Entrar» a la derecha. En el acceso y las páginas de cuenta,
  * solo «← Volver» (a `backTo`, o nada si es `null`).
  *
- * «Iniciar sesión» abre el acceso encima de la página. Si este dispositivo ya entró con una llave,
+ * «Entrar» abre el acceso encima de la página. Si este dispositivo ya entró con una llave,
  * en ese mismo toque abre Face ID o la huella, con el reto pedido de antemano (Safari no la abre si
  * antes hay que esperar al servidor); si la cierran, se abre el acceso sin volver a pedirla.
  */
@@ -73,7 +74,7 @@ export default function PublicHeader({
 }
 
 /**
- * «Iniciar sesión»: abre el acceso encima de la página o, en un dispositivo con llave, la llave en
+ * «Entrar»: abre el acceso encima de la página o, en un dispositivo con llave, la llave en
  * ese mismo toque.
  */
 function SignInLink() {
@@ -117,7 +118,7 @@ function SignInLink() {
       state={authState}
       onClick={passkeyOnTap}
     >
-      Iniciar sesión
+      Entrar
     </Link>
   );
 }
