@@ -3,7 +3,7 @@
    Va después del resto de hojas de estilo para afinar sus piezas sin rehacerlas. */
 
 :root {
-  --app-ink: #111827;
+  --app-ink: var(--ink);
   --app-sheet: var(--paper);
   --app-hi: #ffe68c;
   --app-shadow: 6px 8px 0 rgba(17, 24, 39, 0.16);
@@ -18,17 +18,17 @@
 /* ---------- Pared ---------- */
 
 body.light-mode {
-  background: var(--wall) url('./assets/paper-grain.png');
+  background: var(--wall);
 }
 
 /* ---------- Navegación ---------- */
 
 body.light-mode .sidebar {
   background: transparent;
-  border-right: 2px solid var(--app-ink);
+  border-right: 1px solid var(--app-ink);
 }
 body.light-mode .sidebar-header {
-  border-bottom: 2px solid var(--app-ink);
+  border-bottom: 1px solid var(--app-ink);
 }
 body.light-mode .brand span:last-child {
   color: var(--accent-primary);
@@ -40,37 +40,37 @@ body.light-mode .sidebar .nav-item {
     background-color 160ms var(--app-ease);
 }
 body.light-mode .sidebar .nav-item:hover {
-  background: rgba(17, 24, 39, 0.07);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 body.light-mode .sidebar .nav-item.active {
   background: var(--app-sheet);
-  border: 2px solid var(--app-ink);
-  box-shadow: 3px 4px 0 var(--app-ink);
+  border: 1px solid var(--app-ink);
+  box-shadow: none;
   font-weight: 700;
 }
 body.light-mode .sidebar .nav-item.active .nav-icon {
   color: var(--accent-primary);
 }
 body.light-mode .mobile-top-bar {
-  border-bottom: 2px solid var(--app-ink);
+  border-bottom: 1px solid var(--app-ink);
 }
 body.light-mode .mobile-bottom-nav {
   background: var(--app-sheet);
-  border: 2px solid var(--app-ink);
-  box-shadow: 4px 5px 0 rgba(17, 24, 39, 0.22);
+  border: 1px solid var(--app-ink);
+  box-shadow: none;
 }
 
 /* ---------- Hojas ---------- */
 
 body.light-mode .main-content-inner:not(.sheet-canvas),
 body.light-mode .paper-sheet {
-  background: var(--app-sheet) url('./assets/paper-grain.png');
-  border: 2px solid var(--app-ink);
+  background: var(--app-sheet);
+  border: 1px solid var(--app-ink);
   border-radius: 6px;
   box-shadow: var(--app-shadow);
 }
 body.light-mode .main-content-inner .paper-sheet {
-  box-shadow: 4px 5px 0 rgba(17, 24, 39, 0.14);
+  box-shadow: none;
 }
 
 .demo-banner {
@@ -97,48 +97,48 @@ body.light-mode .demo-banner {
     background-color 160ms var(--app-ease);
 }
 .canvas-heading .canvas-create {
-  border: 2px solid var(--app-ink);
-  box-shadow: 3px 4px 0 var(--app-ink);
+  border: 1px solid var(--app-ink);
+  box-shadow: none;
 }
 .sheet-action--primary {
-  border: 2px solid var(--app-ink);
-  box-shadow: 3px 4px 0 var(--app-ink);
+  border: 1px solid var(--app-ink);
+  box-shadow: none;
 }
 .btn-primary,
 .paper-button.bg-primary {
-  box-shadow: 3px 4px 0 var(--accent-primary);
+  box-shadow: none;
 }
 .canvas-heading .canvas-create:hover,
 .sheet-action--primary:hover:not(:disabled) {
   transform: translate(-1px, -2px);
-  box-shadow: 4px 6px 0 var(--app-ink);
+  box-shadow: none;
 }
 .btn-primary:hover:not(:disabled),
 .paper-button.bg-primary:hover:not(:disabled) {
   transform: translate(-1px, -2px);
-  box-shadow: 4px 6px 0 var(--accent-primary);
+  box-shadow: none;
 }
 .canvas-heading .canvas-create:active,
 .sheet-action--primary:active:not(:disabled) {
   transform: translate(2px, 3px);
-  box-shadow: 1px 1px 0 var(--app-ink);
+  box-shadow: none;
 }
 .btn-primary:active:not(:disabled),
 .paper-button.bg-primary:active:not(:disabled) {
   transform: translate(2px, 3px);
-  box-shadow: 1px 1px 0 var(--accent-primary);
+  box-shadow: none;
 }
 
 /* ---------- Tarjeta de estudio ---------- */
 
 .flashcard-face {
-  border: 2px solid var(--app-ink);
+  border: 1px solid var(--app-ink);
   border-radius: 6px;
-  background: var(--app-sheet) url('./assets/paper-grain.png');
+  background: var(--app-sheet);
   box-shadow: var(--app-shadow);
 }
 body.dark-mode .flashcard-face {
-  box-shadow: 4px 5px 0 #f3ecdc4d;
+  box-shadow: none;
 }
 
 /* Hueco de una tarjeta cloze ya descubierto: subrayado de fosforito sobre el papel y tinta del

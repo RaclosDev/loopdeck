@@ -7,7 +7,7 @@ test('installation uses one manifest and correctly sized app icons', async ({ pa
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   const manifest = await (await request.get(href!)).json();
   expect(manifest.name).toBe('LoopDeck');
-  expect(manifest.theme_color).toBe('#0f172a');
+  expect(manifest.theme_color).toBe('#0e1014');
   for (const icon of manifest.icons) {
     const response = await request.get(icon.src);
     expect(response.ok()).toBe(true);
