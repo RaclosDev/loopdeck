@@ -21,9 +21,12 @@ import { EMBED } from './demo/mode';
 import { rememberAndroidApp } from './services/androidApp';
 import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
 import { preventIOSFocusZoom } from './lib/iosNoFocusZoom';
+import { keepFixedLayoutOnResume } from './lib/iosResumeLayout';
 
 // Al tocar un campo en el iPhone sale el teclado y ya está: sin el zoom de Safari.
 preventIOSFocusZoom();
+// Y al volver de segundo plano, la barra inferior sigue en su sitio.
+keepFixedLayoutOnResume();
 
 // App de Google Play: recordar que la web va dentro de ella y recoger, antes de pintar, lo que
 // devuelva el selector de cuentas nativo (va en el fragmento de la URL).
