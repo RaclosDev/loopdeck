@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -54,12 +55,19 @@ public class AuthService {
     private final com.loopdeck.mapper.UserMapper userMapper;
     private final PasskeyRepository passkeyRepository;
     private final LoginThrottle loginThrottle;
+    private final TransactionTemplate transactions;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final int GOOGLE_TIMEOUT_MS = 5000;
 
     @Value("${google.client-id:CHANGE_ME}")
     private String googleClientId;
+
+    /**
+     * Un solo verificador para toda la aplicación: guarda los certificados de Google hasta que caducan,
+     * así que la mayoría de los accesos se comprueban sin salir a la red.
+     */
+    private volatile GoogleIdTokenVerifier googleVerifier;
 
     public String getGoogleClientId() {
         return googleClientId;
@@ -124,10 +132,13 @@ public class AuthService {
     /** Identidad verificada por Google: id estable ({@code sub}), correo verificado y nombre. */
     record GoogleIdentity(String id, String email, String name) {}
 
-    @Transactional
+    /**
+     * La comprobación con Google va fuera de la transacción: mientras Google responde no se retiene
+     * ninguna conexión de la base de datos. Solo el alta o la vinculación de la cuenta es atómica.
+     */
     public AuthResponse googleLogin(String credential) {
         GoogleIdentity identity = verifyGoogleCredential(credential);
-        return processGoogleUser(identity.id(), identity.email(), identity.name());
+        return transactions.execute(status -> processGoogleUser(identity.id(), identity.email(), identity.name()));
     }
 
     private GoogleIdentity verifyGoogleCredential(String credential) {
@@ -231,16 +242,28 @@ public class AuthService {
 
     private GoogleIdToken.Payload verifyIdToken(String credential) {
         try {
-            GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
-                    new NetHttpTransport(), GsonFactory.getDefaultInstance())
-                    .setAudience(Collections.singletonList(googleClientId))
-                    .build();
-            GoogleIdToken idToken = verifier.verify(credential);
+            GoogleIdToken idToken = googleVerifier().verify(credential);
             return idToken == null ? null : idToken.getPayload();
         } catch (GeneralSecurityException | IOException | IllegalArgumentException e) {
             // No es un ID token válido: se prueba como access token.
             return null;
         }
+    }
+
+    private GoogleIdTokenVerifier googleVerifier() {
+        GoogleIdTokenVerifier verifier = googleVerifier;
+        if (verifier == null) {
+            synchronized (this) {
+                verifier = googleVerifier;
+                if (verifier == null) {
+                    verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())
+                            .setAudience(Collections.singletonList(googleClientId))
+                            .build();
+                    googleVerifier = verifier;
+                }
+            }
+        }
+        return verifier;
     }
 
     private String fetchGoogleName(String accessToken) {
