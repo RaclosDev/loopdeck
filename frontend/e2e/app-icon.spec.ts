@@ -7,7 +7,9 @@ test('installation uses one manifest and correctly sized app icons', async ({ pa
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   const manifest = await (await request.get(href!)).json();
   expect(manifest.name).toBe('LoopDeck');
-  expect(manifest.theme_color).toBe('#0e1014');
+  // Claro, como el tema por defecto: la pantalla de arranque no se ve oscura antes de una app clara.
+  expect(manifest.theme_color).toBe('#f4f3f0');
+  expect(manifest.background_color).toBe('#f4f3f0');
   for (const icon of manifest.icons) {
     const response = await request.get(icon.src);
     expect(response.ok()).toBe(true);

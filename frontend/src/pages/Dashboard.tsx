@@ -151,10 +151,16 @@ export default function Dashboard() {
       ) : (
         <>
           <CountsNotice
-            loading={loadingStats}
+            loading={loadingStats && decks.length === 0}
             error={errorStats}
             onRetry={() => void retryStats()}
           />
+          {/* Mientras llegan los recuentos, «Para hoy» ya ocupa su sitio: la lista no salta al aparecer. */}
+          {decks.length > 0 && loadingStats && (
+            <section className="paper-sheet today-sheet today-sheet--loading" aria-busy="true">
+              <CountsNotice loading error={false} onRetry={() => void retryStats()} />
+            </section>
+          )}
           {decks.length > 0 && !loadingStats && !errorStats && (
             <StudySummary
               stats={decks.flatMap((deck) => (deckCounts[deck.id] ? [deckCounts[deck.id]] : []))}

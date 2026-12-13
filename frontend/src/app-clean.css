@@ -993,6 +993,15 @@ body.dark-mode .brand span:first-child {
   .main-content .browser-filters .browser-filter-field:last-child {
     grid-column: 1 / -1;
     order: -1;
+/* Hueco de «Para hoy» mientras cargan los recuentos (misma altura que la tarjeta). */
+.today-sheet--loading {
+  display: grid;
+  place-items: center;
+  min-height: 232px;
+}
+@media (min-width: 769px) {
+  .today-sheet--loading {
+    min-height: 160px;
   }
 }
 

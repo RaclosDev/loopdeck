@@ -21,6 +21,16 @@ export function setTheme(theme: Theme) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/** Color de la barra del sistema (Android, app instalada) igual al fondo del tema elegido. */
+export function syncThemeColor(theme: Theme) {
+  const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+  const [first, ...rest] = metas;
+  if (!first) return;
+  rest.forEach((m) => m.remove());
+  first.removeAttribute('media');
+  first.content = theme === 'light' ? '#f4f3f0' : '#0e1014';
+}
+
 function subscribe(onChange: () => void) {
   window.addEventListener(EVENT, onChange);
   return () => window.removeEventListener(EVENT, onChange);
