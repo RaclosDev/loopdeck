@@ -1,10 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 
 const RATINGS = [
-  { label: 'Otra vez', short: 'en 1 min', bar: '1 min', when: 'en 1 minuto', width: 6 },
-  { label: 'Difícil', short: 'en 10 min', bar: '10 min', when: 'en 10 minutos', width: 22 },
-  { label: 'Bien', short: 'en 1 día', bar: '1 día', when: 'mañana', width: 62 },
-  { label: 'Fácil', short: 'en 4 días', bar: '4 días', when: 'en 4 días', width: 100 },
+  {
+    key: 'again',
+    label: 'Otra vez',
+    short: 'en 1 min',
+    bar: '1 min',
+    when: 'en 1 minuto',
+    width: 6,
+  },
+  {
+    key: 'hard',
+    label: 'Difícil',
+    short: 'en 10 min',
+    bar: '10 min',
+    when: 'en 10 minutos',
+    width: 22,
+  },
+  { key: 'good', label: 'Bien', short: 'en 1 día', bar: '1 día', when: 'mañana', width: 62 },
+  { key: 'easy', label: 'Fácil', short: 'en 4 días', bar: '4 días', when: 'en 4 días', width: 100 },
 ];
 
 /**
@@ -71,7 +85,11 @@ export default function RateDemo() {
       </div>
       <p className="ld-verdict" aria-live="polite">
         Esta tarjeta vuelve{' '}
-        <b key={tick} className={tick ? 'is-pop' : undefined}>
+        <b
+          key={tick}
+          className={tick ? 'is-pop' : undefined}
+          style={{ ['--rate' as string]: `var(--ld-${RATINGS[picked]!.key})` }}
+        >
           {RATINGS[picked]!.when}
         </b>
       </p>

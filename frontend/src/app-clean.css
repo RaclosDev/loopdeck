@@ -3,6 +3,11 @@
    hojas anteriores (papel con grano, bordes de 2 px y sombras desplazadas) sin rehacerlas. */
 
 :root {
+  /* Las cuatro notas del repaso, cada una con su color para reconocerlas de un vistazo. */
+  --rate-again: #dc2626;
+  --rate-hard: #c2410c;
+  --rate-good: #047857;
+  --rate-easy: #2563eb;
   --paper: #ffffff;
   --bg-primary: #ffffff;
   --bg-secondary: #f4f3f0;
@@ -38,6 +43,10 @@ body.light-mode {
 }
 /* Oscuro de verdad: hojas oscuras y tinta clara, como la portada. */
 body.dark-mode {
+  --rate-again: #f87171;
+  --rate-hard: #fb923c;
+  --rate-good: #34d399;
+  --rate-easy: #60a5fa;
   --wall: #0e1014;
   --paper: #181b21;
   --ink: #eceef2;
@@ -253,6 +262,25 @@ body.dark-mode .flashcard-face {
     color 160ms var(--app-ease),
     transform 160ms var(--app-ease);
 }
+/* Cada nota lleva su color en el borde, el nombre y al pulsarla; el resto del botón, sobrio. */
+.rating-btn--again {
+  --rate: var(--rate-again);
+}
+.rating-btn--hard {
+  --rate: var(--rate-hard);
+}
+.rating-btn--good {
+  --rate: var(--rate-good);
+}
+.rating-btn--easy {
+  --rate: var(--rate-easy);
+}
+.rating-btn[class*='rating-btn--'] {
+  border-color: var(--rate, var(--app-ink));
+}
+.rating-btn .rating-btn__label {
+  color: var(--rate, inherit);
+}
 .rating-btn__label {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
   font-size: 1.15rem;
@@ -289,14 +317,14 @@ body.dark-mode .flashcard-face {
   }
 }
 .rating-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 7.1%, transparent);
+  background: color-mix(in srgb, var(--rate, var(--ink)) 9%, transparent);
 }
 .rating-btn:active:not(:disabled) {
   transform: scale(0.97);
-  background: var(--app-ink);
+  background: var(--rate, var(--app-ink));
   color: var(--app-sheet);
 }
-.rating-btn:active:not(:disabled) .rating-btn__interval {
+.rating-btn:active:not(:disabled) :is(.rating-btn__label, .rating-btn__interval) {
   color: inherit;
 }
 .rating-btn:disabled {
