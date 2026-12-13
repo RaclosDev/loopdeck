@@ -996,6 +996,18 @@ body.dark-mode .brand span:first-child {
   }
 }
 
+/* Hueco de «Para hoy» mientras cargan los recuentos (misma altura que la tarjeta). */
+.today-sheet--loading {
+  display: grid;
+  place-items: center;
+  min-height: 232px;
+}
+@media (min-width: 769px) {
+  .today-sheet--loading {
+    min-height: 160px;
+  }
+}
+
 /* Esqueletos de carga de los modos de estudio: la forma de lo que va a llegar. */
 .study-skeleton {
   width: 100%;

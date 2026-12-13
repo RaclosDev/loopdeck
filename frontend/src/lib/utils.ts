@@ -1,10 +1,4 @@
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import DOMPurify from 'dompurify';
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
 
 /** Texto plano de un fragmento HTML: quita todas las etiquetas y conserva su contenido. */
 export function htmlToText(html: string): string {

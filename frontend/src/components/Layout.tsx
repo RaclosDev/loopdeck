@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, Suspense, type CSSProperties } from 'react
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from './ThemeToggle';
+import { syncThemeColor, useTheme } from '../utils/theme';
 import { DEMO, EMBED } from '../demo/mode';
 import AndroidUpdatePrompt from './AndroidUpdatePrompt';
 import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
@@ -62,6 +63,8 @@ const footNavPaths = ['/templates', '/settings'];
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const theme = useTheme();
+  useEffect(() => syncThemeColor(theme), [theme]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
