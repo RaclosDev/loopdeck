@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import useStore from '../store/useStore';
@@ -107,14 +108,7 @@ function StudyExplore() {
     return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
 
   if (loading) {
-    return (
-      <div
-        className="study-container"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      >
-        <div className="spinner" />
-      </div>
-    );
+    return <StudyLoading deckId={deckId} title="Modo paseo" />;
   }
 
   if (!deck || notes.length === 0) {

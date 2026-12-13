@@ -189,7 +189,7 @@ export default function Study() {
     return (
       <div className="fade-in flex flex-col items-center justify-center min-h-[80vh] text-center px-4">
         <Trophy className="w-16 h-16 text-[var(--accent-primary)] mb-6" />
-        <h2 className="text-3xl font-bold mb-3">¡Sesión Completada!</h2>
+        <h2 className="text-3xl font-bold mb-3">¡Sesión completada!</h2>
         <p className="text-muted-foreground text-lg mb-8 max-w-md">
           Has terminado todas las tarjetas de <strong className="text-primary">{deck?.name}</strong>
           .
@@ -392,7 +392,7 @@ export default function Study() {
                 style={{ flex: 1, minHeight: '2.75rem', padding: '0 1rem', fontSize: '0.95rem' }}
                 onClick={handleFlip}
               >
-                <Eye size={16} /> Mostrar Respuesta
+                <Eye size={16} /> Mostrar respuesta
               </button>
             ) : (
               <RatingButtons
@@ -439,7 +439,7 @@ export default function Study() {
                 }}
                 onClick={handleFlip}
               >
-                <Eye size={20} /> Mostrar Respuesta
+                <Eye size={20} /> Mostrar respuesta
               </button>
             ) : (
               <>

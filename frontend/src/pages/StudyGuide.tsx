@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
@@ -59,12 +60,7 @@ function StudyGuide() {
   if (loadError)
     return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
 
-  if (loading)
-    return (
-      <div className="study-container">
-        <div className="spinner" />
-      </div>
-    );
+  if (loading) return <StudyLoading deckId={deckId} title="Guía" shape="list" />;
 
   if (!deck) return null;
 

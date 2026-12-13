@@ -94,7 +94,7 @@ for (const [width, height] of [
 
     const session = page.locator('.study-session');
     await expect(session).toHaveClass(/study-session--reading/);
-    await page.getByRole('button', { name: 'Mostrar Respuesta' }).click();
+    await page.getByRole('button', { name: 'Mostrar respuesta' }).click();
 
     // Los cuatro botones, «otro momento» y «deshacer» comparten una sola fila.
     const controls = [
@@ -131,5 +131,5 @@ test('short cards keep the classic layout', async ({ page }) => {
   ]);
   await page.goto(`/study/${deck.id}`);
   await expect(page.locator('.study-session')).not.toHaveClass(/study-session--reading/);
-  await expect(page.getByRole('button', { name: 'Mostrar Respuesta' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mostrar respuesta' })).toBeVisible();
 });

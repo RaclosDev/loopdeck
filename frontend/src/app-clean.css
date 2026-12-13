@@ -993,5 +993,26 @@ body.dark-mode .brand span:first-child {
   .main-content .browser-filters .browser-filter-field:last-child {
     grid-column: 1 / -1;
     order: -1;
+/* Esqueletos de carga de los modos de estudio: la forma de lo que va a llegar. */
+.study-skeleton {
+  width: 100%;
+}
+.study-skeleton--card {
+  height: clamp(300px, 45dvh, 480px);
+  border-radius: 16px;
+}
+.study-skeleton--row {
+  height: 150px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+}
+.study-skeleton--bubble {
+  width: 75%;
+  height: 110px;
+  border-radius: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-skeleton {
+    animation: none;
   }
 }

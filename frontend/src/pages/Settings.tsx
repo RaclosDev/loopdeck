@@ -111,7 +111,7 @@ export default function Settings() {
 
       {activeTab === 'study' && (
         <div className="card">
-          <h2 className="text-xl font-bold mb-6">Opciones de Estudio</h2>
+          <h2 className="text-xl font-bold mb-6">Opciones de estudio</h2>
 
           <label
             htmlFor="timer-checkbox"
@@ -234,7 +234,7 @@ export default function Settings() {
 
       {activeTab === 'account' && (
         <div className="card">
-          <h2 className="text-xl font-bold mb-6">Tu Cuenta</h2>
+          <h2 className="text-xl font-bold mb-6">Tu cuenta</h2>
 
           {user && (
             <div className="flex items-center gap-4 p-5 bg-[var(--bg-glass-strong)] rounded-xl mb-6 border border-[var(--border-subtle)]">
@@ -250,7 +250,7 @@ export default function Settings() {
 
           <div className="flex flex-col gap-3">
             <Button variant="secondary" onClick={() => setShowClearModal(true)} className="w-full">
-              Limpiar Caché Local
+              Limpiar caché Local
             </Button>
             <Button
               variant="destructive"
@@ -349,7 +349,7 @@ export default function Settings() {
       <Dialog open={showClearModal} onOpenChange={setShowClearModal}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Limpiar Caché</DialogTitle>
+            <DialogTitle>Limpiar caché</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
             ¿Seguro que quieres limpiar los datos locales? Tendrás que volver a iniciar sesión.
@@ -368,7 +368,7 @@ export default function Settings() {
       <Dialog open={showLogoutModal} onOpenChange={setShowLogoutModal}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cerrar Sesión</DialogTitle>
+            <DialogTitle>Cerrar sesión</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
             ¿Estás seguro de que quieres cerrar tu sesión actual?
@@ -382,7 +382,7 @@ export default function Settings() {
               Cancelar
             </Button>
             <Button variant="destructive" className="flex-1" onClick={handleLogout}>
-              Cerrar Sesión
+              Cerrar sesión
             </Button>
           </DialogFooter>
         </DialogContent>

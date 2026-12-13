@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
@@ -153,14 +154,7 @@ function StudyChunkedQuiz() {
     return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
 
   if (loading) {
-    return (
-      <div
-        className="study-container"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      >
-        <div className="spinner" />
-      </div>
-    );
+    return <StudyLoading deckId={deckId} title="Test por bloques" />;
   }
 
   // Current Chunk Length Calculation (in case it's the last chunk and it's smaller than chunkSize)
@@ -182,7 +176,7 @@ function StudyChunkedQuiz() {
           <CheckCircle2 className="w-8 h-8" />
         </div>
         <h2 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem', textAlign: 'center' }}>
-          {isFinished ? '¡Mazo Completado!' : '¡Bloque Completado!'}
+          {isFinished ? '¡Mazo completado!' : '¡Bloque completado!'}
         </h2>
 
         <p
@@ -213,7 +207,7 @@ function StudyChunkedQuiz() {
               onClick={() => navigate(`/hub/${deckId}`)}
               style={{ padding: '1rem 2rem', fontSize: '1.1rem' }}
             >
-              Volver al Centro
+              Volver al centro
             </button>
           ) : (
             <button
