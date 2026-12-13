@@ -509,14 +509,15 @@ for (const width of [390, 1440]) {
       await noOverflow(page);
       await textContrast(page);
       expect(errors, path).toEqual([]);
-      // Las páginas abiertas van sobre el lienzo; el resto, sobre una hoja de papel.
+      // Las páginas abiertas van sobre el lienzo; el resto, sobre una hoja de papel. En el móvil, las de
+      // estudio usan todo el ancho, sin hoja alrededor.
       const surface = await page.locator('.main-content-inner').evaluate((el) => ({
         canvas: el.classList.contains('sheet-canvas'),
+        study: !!el.closest('.main-content.study-mode'),
         background: getComputedStyle(el).backgroundColor,
       }));
-      expect(surface.background, path).toBe(
-        surface.canvas ? 'rgba(0, 0, 0, 0)' : 'rgb(255, 255, 255)',
-      );
+      const open = surface.canvas || (surface.study && width <= 768);
+      expect(surface.background, path).toBe(open ? 'rgba(0, 0, 0, 0)' : 'rgb(255, 255, 255)');
       if (process.env.LOOPDECK_SCREENSHOTS)
         await page.screenshot({
           path: `${process.env.LOOPDECK_SCREENSHOTS}/${width}-${path.replaceAll('/', '_') || 'dashboard'}.png`,

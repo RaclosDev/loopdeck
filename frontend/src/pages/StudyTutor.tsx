@@ -1,4 +1,5 @@
 import { limitTutorContext } from '../lib/tutorContext';
+import { StudyBar } from '../components/StudyBar';
 import { noteSides } from '../lib/noteFields';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
@@ -8,7 +9,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { decksApi, notesApi, aiApi } from '../services/api';
 import { marked } from 'marked';
 import { Deck } from '../types';
-import { ArrowLeft } from 'lucide-react';
 import { htmlToText, sanitizeHtml } from '../lib/utils';
 
 interface Message {
@@ -20,7 +20,7 @@ function StudyTutor() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
 
-  const [deck, setDeck] = useState<Deck | null>(null);
+  const [, setDeck] = useState<Deck | null>(null);
   const [contextString, setContextString] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -147,18 +147,7 @@ function StudyTutor() {
         overflow: 'hidden',
       }}
     >
-      <div className="study-header" style={{ padding: '15px 20px', flexShrink: 0 }}>
-        <button
-          className="icon-btn"
-          onClick={() => navigate(`/hub/${deckId}`)}
-          style={{ padding: '4px 12px' }}
-        >
-          <ArrowLeft className="w-4 h-4 mr-1" /> Volver
-        </button>
-        <h1 className="study-title" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-          Tutor IA · {deck?.name}
-        </h1>
-      </div>
+      <StudyBar deckId={deckId} title="Tutor IA" onBack={() => navigate(`/hub/${deckId}`)} />
 
       <div
         style={{

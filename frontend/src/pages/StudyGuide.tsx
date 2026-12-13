@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyBar } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
 import { useState, useEffect, useMemo } from 'react';
@@ -6,7 +7,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { decksApi, notesApi } from '../services/api';
 import { marked } from 'marked';
 import { Deck, Note } from '../types';
-import { ArrowLeft } from 'lucide-react';
 import { sanitizeHtml } from '../lib/utils';
 
 function StudyGuide() {
@@ -70,41 +70,13 @@ function StudyGuide() {
 
   return (
     <div className="animate-fade-in study-guide-page">
-      <div
-        className="study-header"
-        style={{
-          padding: '0 0 12px',
-          margin: '0 0 20px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-          <button
-            className="icon-btn"
-            onClick={() => navigate(`/hub/${deckId}`)}
-            style={{ padding: '4px 12px' }}
-          >
-            <ArrowLeft className="w-4 h-4 mr-1" /> Volver
-          </button>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flex: 1,
-            }}
-          >
-            <h1
-              className="study-title"
-              style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '1.2rem' }}
-            >
-              {deck.name} (Guía)
-            </h1>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 600 }}>
-              {notes.length} conceptos
-            </div>
-          </div>
-        </div>
-      </div>
+      <StudyBar
+        deckId={deckId}
+        deckName={deck.name}
+        title="Guía"
+        onBack={() => navigate(`/hub/${deckId}`)}
+        end={<span className="study-bar__count">{notes.length} conceptos</span>}
+      />
 
       {notes.length === 0 ? (
         <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: '4rem' }}>

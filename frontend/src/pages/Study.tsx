@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { marked } from 'marked';
 import { ArrowLeft, Undo2, Eye, Timer, CheckCircle2, Trophy } from 'lucide-react';
+import { StudyBar } from '../components/StudyBar';
 import FlashCard from '../components/FlashCard';
 import RatingButtons from '../components/RatingButtons';
 import { useDecks } from '../hooks/useDecks';
@@ -300,92 +301,47 @@ export default function Study() {
         paddingBottom: reading ? '0.25rem' : '1rem',
       }}
     >
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          rowGap: '0.5rem',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: reading ? '0.25rem' : '1.5rem',
-          padding: '0 0.5rem',
-        }}
-      >
-        {/* Con base propia el título baja los contadores a otra línea en vez de partirse letra a letra. */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-            flex: '1 1 10rem',
-            minWidth: 0,
-          }}
-        >
-          <button
-            onClick={() => navigate(returnTo)}
-            aria-label={returnLabel}
-            style={{
-              padding: '0.5rem',
-              marginLeft: '-0.5rem',
-              color: 'var(--text-muted)',
-              borderRadius: '50%',
-              transition: 'all 0.2s',
-            }}
-          >
-            <ArrowLeft size={reading ? 18 : 24} />
-          </button>
-          <div>
-            <h1
-              className="study-title"
-              style={{ margin: 0, fontSize: reading ? '0.85rem' : '1.25rem', fontWeight: 600 }}
-            >
-              {deck?.name}
-            </h1>
+      <StudyBar
+        deckId={deckId}
+        deckName={deck?.name}
+        title="Repaso espaciado"
+        onBack={() => navigate(returnTo)}
+        backLabel={returnLabel}
+        compact={reading}
+        end={
+          <>
             {settings?.showTimer && (
-              <div className="flex items-center gap-1 text-xs text-muted-foreground font-mono">
-                <Timer size={12} />
+              <span className="study-bar__timer" aria-label="Tiempo de la sesión">
+                <Timer size={14} aria-hidden="true" />
                 {Math.floor(elapsedTime / 60)}:{(elapsedTime % 60).toString().padStart(2, '0')}
-              </div>
+              </span>
             )}
-          </div>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            gap: '0.5rem',
-            marginLeft: 'auto',
-            fontSize: '0.8rem',
-            fontWeight: 700,
-          }}
-        >
-          <div
-            aria-label={`Nuevas: ${counts.new}`}
-            className="px-2 py-0.5 rounded-full border"
-            style={{
-              color: 'var(--accent-primary-light)',
-              borderColor: 'var(--accent-primary)',
-              background: 'rgba(var(--accent-primary-rgb), 0.1)',
-            }}
-          >
-            {counts.new}
-          </div>
-          <div
-            aria-label={`Aprendiendo: ${counts.learning}`}
-            className="px-2 py-0.5 rounded border"
-            style={{ color: 'var(--srs-learning)', borderColor: 'currentColor' }}
-          >
-            {counts.learning}
-          </div>
-          <div
-            aria-label={`Revisión: ${counts.review}`}
-            className="px-2 py-0.5 rounded border"
-            style={{ color: 'var(--srs-review)', borderColor: 'currentColor' }}
-          >
-            {counts.review}
-          </div>
-        </div>
-      </div>
+            <span className="study-tally">
+              <span
+                className="study-tally__item study-tally__item--new"
+                title="Nuevas"
+                aria-label={`Nuevas: ${counts.new}`}
+              >
+                {counts.new}
+              </span>
+              <span
+                className="study-tally__item study-tally__item--learning"
+                title="Aprendiendo"
+                aria-label={`Aprendiendo: ${counts.learning}`}
+              >
+                {counts.learning}
+              </span>
+              <span
+                className="study-tally__item study-tally__item--review"
+                title="Revisión"
+                aria-label={`Revisión: ${counts.review}`}
+              >
+                {counts.review}
+              </span>
+            </span>
+          </>
+        }
+      />
 
       {/* Card area */}
       <div

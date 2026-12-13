@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import useStore from '../store/useStore';
 import toast from 'react-hot-toast';
@@ -8,7 +9,7 @@ import { marked } from 'marked';
 import { decksApi, notesApi } from '../services/api';
 import { Deck, Note } from '../types';
 import FlashCard from '../components/FlashCard';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sanitizeHtml } from '../lib/utils';
 
 function StudyExplore() {
@@ -137,17 +138,13 @@ function StudyExplore() {
 
   return (
     <div className="study-container">
-      <div className="study-header">
-        <button className="icon-btn" onClick={() => navigate(`/hub/${deckId}`)}>
-          <ArrowLeft className="w-4 h-4 mr-1" /> Salir
-        </button>
-        <div className="study-progress">
-          <h1 className="study-title">Modo paseo</h1>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '12px' }}>
-            {currentIndex + 1} / {notes.length}
-          </span>
-        </div>
-      </div>
+      <StudyBar
+        deckId={deckId}
+        deckName={deck?.name}
+        title="Modo paseo"
+        onBack={() => navigate(`/hub/${deckId}`)}
+        end={<StudyCount current={currentIndex + 1} total={notes.length} />}
+      />
 
       <div
         style={{

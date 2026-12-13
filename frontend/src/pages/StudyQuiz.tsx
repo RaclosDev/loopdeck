@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
@@ -6,7 +7,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { decksApi, notesApi } from '../services/api';
 import { marked } from 'marked';
 import { Note } from '../types';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { sanitizeHtml } from '../lib/utils';
 
 function shuffleArray<T>(array: T[]): T[] {
@@ -163,17 +164,12 @@ function StudyQuiz() {
 
   return (
     <div className="study-container">
-      <div className="study-header">
-        <button className="icon-btn" onClick={() => navigate(`/hub/${deckId}`)}>
-          <ArrowLeft className="w-4 h-4 mr-1" /> Salir
-        </button>
-        <div className="study-progress">
-          <h1 className="study-title">Test de opciones</h1>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '12px' }}>
-            {currentIndex + 1} / {notes.length}
-          </span>
-        </div>
-      </div>
+      <StudyBar
+        deckId={deckId}
+        title="Test de opciones"
+        onBack={() => navigate(`/hub/${deckId}`)}
+        end={<StudyCount current={currentIndex + 1} total={notes.length} />}
+      />
 
       <div
         style={{
