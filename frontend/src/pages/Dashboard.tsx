@@ -258,7 +258,7 @@ export default function Dashboard() {
           key={deck.id}
           isOpen={activeMoreMenu === deck.id}
           onClose={() => setActiveMoreMenu(null)}
-          title="Opciones de Mazo"
+          title="Opciones de mazo"
         >
           <div className="bottom-sheet-grid">
             <button
@@ -289,7 +289,7 @@ export default function Dashboard() {
       <Dialog open={!!deleteModalDeck} onOpenChange={(open) => !open && setDeleteModalDeck(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Eliminar Mazo</DialogTitle>
+            <DialogTitle>Eliminar mazo</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
             ¿Seguro que quieres eliminar el mazo "{deleteModalDeck?.name}" y todas sus tarjetas?
@@ -338,7 +338,7 @@ export default function Dashboard() {
       <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nuevo Mazo</DialogTitle>
+            <DialogTitle>Nuevo mazo</DialogTitle>
           </DialogHeader>
           <div className="my-4">
             <input
@@ -347,7 +347,7 @@ export default function Dashboard() {
               value={modalInputValue}
               onChange={(e) => setModalInputValue(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && confirmCreate()}
-              placeholder="Nombre del mazo..."
+              placeholder="Nombre del mazo…"
             />
           </div>
           <DialogFooter className="flex gap-3">

@@ -54,7 +54,7 @@ export default function Stats() {
         <h2>Sin datos aún</h2>
         <p>Añade tarjetas para ver tus estadísticas.</p>
         <Link className="sheet-action" to={decks.length ? '/add' : '/'}>
-          {decks.length ? 'Añadir tarjetas' : 'Ir a Mis Mazos'}
+          {decks.length ? 'Añadir tarjetas' : 'Ir a Mis mazos'}
         </Link>
       </div>
     );

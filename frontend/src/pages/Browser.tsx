@@ -158,7 +158,7 @@ export default function Browser() {
         <h2>Todavía no tienes mazos</h2>
         <p>Crea un mazo para añadir y organizar tus tarjetas.</p>
         <Link className="sheet-action" to="/">
-          Ir a Mis Mazos
+          Ir a Mis mazos
         </Link>
       </div>
     );
@@ -336,7 +336,7 @@ export default function Browser() {
       >
         <DialogContent className="max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Editar Tarjeta</DialogTitle>
+            <DialogTitle>Editar tarjeta</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4 my-4">
             <div>
@@ -392,7 +392,7 @@ export default function Browser() {
       <Dialog open={!!deletingNoteId} onOpenChange={(open) => !open && setDeletingNoteId(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Eliminar Tarjeta</DialogTitle>
+            <DialogTitle>Eliminar tarjeta</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
             ¿Seguro que quieres eliminar esta tarjeta? Se perderá todo su historial de repasos.

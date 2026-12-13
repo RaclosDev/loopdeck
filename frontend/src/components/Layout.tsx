@@ -22,11 +22,11 @@ import {
 } from 'lucide-react';
 
 const navItems = [
-  { path: '/', icon: <Folder className="w-5 h-5" />, label: 'Mis Mazos', shortLabel: 'Mazos' },
+  { path: '/', icon: <Folder className="w-5 h-5" />, label: 'Mis mazos', shortLabel: 'Mazos' },
   {
     path: '/add',
     icon: <PlusCircle className="w-5 h-5" />,
-    label: 'Añadir Tarjeta',
+    label: 'Añadir tarjeta',
     shortLabel: 'Añadir',
   },
   {
@@ -44,7 +44,7 @@ const navItems = [
   {
     path: '/browser',
     icon: <Search className="w-5 h-5" />,
-    label: 'Explorar Tarjetas',
+    label: 'Explorar tarjetas',
     shortLabel: 'Explorar',
   },
   {

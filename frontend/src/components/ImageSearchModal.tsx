@@ -124,7 +124,7 @@ export default function ImageSearchModal({
                 aria-label="Buscar imágenes"
                 className="glass-input"
                 type="text"
-                placeholder="Ej: Ceviche, Perro, Madrid..."
+                placeholder="Ej: Ceviche, Perro, Madrid…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 style={{ flex: 1, minWidth: '150px' }}
@@ -161,7 +161,7 @@ export default function ImageSearchModal({
                   className="spinner-sm"
                   style={{ width: 32, height: 32, margin: '0 auto 12px', borderWidth: 3 }}
                 />
-                <p>Buscando imágenes...</p>
+                <p>Buscando imágenes…</p>
               </div>
             )}
 

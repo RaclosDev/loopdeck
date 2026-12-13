@@ -326,7 +326,7 @@ test('empty and unavailable collections have a way forward', async ({ page }) =>
   for (const path of ['/browser', '/add']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Todavía no tienes mazos' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Ir a Mis Mazos' })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('link', { name: 'Ir a Mis mazos' })).toHaveAttribute('href', '/');
     await expect(page.locator('.animate-pulse')).toHaveCount(0);
   }
   await page.route('**/api/decks', (route) => route.fulfill({ status: 500, json: {} }));
@@ -392,7 +392,7 @@ test('mobile navigation only exposes visible controls and study stays focused', 
   await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Mis Mazos', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Mis mazos', exact: true })).toHaveCount(1);
   for (const path of ['/hub/paper-deck/guide', '/hub/paper-deck/explore']) {
     await page.goto(path);
     await expect(page.getByRole('navigation', { name: 'Navegación inferior' })).toHaveCount(0);
@@ -572,9 +572,9 @@ test('mobile bottom navigation reaches every section without a menu', async ({ p
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Navegación inferior' });
   await expect(page.getByRole('button', { name: 'Más opciones' })).toHaveCount(0);
-  await nav.getByRole('button', { name: 'Explorar Tarjetas' }).click();
+  await nav.getByRole('button', { name: 'Explorar tarjetas' }).click();
   await expect(page).toHaveURL(/\/browser$/);
-  await expect(nav.getByRole('button', { name: 'Explorar Tarjetas' })).toHaveAttribute(
+  await expect(nav.getByRole('button', { name: 'Explorar tarjetas' })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -809,10 +809,10 @@ test('study continues after fifty cards and completes only after the last confir
   });
   await page.goto('/study/paper-deck');
   for (let i = 0; i < 51; i++) {
-    await page.getByRole('button', { name: 'Mostrar Respuesta', exact: true }).click();
+    await page.getByRole('button', { name: 'Mostrar respuesta', exact: true }).click();
     await page.getByRole('button', { name: /Fácil/ }).click();
   }
-  await expect(page.getByRole('heading', { name: '¡Sesión Completada!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¡Sesión completada!' })).toBeVisible();
   expect(actions.size).toBe(51);
   expect(batchRequests).toBe(3);
 });
@@ -864,7 +864,7 @@ for (const width of [320, 390]) {
     await page.goto('/study/paper-deck');
     await page.addStyleTag({ content: ':root { --safe-top: 47px; --safe-bottom: 34px; }' });
     await expect(
-      page.getByRole('button', { name: 'Mostrar Respuesta', exact: true }),
+      page.getByRole('button', { name: 'Mostrar respuesta', exact: true }),
     ).toBeVisible();
     expect((await page.locator('.study-title').boundingBox())!.y).toBeGreaterThanOrEqual(47);
     await expect(page.getByRole('navigation', { name: 'Navegación inferior' })).toHaveCount(0);
@@ -921,7 +921,7 @@ test('prepares two cards after the collection paints and fills the rest without 
     .first()
     .getByRole('link', { name: /Repasar/ })
     .click();
-  await expect(page.getByRole('button', { name: 'Mostrar Respuesta', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeVisible();
   await expect(page.getByText('Concepto 1', { exact: true })).toBeVisible();
   expect(preparations).toBe(1);
   const restResponse = page.waitForResponse((response) => response.url().includes('/study/batch?'));
@@ -1000,11 +1000,11 @@ test('review returns to decks and advances before a delayed save completes', asy
     .first()
     .getByRole('link', { name: /Repasar/ })
     .click();
-  await page.getByRole('button', { name: 'Mostrar Respuesta', exact: true }).click();
+  await page.getByRole('button', { name: 'Mostrar respuesta', exact: true }).click();
   await page.getByRole('button', { name: /Fácil/ }).click();
   await expect(page.getByText('Concepto 2', { exact: true })).toBeVisible();
   await expect(page.getByText('Guardando revisión…')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Mostrar Respuesta', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Volver a Mazos', exact: true }).click();
   await expect(page).toHaveURL('/');
   release();
@@ -1015,7 +1015,7 @@ test('review entered from studying returns to its deck hub with Escape', async (
   await fixture(page);
   await page.goto('/hub/paper-deck');
   await page.getByRole('link', { name: /Repaso espaciado/ }).click();
-  await expect(page.getByRole('button', { name: 'Mostrar Respuesta', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/hub/paper-deck');
 });
@@ -1029,7 +1029,7 @@ test('a failed background save can be retried without losing the next card', asy
     else await route.fulfill({ json: { card: { id: 'card-0' }, reviewId: 'saved' } });
   });
   await page.goto('/study/paper-deck');
-  await page.getByRole('button', { name: 'Mostrar Respuesta', exact: true }).click();
+  await page.getByRole('button', { name: 'Mostrar respuesta', exact: true }).click();
   await page.getByRole('button', { name: /Fácil/ }).click();
   await expect(
     page.getByRole('heading', { name: 'No se han confirmado tus respuestas' }),
@@ -1038,5 +1038,5 @@ test('a failed background save can be retried without losing the next card', asy
   await expect(page.getByText('Concepto 2', { exact: true })).toBeVisible();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1]).toEqual(requests[0]);
-  await expect(page.getByRole('button', { name: 'Mostrar Respuesta', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeEnabled();
 });

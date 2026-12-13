@@ -70,7 +70,7 @@ function StudyHub() {
 
     setUploadingDoc(true);
     try {
-      toast('Subiendo documento...');
+      toast('Subiendo documento…');
       await decksApi.uploadDocument(deckId!, file);
       queryClient.setQueryData(['deckDoc', deckId], { hasDocument: true });
       toast.success('Documento vinculado correctamente');

@@ -397,7 +397,7 @@ export default function AddCard() {
         <h2>Todavía no tienes mazos</h2>
         <p>Crea un mazo antes de añadir tarjetas.</p>
         <Link className="sheet-action" to="/">
-          Ir a Mis Mazos
+          Ir a Mis mazos
         </Link>
       </div>
     );
@@ -788,7 +788,7 @@ export default function AddCard() {
                   disabled={saving}
                 >
                   {saving ? (
-                    'Guardando...'
+                    'Guardando…'
                   ) : (
                     <>
                       Añadir <span className="kbd-hint">Ctrl+Intro</span>

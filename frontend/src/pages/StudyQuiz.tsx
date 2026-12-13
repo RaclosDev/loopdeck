@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
@@ -122,14 +123,7 @@ function StudyQuiz() {
     return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
 
   if (loading) {
-    return (
-      <div
-        className="study-container"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      >
-        <div className="spinner" />
-      </div>
-    );
+    return <StudyLoading deckId={deckId} title="Test de opciones" />;
   }
 
   if (isFinished) {
@@ -146,7 +140,7 @@ function StudyQuiz() {
         <div className="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500 mb-4">
           <CheckCircle2 className="w-8 h-8" />
         </div>
-        <h2 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>¡Quiz Terminado!</h2>
+        <h2 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>¡Test terminado!</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '1.2rem', marginBottom: '2rem' }}>
           Has acertado <strong>{score}</strong> de {notes.length}
         </p>

@@ -62,7 +62,7 @@ const calls = (mutation: unknown) =>
 describe('deck actions pressed twice', () => {
   it('creates the deck once when the button is clicked twice', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
-    fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo...'), {
+    fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo…'), {
       target: { value: 'Química' },
     });
     const button = screen.getByRole('button', { name: 'Crear' });
@@ -74,7 +74,7 @@ describe('deck actions pressed twice', () => {
 
   it('creates the deck once when Enter is repeated', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
-    const input = await screen.findByPlaceholderText('Nombre del mazo...');
+    const input = await screen.findByPlaceholderText('Nombre del mazo…');
     fireEvent.change(input, { target: { value: 'Química' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -84,13 +84,13 @@ describe('deck actions pressed twice', () => {
 
   it('can create another deck after the first one has finished', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
-    fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo...'), {
+    fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo…'), {
       target: { value: 'Química' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
     await act(async () => release());
     fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
-    fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo...'), {
+    fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo…'), {
       target: { value: 'Física' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Crear' }));

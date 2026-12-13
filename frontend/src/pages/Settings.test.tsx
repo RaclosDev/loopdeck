@@ -28,7 +28,7 @@ describe('Settings logout', () => {
     render(<Settings />);
     fireEvent.click(screen.getByText('Cuenta'));
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar Sesión' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
     expect(logout).toHaveBeenCalledTimes(1);
     expect(window.location.href).toBe('/ajustes');
     await act(async () => finish());
@@ -47,7 +47,7 @@ describe('Settings logout', () => {
     logout.mockResolvedValue(undefined);
     render(<Settings />);
     fireEvent.click(screen.getByText('Cuenta'));
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar Caché Local' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar caché Local' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Limpiar' }));
     await vi.waitFor(() => expect(window.location.href).toBe('/'));
     expect(await storedReviews('a')).toEqual([]);

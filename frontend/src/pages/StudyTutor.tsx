@@ -1,4 +1,5 @@
 import { limitTutorContext } from '../lib/tutorContext';
+import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar } from '../components/StudyBar';
 import { noteSides } from '../lib/noteFields';
 import StudyLoadError from '../components/StudyLoadError';
@@ -121,19 +122,7 @@ function StudyTutor() {
     return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
 
   if (loading) {
-    return (
-      <div
-        className="study-container"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100dvh',
-        }}
-      >
-        <div className="spinner" />
-      </div>
-    );
+    return <StudyLoading deckId={deckId} title="Tutor IA" shape="chat" />;
   }
 
   return (
@@ -227,7 +216,7 @@ function StudyTutor() {
               border: '1px solid var(--border-subtle)',
             }}
             aria-label="Pregunta al tutor IA"
-            placeholder="Pregunta a la IA sobre este mazo..."
+            placeholder="Pregunta a la IA sobre este mazo…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={isTyping}
