@@ -288,13 +288,13 @@ body.dark-mode .flashcard-face {
 }
 .rating-btn__label {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .rating-btn__interval {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 500;
   line-height: 1;
   color: var(--text-muted);
@@ -309,7 +309,7 @@ body.dark-mode .flashcard-face {
   padding: 2px 0;
   text-align: center;
   font:
-    600 0.68rem/1.2 ui-monospace,
+    600 0.6875rem/1.2 ui-monospace,
     'JetBrains Mono',
     monospace;
   color: var(--text-muted);
@@ -350,10 +350,10 @@ body.dark-mode .flashcard-face {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
 }
 .rating-btn--compact .rating-btn__interval {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .rating-btn {
@@ -489,7 +489,7 @@ body.dark-mode .brand span:first-child {
 .crs .crs__label {
   margin: 0 0 8px;
   font-family: var(--font-main);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -531,11 +531,11 @@ body.dark-mode .brand span:first-child {
 }
 .crs__chip-label {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   line-height: 1.1;
 }
 .crs__chip-when {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.1;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -591,7 +591,7 @@ body.dark-mode .brand span:first-child {
   border-radius: 0;
   background: transparent;
   color: var(--app-ink);
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -619,11 +619,11 @@ body.dark-mode .brand span:first-child {
   padding: 6px 10px;
   border: 0;
   border-radius: 9px;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 .crs__when {
   margin: 14px 0 18px;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   color: var(--text-muted);
 }
 .crs__when strong {
@@ -671,7 +671,7 @@ body.dark-mode .brand span:first-child {
     height: 56px;
   }
   .crs .crs__amount {
-    font-size: 1.6rem;
+    font-size: 1.5rem;
   }
   .crs__units .paper-tabs button {
     min-height: 44px;

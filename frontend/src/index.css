@@ -305,7 +305,7 @@ textarea,
   border-radius: var(--radius-md);
   color: var(--text-secondary);
   text-decoration: none;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   transition: all var(--transition-fast);
   cursor: pointer;
@@ -347,7 +347,7 @@ textarea,
   border: 1px solid var(--border-subtle);
   background: var(--bg-glass);
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -405,7 +405,7 @@ textarea,
 
 .mobile-top-logo {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   line-height: 1;
 }
 
@@ -462,7 +462,7 @@ body.light-mode .theme-toggle-btn {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   cursor: pointer;
 }
 
@@ -661,7 +661,7 @@ body.light-mode .theme-toggle-btn {
 }
 
 .card-title {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -701,7 +701,7 @@ body.light-mode .theme-toggle-btn {
 }
 
 .kpi-label {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -728,7 +728,7 @@ body.light-mode .theme-toggle-btn {
   align-items: center;
   padding: 4px 10px;
   border-radius: var(--radius-sm);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -795,7 +795,7 @@ body.light-mode .theme-toggle-btn {
 
 .btn-sm {
   padding: 6px 12px;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   min-height: 36px;
 }
 
@@ -830,7 +830,7 @@ body.light-mode .theme-toggle-btn {
 }
 
 .form-label {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -844,7 +844,7 @@ body.light-mode .theme-toggle-btn {
   border: 1px solid var(--border-medium);
   background: var(--bg-input);
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-family: var(--font-main);
   transition: border-color var(--transition-fast);
   min-height: 44px;
@@ -859,7 +859,7 @@ body.light-mode .theme-toggle-btn {
 }
 
 .form-hint {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
@@ -893,7 +893,7 @@ body.light-mode .theme-toggle-btn {
 }
 
 .modal-title {
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -968,7 +968,7 @@ body.light-mode .theme-toggle-btn {
 }
 
 .bottom-sheet-title {
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 700;
   margin-bottom: 1.25rem;
   text-align: center;
@@ -996,7 +996,10 @@ body.light-mode .theme-toggle-btn {
   font-weight: 500;
   text-align: left;
   font-family: var(--font-main);
-  transition: all var(--transition-fast);
+  text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
   min-height: 44px;
 }
 
@@ -1232,7 +1235,7 @@ body.light-mode .theme-toggle-btn {
   background: var(--tape);
   color: var(--ink);
   border-radius: 10px;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .demo-banner a {
@@ -1252,7 +1255,7 @@ body.light-mode .theme-toggle-btn {
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.3rem 0.75rem;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     white-space: nowrap;
   }
   .demo-banner__long {
@@ -1292,13 +1295,13 @@ body.light-mode .theme-toggle-btn {
   min-height: 44px;
   padding: 0 12px 0 14px;
   border-radius: var(--radius-md);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 .select-menu-btn--pill {
   min-height: 32px;
   padding: 0 8px 0 10px;
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 700;
 }
 .select-menu-btn:hover:not(:disabled) {
@@ -1363,7 +1366,7 @@ body.light-mode .theme-toggle-btn {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   text-align: left;
   cursor: pointer;
 }

@@ -93,7 +93,7 @@ textarea::placeholder {
 .page-heading p,
 .marker-ink {
   font-family: var(--font-main);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.45;
   color: var(--accent-primary);
@@ -132,7 +132,7 @@ textarea::placeholder {
 /* Rótulos del menú con la misma letra de cartel que los títulos y los botones. */
 .sidebar .nav-label {
   font:
-    400 1.02rem/1 'Anton',
+    400 1rem/1 'Anton',
     'Arial Narrow',
     sans-serif;
   letter-spacing: 0.045em;
@@ -315,7 +315,7 @@ body.light-mode .sidebar .nav-item.text-destructive {
 .auth-paper label {
   display: grid;
   gap: 6px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .auth-paper input {
@@ -332,7 +332,7 @@ body.light-mode .sidebar .nav-item.text-destructive {
   gap: 12px;
   margin-bottom: 20px;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .auth-divider::before,
 .auth-divider::after {
@@ -346,7 +346,7 @@ body.light-mode .sidebar .nav-item.text-destructive {
   background: var(--color-danger-bg);
   padding: 12px;
   border-left: 3px solid currentColor;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .study-container {
   min-width: 0;
@@ -462,7 +462,7 @@ body.light-mode .sidebar .nav-item.text-destructive {
   left: 0;
   padding: 4px 6px;
   overflow: hidden;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   color: var(--ink);
   text-align: left;
   white-space: nowrap;
