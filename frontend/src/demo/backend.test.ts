@@ -86,7 +86,10 @@ describe('backend del modo demo', () => {
       });
       expect(undone.alreadyUndone).toBe(false);
     }
-    await call('post', `/cards/${cardId}/review`, { rating: 3, customIntervalMinutes: 2880 });
+    const custom = await call<{
+      card: { state: string; learningStep: number; intervalDays: number };
+    }>('post', `/cards/${cardId}/review`, { rating: 3, customIntervalMinutes: 2880 });
+    expect(custom.card).toMatchObject({ state: 'review', learningStep: 0, intervalDays: 2 });
     const again = await call<{ alreadyUndone: boolean }>('post', `/cards/${cardId}/restore`, {
       reviewId: 'otro',
     });

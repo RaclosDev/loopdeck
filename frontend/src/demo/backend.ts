@@ -538,7 +538,10 @@ function tutorReply(prompt: string, context: string): string {
   );
   const asked = plain(prompt);
   // Primero, las tarjetas cuyo concepto aparece tal cual en la pregunta («put off», «Mitocondria»…).
-  const term = (front: string) => plain(front).replace(/^(to|the|an?|el|la|los|las)\s+/, '').trim();
+  const term = (front: string) =>
+    plain(front)
+      .replace(/^(to|the|an?|el|la|los|las)\s+/, '')
+      .trim();
   let hits = pairs.filter(([front]) => term(front).length > 2 && asked.includes(term(front)));
   if (hits.length === 0) {
     // Si no, la tarjeta que comparte más palabras con sentido, mirando antes el anverso que el reverso.
@@ -726,7 +729,11 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
       const wait = custom > 0 ? custom * MINUTE : delay;
       Object.assign(card, changes, { repetitions: card.repetitions + 1, due: iso(wait) });
       if (custom >= 24 * 60)
-        Object.assign(card, { state: 'review', intervalDays: Math.round(custom / (24 * 60)) });
+        Object.assign(card, {
+          state: 'review',
+          learningStep: 0,
+          intervalDays: Math.round(custom / (24 * 60)),
+        });
       return { card: { ...card }, reviewId };
     }
     if (sub === 'restore') {
