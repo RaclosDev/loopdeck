@@ -12,7 +12,7 @@ export default function StudyPreparation() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { data: decks = [] } = useDecks();
-  const { data: stats, isLoading, isError } = useDeckStats(decks.map((deck) => deck.id));
+  const { data: stats, isLoading, isError } = useDeckStats();
   const order = useStore((state) => state.settings?.studyOrder || 'new_first');
   useEffect(() => {
     if (!user?.id || !stats || isLoading || isError || !decks.length) return;

@@ -5,7 +5,7 @@ import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { decksApi, notesApi } from '../services/api';
+import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
 import { marked } from 'marked';
 import { Note } from '../types';
 import { CheckCircle2 } from 'lucide-react';
@@ -29,6 +29,7 @@ interface QuizOption {
 function StudyQuiz() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const loadStudyData = useDeckStudyLoader();
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,15 +47,12 @@ function StudyQuiz() {
       setLoading(true);
       setLoadError(false);
       try {
-        const decks = await decksApi.getAll();
-        const d = decks.find((d) => d.id === deckId);
+        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
           navigate('/');
           return;
         }
-
-        const allNotes = await notesApi.getByDeck(deckId!);
         if (allNotes.length < 2) {
           toast('Necesitas al menos 2 tarjetas para el modo Quiz');
           navigate(`/hub/${deckId}`);
@@ -71,7 +69,7 @@ function StudyQuiz() {
       }
     };
     loadData();
-  }, [deckId, navigate, reloadKey]);
+  }, [deckId, navigate, reloadKey, loadStudyData]);
 
   const generateOptions = (allNotes: Note[], targetIndex: number) => {
     const targetNote = allNotes[targetIndex];

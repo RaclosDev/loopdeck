@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, CanceledError } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiApi, decksApi, notesApi } from '../services/api';
@@ -15,6 +16,7 @@ vi.mock('../services/api', () => ({
   notesApi: { getByDeck: vi.fn() },
   aiApi: { chat: vi.fn() },
 }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const note = (id: string, noteType: string, fields: Record<string, string>): Note => ({
@@ -36,12 +38,16 @@ const capital = note('capital', 'cloze', {
 const basic = note('basic', 'basic', { front: 'Pregunta básica', back: 'Respuesta básica' });
 
 function open(page: React.ReactElement) {
+  // Caché nueva en cada prueba, sin reintentos: un fallo simulado se ve al momento.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={['/study/deck']}>
-      <Routes>
-        <Route path="/study/:deckId" element={page} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/study/deck']}>
+        <Routes>
+          <Route path="/study/:deckId" element={page} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

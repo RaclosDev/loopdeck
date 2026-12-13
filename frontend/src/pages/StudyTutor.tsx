@@ -7,7 +7,8 @@ import toast from 'react-hot-toast';
 import { useState, useEffect, useRef, FormEvent } from 'react';
 import { isCancel } from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
-import { decksApi, notesApi, aiApi } from '../services/api';
+import { aiApi } from '../services/api';
+import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
 import { marked } from 'marked';
 import { Deck } from '../types';
 import { htmlToText, sanitizeHtml } from '../lib/utils';
@@ -20,6 +21,7 @@ interface Message {
 function StudyTutor() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const loadStudyData = useDeckStudyLoader();
 
   const [, setDeck] = useState<Deck | null>(null);
   const [contextString, setContextString] = useState('');
@@ -46,16 +48,13 @@ function StudyTutor() {
       setLoading(true);
       setLoadError(false);
       try {
-        const decks = await decksApi.getAll();
-        const d = decks.find((d) => d.id === deckId);
+        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
           navigate('/');
           return;
         }
         setDeck(d);
-
-        const allNotes = await notesApi.getByDeck(deckId!);
 
         // Build the context string
         let context = `Mazo: ${d.name}\n\n`;
@@ -76,7 +75,7 @@ function StudyTutor() {
       }
     };
     loadData();
-  }, [deckId, navigate, reloadKey]);
+  }, [deckId, navigate, reloadKey, loadStudyData]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

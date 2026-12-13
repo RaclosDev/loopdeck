@@ -29,10 +29,13 @@ registerRoute(
 // API caching - Network First, solo para la lista blanca de offlineCache.ts (mazos y notas). La
 // sesión (/api/auth), la exportación, los documentos, las passkeys, la IA y la cola de estudio
 // nunca se guardan. La app borra esta caché al cerrar sesión, al ser expulsada o al cambiar de cuenta.
+// Con mala cobertura la red puede tardar medio minuto en rendirse: a los 5 s se enseña lo guardado
+// (si lo hay) y la respuesta de la red, cuando llegue, actualiza la copia para la próxima vez.
 registerRoute(
   ({ url }) => isOfflineCacheable(url.pathname),
   new NetworkFirst({
     cacheName: API_CACHE_NAME,
+    networkTimeoutSeconds: 5,
     plugins: [
       new CacheableResponsePlugin({
         statuses: [200],

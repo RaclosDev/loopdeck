@@ -15,13 +15,12 @@ export function useDecks() {
   });
 }
 
-export function useDeckStats(deckIds: string[]) {
+export function useDeckStats() {
   const { user } = useAuth();
-  // The endpoint returns all deck statistics in a single request.
-  const enabled = deckIds.length > 0;
+  // Una sola petición trae los recuentos de todos los mazos y no depende de la lista de mazos:
+  // sale a la vez que ella, no después.
   return useQuery({
     queryKey: ['deckStats', user?.id],
-    enabled,
     queryFn: async () => {
       const data = await decksApi.getStats();
       return data;

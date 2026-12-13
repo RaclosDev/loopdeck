@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { marked } from 'marked';
-import { decksApi, notesApi } from '../services/api';
+import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
 import { Deck, Note } from '../types';
 import FlashCard from '../components/FlashCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -16,6 +16,7 @@ import { sanitizeHtml } from '../lib/utils';
 function StudyExplore() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const loadStudyData = useDeckStudyLoader();
   const settings = useStore((s) => s.settings);
 
   const [deck, setDeck] = useState<Deck | null>(null);
@@ -32,17 +33,13 @@ function StudyExplore() {
       setLoading(true);
       setLoadError(false);
       try {
-        const decks = await decksApi.getAll();
-        const d = decks.find((d) => d.id === deckId);
+        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
           navigate('/');
           return;
         }
         setDeck(d);
-
-        // For explore mode, we load all notes and display them.
-        const allNotes = await notesApi.getByDeck(deckId!);
         setNotes(allNotes.reverse());
       } catch {
         setLoadError(true);
@@ -51,7 +48,7 @@ function StudyExplore() {
       }
     };
     loadData();
-  }, [deckId, navigate, reloadKey]);
+  }, [deckId, navigate, reloadKey, loadStudyData]);
 
   const handleNext = () => {
     setIsFlipped(false);
