@@ -407,6 +407,16 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   background: var(--app-sheet);
   border: 1px solid var(--app-ink);
 }
+/* Todos los botones comparten esquina, no solo el principal. */
+.paper-button {
+  border-radius: 10px;
+}
+/* El diálogo es una hoja más: borde fino y esquina de tarjeta. */
+.paper-dialog {
+  border: 1px solid var(--app-rule);
+  border-radius: 12px;
+  box-shadow: var(--app-lift);
+}
 
 /* ---------- Contadores, etiquetas y pestañas ---------- */
 
