@@ -34,12 +34,12 @@ body.light-mode .sheet-canvas {
 .canvas-heading p:not(.canvas-eyebrow) {
   margin-top: 8px;
   color: var(--canvas-muted);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   line-height: 1.65;
 }
 .canvas-eyebrow {
   color: var(--canvas-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -67,12 +67,12 @@ body.light-mode .sheet-canvas {
   margin-bottom: 22px;
 }
 .canvas-section-heading h2 {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   letter-spacing: 0.04em;
 }
 .canvas-section-heading span {
   color: var(--canvas-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .study-canvas-page > .canvas-section-heading {
   margin-bottom: -6px;
@@ -112,7 +112,7 @@ body.light-mode .sheet-canvas {
   margin: -8px -10px 0 0;
 }
 .sheet-eyebrow {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -120,7 +120,7 @@ body.light-mode .sheet-canvas {
   margin-bottom: 6px;
 }
 .deck-sheet h2 {
-  font-size: 1.3rem;
+  font-size: 1.25rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -137,7 +137,7 @@ body.light-mode .sheet-canvas {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 .deck-up-to-date {
@@ -180,7 +180,7 @@ body.light-mode .sheet-canvas {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .study-count-mark {
@@ -192,7 +192,7 @@ body.light-mode .sheet-canvas {
 }
 .study-count dd {
   color: var(--state-ink);
-  font-size: 1.18rem;
+  font-size: 1.125rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -215,7 +215,7 @@ body.light-mode .sheet-canvas {
   background: #ffffff8c;
   text-decoration: none;
   font:
-    600 0.85rem/1.4 'Inter',
+    600 0.875rem/1.4 'Inter',
     sans-serif;
   cursor: pointer;
 }
@@ -252,7 +252,7 @@ body.light-mode .sheet-canvas {
   font-family: 'Inter', sans-serif;
 }
 .today-total {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   color: var(--text-muted);
   line-height: 1.2;
 }
@@ -280,7 +280,7 @@ body.light-mode .sheet-canvas {
   flex-wrap: wrap;
   gap: 4px 18px;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
 }
 .today-legend > div {
   display: flex;
@@ -350,7 +350,7 @@ body.light-mode .sheet-canvas {
   gap: 12px;
   color: var(--canvas-ink);
   line-height: 1.6;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 .counts-notice button {
   color: inherit;
@@ -369,7 +369,7 @@ body.light-mode .sheet-canvas {
   color: var(--canvas-muted);
   min-height: 44px;
   text-decoration: none;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   margin-bottom: -20px;
 }
 .canvas-back:hover {
@@ -387,18 +387,18 @@ body.light-mode .sheet-canvas {
   gap: 16px;
 }
 .deck-study-summary h2 {
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   margin-bottom: 6px;
 }
 .deck-study-summary p {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-muted);
 }
 .ink-status {
   border: 1px solid color-mix(in srgb, var(--accent-primary) 50%, transparent);
   color: var(--accent-primary);
   padding: 7px 10px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   border-radius: 2px;
   flex-shrink: 0;
@@ -410,7 +410,7 @@ body.light-mode .sheet-canvas {
   flex-wrap: wrap;
   padding-top: 18px;
   border-top: 1px solid color-mix(in srgb, var(--ink) 18.8%, transparent);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .deck-document-action > span {
   flex: 1;
@@ -432,13 +432,13 @@ body.light-mode .sheet-canvas {
   color: var(--accent-primary);
 }
 .study-method h3 {
-  font-size: 1.12rem;
+  font-size: 1.125rem;
   line-height: 1.4;
   margin-bottom: 8px;
 }
 .study-method p:not(.sheet-eyebrow) {
   color: var(--text-muted);
-  font-size: 0.87rem;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 .study-method:hover {
@@ -456,7 +456,7 @@ body.light-mode .sheet-canvas {
   gap: 12px;
   color: var(--accent-primary);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 .sheet-canvas :focus-visible {
   outline-color: var(--accent-primary);
@@ -490,7 +490,7 @@ body.light-mode .sheet-canvas :focus-visible {
     padding: 24px 18px;
   }
   .deck-sheet h2 {
-    font-size: 1.12rem;
+    font-size: 1.125rem;
   }
   .deck-study-summary-heading {
     flex-wrap: wrap;
@@ -506,10 +506,10 @@ body.light-mode .sheet-canvas :focus-visible {
     padding: 16px;
   }
   .study-method h3 {
-    font-size: 1.15rem;
+    font-size: 1.125rem;
   }
   .canvas-section-heading span {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -528,7 +528,7 @@ body.light-mode .sheet-canvas :focus-visible {
   background: none;
 }
 .study-counts--compact dt {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -536,7 +536,7 @@ body.light-mode .sheet-canvas :focus-visible {
   display: none;
 }
 .study-counts--compact dd {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 .create-label-narrow {
   display: none;
@@ -555,7 +555,7 @@ body.light-mode .sheet-canvas :focus-visible {
     padding: 10px 12px;
   }
   .canvas-heading h1 {
-    font-size: 1.8rem;
+    font-size: 1.75rem;
   }
   .study-canvas-page {
     gap: 20px;

@@ -232,6 +232,7 @@ export default function Dashboard() {
                     <Link
                       className="sheet-action sheet-action--icon"
                       aria-label={`Añadir tarjeta a ${deck.name}`}
+                      title="Añadir tarjeta"
                       to={`/add/${deck.id}`}
                     >
                       <Plus size={20} aria-hidden="true" />
@@ -240,6 +241,7 @@ export default function Dashboard() {
                   <Link
                     className="sheet-action sheet-action--icon"
                     aria-label={`Explorar tarjetas de ${deck.name}`}
+                    title="Explorar tarjetas"
                     to={`/browser?deck=${deck.id}`}
                   >
                     <Search size={19} aria-hidden="true" />
@@ -267,6 +269,31 @@ export default function Dashboard() {
           title="Opciones de mazo"
         >
           <div className="bottom-sheet-grid">
+            {/* Lo mismo que los iconos de la hoja del mazo, con su nombre a la vista. */}
+            <Link
+              className="bottom-sheet-item"
+              to={`/hub/${deck.id}`}
+              onClick={() => setActiveMoreMenu(null)}
+            >
+              <GraduationCap className="bottom-sheet-item-icon" aria-hidden="true" />
+              <span>Métodos de estudio</span>
+            </Link>
+            <Link
+              className="bottom-sheet-item"
+              to={`/add/${deck.id}`}
+              onClick={() => setActiveMoreMenu(null)}
+            >
+              <Plus className="bottom-sheet-item-icon" aria-hidden="true" />
+              <span>Añadir tarjeta</span>
+            </Link>
+            <Link
+              className="bottom-sheet-item"
+              to={`/browser?deck=${deck.id}`}
+              onClick={() => setActiveMoreMenu(null)}
+            >
+              <Search className="bottom-sheet-item-icon" aria-hidden="true" />
+              <span>Explorar tarjetas</span>
+            </Link>
             <button
               className="bottom-sheet-item"
               onClick={() => {

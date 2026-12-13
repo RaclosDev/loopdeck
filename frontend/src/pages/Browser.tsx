@@ -266,7 +266,7 @@ export default function Browser() {
                     ))}
                 </div>
                 <div
-                  className="text-[0.95rem] font-semibold mb-1 note-content text-foreground"
+                  className="text-[15px] font-semibold mb-1 note-content text-foreground"
                   dangerouslySetInnerHTML={{
                     __html: sanitizeHtml(
                       note.parsedFields.front || note.parsedFields.text || '(Vacío)',
@@ -274,7 +274,7 @@ export default function Browser() {
                   }}
                 />
                 <div
-                  className="text-[0.85rem] text-muted-foreground note-content"
+                  className="text-sm text-muted-foreground note-content"
                   dangerouslySetInnerHTML={{
                     __html: sanitizeHtml(note.parsedFields.back || '(Vacío)'),
                   }}
