@@ -457,7 +457,7 @@ export default function Study() {
                 onClick={handleUndo}
                 disabled={undoStack.length === 0 || saving || saveError}
                 className={`
-                  flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors
+                  flex min-h-11 items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors
                   ${
                     undoStack.length === 0
                       ? 'text-muted-foreground/30 cursor-not-allowed'
