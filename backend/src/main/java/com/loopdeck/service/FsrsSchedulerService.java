@@ -179,8 +179,16 @@ public class FsrsSchedulerService {
         Instant now = Instant.now();
         io.github.openspacedrepetition.Card next = reviewWithFuzz(card, scheduler, current, rating, now);
 
+        // Intervalo a mano: el repaso cuenta como uno normal (estabilidad, dificultad, último repaso e
+        // historial se actualizan con la calificación recibida) y solo la fecha pasa a ser la elegida, como
+        // «Set due date» de Anki. Si se aplaza un día o más, la tarjeta sale de los pasos de aprendizaje:
+        // si no, al volver seguiría en pasos de minutos aunque hayan pasado semanas.
         if (customIntervalMinutes != null) {
             next.setDue(now.plus(Duration.ofMinutes(customIntervalMinutes)));
+            if (customIntervalMinutes >= 1440 && next.getState() != State.REVIEW) {
+                next.setState(State.REVIEW);
+                next.setStep(null);
+            }
         }
 
         card.setFsrsState(FSRS_STATE_PREFIX + next.toJson());

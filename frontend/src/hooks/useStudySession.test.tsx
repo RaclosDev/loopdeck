@@ -457,3 +457,20 @@ it('does not requeue a card whose rating was undone or a card that graduated', a
   await new Promise((resolve) => setTimeout(resolve, 250));
   expect(result.current.queue).toHaveLength(0);
 });
+
+it('sends a custom interval as a real "Good" review that stays in the history', async () => {
+  vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'custom' });
+  const { result } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleCustomInterval(3 * 1440));
+  expect(studyApi.reviewCard).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(studyApi.reviewCard).mock.calls[0][0]).toBe('one');
+  expect(vi.mocked(studyApi.reviewCard).mock.calls[0][1]).toMatchObject({
+    rating: 3,
+    customIntervalMinutes: 3 * 1440,
+  });
+  expect(result.current.sessionStats).toMatchObject({ reviewed: 1, correct: 1 });
+  expect(result.current.undoStack).toHaveLength(1);
+});

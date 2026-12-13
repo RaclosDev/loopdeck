@@ -84,6 +84,30 @@ class ReviewPersistenceIntegrationTest {
         study.restore(owner, cardId, id, null);
         assertEquals(before, CardSchedule.capture(cardRepository.findById(cardId).orElseThrow()));
     }
+    @Test void aCustomIntervalOfDaysCountsAsARealReviewAndTheNextAnswerStartsFromIt() {
+        String id = requestId();
+
+        study.review(owner, cardId, 3, 100, id, 3 * 1440);
+
+        var scheduled = cardRepository.findById(cardId).orElseThrow();
+        // Queda en el historial como un repaso «Bien» con el intervalo elegido.
+        var history = reviews.findByCardIdOrderByReviewedAtDesc(cardId);
+        assertEquals(1, history.size());
+        assertEquals(3, history.get(0).getRating());
+        assertEquals(3.0, history.get(0).getIntervalDays(), 0.000_001);
+        // Memoria FSRS actualizada y la tarjeta ya no vuelve a los pasos de minutos.
+        assertEquals("review", scheduled.getState());
+        assertEquals(1, scheduled.getRepetitions());
+        assertNotNull(scheduled.getFsrsState());
+        assertTrue(scheduled.getDue().isAfter(Instant.now().plus(java.time.Duration.ofDays(3)).minusSeconds(60)));
+
+        study.review(owner, cardId, 3, 100, requestId());
+
+        var next = cardRepository.findById(cardId).orElseThrow();
+        assertEquals("review", next.getState());
+        assertEquals(2, next.getRepetitions());
+        assertEquals(2, reviews.findByCardIdOrderByReviewedAtDesc(cardId).size());
+    }
     @Test void undoUsesTheServerSnapshotAndKeepsTheIdempotencyTombstone() {
         var before = CardSchedule.capture(cardRepository.findById(cardId).orElseThrow());
         String id = requestId();

@@ -91,6 +91,78 @@ class FsrsSchedulerServiceTest {
         assertNotNull(card.getFsrsState());
         long minutes = Duration.between(before, card.getDue()).toMinutes();
         assertTrue(minutes >= 89 && minutes <= 90);
+        // Menos de un día: sigue en aprendizaje, como tras un «Bien» normal.
+        assertEquals("learning", card.getState());
+    }
+
+    @Test
+    void customIntervalOfDaysIsARealGoodReviewThatGraduatesTheCardAndKeepsTheChosenDate() {
+        ReviewRepository reviews = mock(ReviewRepository.class);
+        FsrsSchedulerService scheduler = new FsrsSchedulerService(reviews);
+        Card custom = newCard("card-5");
+        Card normal = newCard("card-5");
+        Instant before = Instant.now();
+
+        scheduler.apply(custom, 3, 7 * 1440);
+        scheduler.apply(normal, 3, null);
+
+        var memory = fsrs(custom);
+        var reference = fsrs(normal);
+        // Misma memoria que un «Bien»: la estabilidad y la dificultad no se descartan.
+        assertEquals(reference.getStability(), memory.getStability(), 1e-9);
+        assertEquals(reference.getDifficulty(), memory.getDifficulty(), 1e-9);
+        assertFalse(memory.getLastReview().isBefore(before));
+        // La fecha es la elegida y la tarjeta pasa a repaso, sin volver a pasos de minutos.
+        assertEquals(io.github.openspacedrepetition.State.REVIEW, memory.getState());
+        assertNull(memory.getStep());
+        assertEquals("review", custom.getState());
+        assertEquals(memory.getDue(), custom.getDue());
+        assertEquals(7.0, custom.getIntervalDays(), 0.001);
+        assertEquals(1, custom.getRepetitions());
+        assertEquals(0, custom.getLapses() == null ? 0 : custom.getLapses());
+    }
+
+    @Test
+    void customIntervalOnAReviewCardUpdatesMemoryAndTheNextAnswerBuildsOnIt() {
+        ReviewRepository reviews = mock(ReviewRepository.class);
+        FsrsSchedulerService scheduler = new FsrsSchedulerService(reviews);
+        Card card = newCard("card-6");
+        scheduler.apply(card, 4, null);
+        var start = fsrs(card);
+        assertEquals(io.github.openspacedrepetition.State.REVIEW, start.getState());
+        // Simula que el repaso anterior fue hace 10 días, para que el siguiente sea un repaso real a distancia.
+        start.setLastReview(Instant.now().minus(Duration.ofDays(10)));
+        start.setDue(Instant.now());
+        card.setFsrsState("FSRS-5:" + start.toJson());
+
+        scheduler.apply(card, 3, 30 * 1440);
+
+        var afterCustom = fsrs(card);
+        // El repaso cuenta: la estabilidad se recalcula a partir de la anterior y el último repaso avanza.
+        assertNotEquals(start.getStability(), afterCustom.getStability());
+        assertFalse(afterCustom.getLastReview().isBefore(start.getLastReview()));
+        assertEquals("review", card.getState());
+        assertEquals(30.0, card.getIntervalDays(), 0.001);
+        assertEquals(2, card.getRepetitions());
+
+        // El siguiente botón parte del estado guardado, no de cero.
+        var preview = scheduler.preview(card);
+        assertEquals(4, preview.size());
+        scheduler.apply(card, 3, null);
+        assertEquals(3, card.getRepetitions());
+        assertEquals("review", card.getState());
+    }
+
+    private static Card newCard(String id) {
+        Card card = new Card();
+        card.setId(id);
+        card.setState("new");
+        card.setLearningStep(0);
+        return card;
+    }
+
+    private static io.github.openspacedrepetition.Card fsrs(Card card) {
+        return io.github.openspacedrepetition.Card.fromJson(card.getFsrsState().substring("FSRS-5:".length()));
     }
 
     @Test
