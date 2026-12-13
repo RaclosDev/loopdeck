@@ -12,10 +12,10 @@ HERE = Path(__file__).resolve().parent
 ICON = HERE.parent.parent / 'frontend' / 'public' / 'loopdeck-deck-512.png'
 OUT = HERE / 'res'
 
-PAPER = (243, 236, 220)   # fondo crema del icono
-INK = (15, 23, 42)        # tinta de la L y las tarjetas
+PAPER = (255, 255, 255)   # blanco del icono
+INK = (0, 0, 0)        # negro del icono
 LIGHT_MARK = INK          # marca sobre el fondo claro (#E6DFCF)
-DARK_MARK = (243, 236, 220)  # marca sobre el fondo oscuro (#0F172A)
+DARK_MARK = (255, 255, 255)  # blanco del icono
 
 SPLASH = {'mdpi': 300, 'hdpi': 450, 'xhdpi': 600, 'xxhdpi': 900, 'xxxhdpi': 1200}
 # La capa monocroma va en un lienzo de 108 dp y debe caber en el círculo central de 66 dp.
