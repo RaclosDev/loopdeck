@@ -879,3 +879,119 @@ body.dark-mode .brand span:first-child {
   gap: 6px;
   padding-right: 8px;
 }
+
+/* ---------- Móvil: zonas de toque de 44 px y campos de 16 px ---------- */
+@media (max-width: 768px) {
+  /* Con menos de 16 px, Safari en iPhone hace zoom al tocar el campo y descoloca la pantalla. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .main-content .sheet-action,
+  .add-card-tool,
+  .select-menu-btn,
+  body .fam-access .fam-access__forgot,
+  .stats-deck-name,
+  #add-card-tags {
+    min-height: 44px;
+  }
+  .main-content .sheet-action {
+    min-width: 44px;
+  }
+  .demo-banner a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -12px;
+    padding-inline: 8px;
+  }
+  .stats-deck-name,
+  .deck-sheet-heading h2 a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  /* Los botones de información siguen siendo pequeños a la vista, pero se tocan en 44 px. */
+  .add-card-info-btn {
+    position: relative;
+  }
+  .add-card-info-btn::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+/* Interruptor (ajustes de sí/no). */
+.ld-switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 52px;
+  height: 32px;
+}
+.ld-switch input {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ld-switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--border-medium);
+  transition: background-color 0.15s;
+  pointer-events: none;
+}
+.ld-switch span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+.ld-switch input:checked + span {
+  background: var(--accent-primary);
+}
+.ld-switch input:checked + span::after {
+  transform: translateX(20px);
+}
+.ld-switch input:focus-visible + span {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-switch span,
+  .ld-switch span::after {
+    transition: none;
+  }
+}
+
+/* Explorador en el móvil: la búsqueda arriba y los dos filtros uno junto al otro, para que la lista
+   empiece en la primera pantalla. */
+@media (max-width: 768px) {
+  .main-content .browser-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .main-content .browser-filters .browser-filter-field {
+    min-width: 0;
+    margin: 0;
+  }
+  .main-content .browser-filters .browser-filter-field:last-child {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}

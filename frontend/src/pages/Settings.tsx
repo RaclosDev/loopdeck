@@ -118,19 +118,22 @@ export default function Settings() {
             className="settings-toggle flex justify-between items-center bg-[var(--bg-glass-strong)] border border-[var(--border-subtle)] p-4 rounded-xl"
           >
             <div>
-              <div className="font-semibold text-foreground">Cronómetro de Sesión</div>
+              <div className="font-semibold text-foreground">Cronómetro de sesión</div>
               <div className="text-sm text-muted-foreground mt-1">
                 Mostrar el tiempo durante el estudio
               </div>
             </div>
-            <input
-              type="checkbox"
-              className="w-6 h-6 accent-[var(--accent-primary)]"
-              id="timer-checkbox"
-              aria-label="Mostrar cronómetro de sesión"
-              checked={settings.showTimer}
-              onChange={(e) => updateSettings({ showTimer: e.target.checked })}
-            />
+            <span className="ld-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                id="timer-checkbox"
+                aria-label="Mostrar cronómetro de sesión"
+                checked={settings.showTimer}
+                onChange={(e) => updateSettings({ showTimer: e.target.checked })}
+              />
+              <span aria-hidden="true" />
+            </span>
           </label>
         </div>
       )}

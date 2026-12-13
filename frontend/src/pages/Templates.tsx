@@ -108,6 +108,7 @@ export default function Templates() {
                   {template.cardCount} tarjetas
                 </span>
                 <Button
+                  variant="outline"
                   onClick={() => handleImportTemplate(template.id)}
                   disabled={importingId === template.id}
                   size="sm"
@@ -117,7 +118,7 @@ export default function Templates() {
                   ) : (
                     <Download className="w-4 h-4 mr-2" />
                   )}
-                  {importingId === template.id ? 'Importando...' : 'Descargar'}
+                  {importingId === template.id ? 'Importando…' : 'Descargar'}
                 </Button>
               </div>
             </div>
