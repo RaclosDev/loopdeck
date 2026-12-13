@@ -1,4 +1,5 @@
 import { noteSides } from '../lib/noteFields';
+import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
@@ -7,7 +8,7 @@ import { decksApi, notesApi } from '../services/api';
 import { marked } from 'marked';
 
 import { Note } from '../types';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { SelectMenu } from '@/components/ui/select-menu';
 import { sanitizeHtml } from '../lib/utils';
 
@@ -235,28 +236,22 @@ function StudyChunkedQuiz() {
 
   return (
     <div className="study-container">
-      <h1 className="study-title">Test por bloques</h1>
-      <div className="study-header">
-        <button className="icon-btn" onClick={() => navigate(`/hub/${deckId}`)}>
-          <ArrowLeft className="w-4 h-4 mr-1" /> Salir
-        </button>
-
-        <div
-          className="study-progress"
-          style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              background: 'var(--bg-glass-strong)',
-              border: '1px solid var(--border-subtle)',
-              padding: '4px 12px',
-              borderRadius: '16px',
-            }}
-          >
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Bloque:</span>
+      <StudyBar
+        deckId={deckId}
+        title="Test por bloques"
+        onBack={() => navigate(`/hub/${deckId}`)}
+        end={
+          <StudyCount
+            current={currentIndex - currentChunkStart + 1}
+            total={currentChunkLength}
+            label="Pregunta"
+          />
+        }
+      />
+      <div className="study-subbar">
+        <div className="study-subbar__group">
+          <div className="study-subbar__field">
+            <span>Preguntas por bloque</span>
             <SelectMenu
               variant="pill"
               aria-label="Tamaño del bloque"
@@ -266,11 +261,8 @@ function StudyChunkedQuiz() {
             />
           </div>
 
-          <span style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-            {currentIndex - currentChunkStart + 1} / {currentChunkLength}
-          </span>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            (Total: {currentIndex + 1}/{notes.length})
+          <span className="study-subbar__total">
+            {currentIndex + 1} de {notes.length} en total
           </span>
         </div>
       </div>

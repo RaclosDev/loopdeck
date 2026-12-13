@@ -210,6 +210,7 @@ body.light-mode .demo-banner {
 .btn-primary,
 .paper-button.bg-primary,
 .btn {
+  gap: 8px;
   border-radius: 10px;
   box-shadow: none;
   transition:
@@ -706,4 +707,175 @@ body.dark-mode .brand span:first-child {
   .crs[role='dialog'] {
     animation: none !important;
   }
+}
+
+/* ---------- Cabecera común de los modos de estudio ---------- */
+.study-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--app-rule);
+}
+.study-bar__back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    scale 0.1s;
+}
+.study-bar__back:hover {
+  background: var(--bg-card-hover);
+}
+.study-bar__back:active {
+  scale: 0.96;
+}
+.study-bar__back:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.study-bar__titles {
+  flex: 1;
+  min-width: 0;
+}
+.study-bar__eyebrow {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.main-content .study-bar .study-bar__title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.study-bar__end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.study-bar__count,
+.study-bar__timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.study-bar__count > span,
+.study-bar__timer {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.study-bar--compact {
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+}
+.main-content .study-bar--compact .study-bar__title {
+  font-size: 1rem;
+}
+.study-bar--compact .study-bar__eyebrow {
+  display: none;
+}
+
+/* Nuevas · Aprendiendo · Revisión: número con su marca de color, la misma que en el mazo. */
+.study-tally {
+  display: inline-flex;
+  gap: 14px;
+}
+.study-tally__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.study-tally__item::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.study-tally__item--new::before {
+  background: var(--srs-new);
+}
+.study-tally__item--learning::before {
+  background: var(--srs-learning);
+}
+.study-tally__item--review::before {
+  background: var(--srs-review);
+  box-shadow: 0 0 0 1px var(--app-rule);
+}
+
+/* Fila de ajustes debajo de la cabecera (test por bloques). */
+.study-subbar {
+  margin: -4px 0 12px;
+}
+.study-subbar__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.study-subbar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.study-subbar__total {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* En el móvil, las pantallas de estudio usan todo el ancho: sin el folio blanco alrededor. */
+@media (max-width: 768px) {
+  .main-content.study-mode {
+    padding: calc(4px + var(--safe-top)) max(12px, var(--safe-right))
+      calc(12px + var(--safe-bottom)) max(12px, var(--safe-left));
+  }
+  body .main-content.study-mode .main-content-inner {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* «‹ Mis mazos»: el texto sigue discreto, pero la zona de toque llega a 44 px. */
+.canvas-back {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
 }
