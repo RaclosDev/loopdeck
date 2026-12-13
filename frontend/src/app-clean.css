@@ -993,6 +993,9 @@ body.dark-mode .brand span:first-child {
   .main-content .browser-filters .browser-filter-field:last-child {
     grid-column: 1 / -1;
     order: -1;
+  }
+}
+
 /* Esqueletos de carga de los modos de estudio: la forma de lo que va a llegar. */
 .study-skeleton {
   width: 100%;
