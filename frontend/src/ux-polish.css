@@ -106,7 +106,7 @@
   width: 100%;
 }
 .editor-tools .btn {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter Variable', 'Inter', sans-serif;
   min-height: 44px;
 }
 .study-title {
@@ -425,7 +425,8 @@
   background: transparent;
   color: var(--ink);
   font:
-    600 0.8125rem/1 'Inter',
+    600 0.8125rem/1 'Inter Variable',
+    'Inter',
     sans-serif;
   white-space: nowrap;
   cursor: pointer;
@@ -517,7 +518,8 @@
   border: 1px solid #ffffff59;
   border-radius: 3px;
   font:
-    600 0.6875rem/1 'Inter',
+    600 0.6875rem/1 'Inter Variable',
+    'Inter',
     sans-serif;
   letter-spacing: 0;
   text-transform: none;

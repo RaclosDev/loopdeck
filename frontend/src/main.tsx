@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { registerSW } from 'virtual:pwa-register';
 
+// Tipografías servidas por la propia app (Inter variable: un archivo para todos los pesos).
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource/anton/400.css';
 import './tailwind.css';
 import './index.css';
 import './paper.css';
@@ -22,6 +25,7 @@ import { rememberAndroidApp } from './services/androidApp';
 import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
 import { preventIOSFocusZoom } from './lib/iosNoFocusZoom';
 import { keepFixedLayoutOnResume } from './lib/iosResumeLayout';
+import { reportWebVitals } from './lib/webVitals';
 
 // Al tocar un campo en el iPhone sale el teclado y ya está: sin el zoom de Safari.
 preventIOSFocusZoom();
@@ -71,3 +75,6 @@ createRoot(document.getElementById('root')!).render(
 );
 
 void hideBootSplash();
+
+// Velocidad de carga real, solo en producción y fuera de la demo incrustada en otra página.
+if (import.meta.env.PROD && !EMBED) reportWebVitals();

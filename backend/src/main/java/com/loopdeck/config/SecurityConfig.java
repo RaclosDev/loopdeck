@@ -33,8 +33,8 @@ public class SecurityConfig {
     static final String CONTENT_SECURITY_POLICY = String.join("; ",
         "default-src 'self'",
         "script-src 'self' https://accounts.google.com/gsi/client",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
-        "font-src 'self' https://fonts.gstatic.com data: blob:",
+        "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+        "font-src 'self' data: blob:",
         "img-src 'self' https: data: blob:",
         "connect-src 'self' https:",
         "frame-src 'self' https://accounts.google.com/gsi/",
@@ -109,10 +109,11 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf
                 .csrfTokenRepository(org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
-                .ignoringRequestMatchers("/api/version")
+                // Las métricas de carga se envían con sendBeacon, que no puede añadir la cabecera CSRF.
+                .ignoringRequestMatchers("/api/version", "/api/vitals")
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/version").permitAll()
+                .requestMatchers("/api/version", "/api/vitals").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()
             )

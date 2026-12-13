@@ -101,7 +101,7 @@
   --gradient-card: linear-gradient(var(--bg-card), var(--bg-card));
 
   /* Typography */
-  --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-main: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Spacing */
   --space-xs: 0.25rem;

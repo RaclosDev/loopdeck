@@ -215,7 +215,8 @@ body.light-mode .sheet-canvas {
   background: #ffffff8c;
   text-decoration: none;
   font:
-    600 0.875rem/1.4 'Inter',
+    600 0.875rem/1.4 'Inter Variable',
+    'Inter',
     sans-serif;
   cursor: pointer;
 }
@@ -249,7 +250,7 @@ body.light-mode .sheet-canvas {
 }
 .today-sheet .sheet-eyebrow {
   margin: 0;
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter Variable', 'Inter', sans-serif;
 }
 .today-total {
   font-size: 0.9375rem;
