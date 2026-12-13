@@ -19,7 +19,7 @@ function RatingButtons({
   if (!intervals) return null;
 
   const buttons = [
-    { key: 'again', label: 'Otra vez', rating: 1, interval: intervals?.[1] },
+    { key: 'again', label: 'Olvidada', rating: 1, interval: intervals?.[1] },
     { key: 'hard', label: 'Difícil', rating: 2, interval: intervals?.[2] },
     { key: 'good', label: 'Bien', rating: 3, interval: intervals?.[3] },
     { key: 'easy', label: 'Fácil', rating: 4, interval: intervals?.[4] },

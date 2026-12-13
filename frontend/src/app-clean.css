@@ -5,9 +5,11 @@
 :root {
   /* Las cuatro notas del repaso, cada una con su color para reconocerlas de un vistazo. */
   --rate-again: #dc2626;
-  --rate-hard: #c2410c;
-  --rate-good: #047857;
-  --rate-easy: #2563eb;
+  --rate-hard: #ea580c;
+  --rate-good: #ca8a04;
+  /* El amarillo es claro: al pulsar «Bien», el texto va oscuro. */
+  --rate-good-on: #111827;
+  --rate-easy: #15803d;
   --paper: #ffffff;
   --bg-primary: #ffffff;
   --bg-secondary: #f4f3f0;
@@ -45,8 +47,9 @@ body.light-mode {
 body.dark-mode {
   --rate-again: #f87171;
   --rate-hard: #fb923c;
-  --rate-good: #34d399;
-  --rate-easy: #60a5fa;
+  --rate-good: #facc15;
+  --rate-good-on: var(--app-sheet);
+  --rate-easy: #4ade80;
   --wall: #0e1014;
   --paper: #181b21;
   --ink: #eceef2;
@@ -271,6 +274,7 @@ body.dark-mode .flashcard-face {
 }
 .rating-btn--good {
   --rate: var(--rate-good);
+  --rate-on: var(--rate-good-on);
 }
 .rating-btn--easy {
   --rate: var(--rate-easy);
@@ -322,7 +326,7 @@ body.dark-mode .flashcard-face {
 .rating-btn:active:not(:disabled) {
   transform: scale(0.97);
   background: var(--rate, var(--app-ink));
-  color: var(--app-sheet);
+  color: var(--rate-on, var(--app-sheet));
 }
 .rating-btn:active:not(:disabled) :is(.rating-btn__label, .rating-btn__interval) {
   color: inherit;

@@ -26,9 +26,10 @@ html body:has(.ld-page) {
   --ld-accent: #0b5f74;
   /* Las notas del repaso, con los colores de la app (--rate-* en app-clean.css). */
   --ld-again: #dc2626;
-  --ld-hard: #c2410c;
-  --ld-good: #047857;
-  --ld-easy: #2563eb;
+  --ld-hard: #ea580c;
+  --ld-good: #ca8a04;
+  --ld-good-on: #111827;
+  --ld-easy: #15803d;
   --ld-hi: rgba(11, 95, 116, 0.2);
   --ld-rule: rgba(17, 24, 39, 0.16);
   --ld-shadow: 0 2px 6px rgba(17, 24, 39, 0.05), 0 24px 50px -28px rgba(17, 24, 39, 0.4);
@@ -569,8 +570,9 @@ html:has(.ld-page) {
     --ld-accent: #4fb0c6;
     --ld-again: #f87171;
     --ld-hard: #fb923c;
-    --ld-good: #34d399;
-    --ld-easy: #60a5fa;
+    --ld-good: #facc15;
+    --ld-good-on: var(--ld-sheet);
+    --ld-easy: #4ade80;
     --ld-hi: rgba(79, 176, 198, 0.25);
     --ld-rule: rgba(236, 238, 242, 0.14);
     --ld-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 50px -24px rgba(0, 0, 0, 0.8);

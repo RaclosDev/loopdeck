@@ -280,6 +280,7 @@
 }
 :is(.ld-tile, .ld-bar):nth-child(3) {
   --rate: var(--ld-good);
+  --rate-on: var(--ld-good-on);
 }
 :is(.ld-tile, .ld-bar):nth-child(4) {
   --rate: var(--ld-easy);
@@ -305,14 +306,14 @@ button.ld-tile:active {
 }
 button.ld-tile[aria-pressed='true'] {
   background: var(--rate, var(--ld-ink));
-  color: var(--ld-sheet);
+  color: var(--rate-on, var(--ld-sheet));
 }
 button.ld-tile[aria-pressed='true'] .ld-tile__label {
   color: inherit;
 }
 button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
-  color: color-mix(in srgb, var(--ld-sheet) 72%, transparent);
-  border-color: color-mix(in srgb, var(--ld-sheet) 30%, transparent);
+  color: color-mix(in srgb, var(--rate-on, var(--ld-sheet)) 72%, transparent);
+  border-color: color-mix(in srgb, var(--rate-on, var(--ld-sheet)) 30%, transparent);
 }
 
 /* ---------- Anatomía ---------- */

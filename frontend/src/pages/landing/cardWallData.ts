@@ -4,7 +4,7 @@ export type WallCard = {
   state: 'Nueva' | 'Aprendiendo' | 'Revisión';
   term: string;
   def: string;
-  answer?: 'Otra vez' | 'Difícil' | 'Bien' | 'Fácil';
+  answer?: 'Olvidada' | 'Difícil' | 'Bien' | 'Fácil';
   next?: string;
 };
 
@@ -53,7 +53,7 @@ export const WALL_ROWS: { seconds: number; reverse: boolean; cards: WallCard[] }
         'Bien',
         '12 días',
       ),
-      c('Química', 'Aprendiendo', 'Na', 'Símbolo del sodio.', 'Otra vez', '1 min'),
+      c('Química', 'Aprendiendo', 'Na', 'Símbolo del sodio.', 'Olvidada', '1 min'),
     ],
   },
   {
@@ -66,7 +66,7 @@ export const WALL_ROWS: { seconds: number; reverse: boolean; cards: WallCard[] }
         'Aprendiendo',
         'Ribosoma',
         'Fabrica proteínas a partir del ARN mensajero.',
-        'Otra vez',
+        'Olvidada',
         '1 min',
       ),
       c('Capitales de Europa', 'Nueva', '¿Capital de Letonia?', 'Riga.'),
@@ -119,7 +119,7 @@ export const WALL_ROWS: { seconds: number; reverse: boolean; cards: WallCard[] }
         'Bien',
         '1 día',
       ),
-      c('Inglés B2', 'Revisión', 'Put off', 'Aplazar algo para más tarde.', 'Otra vez', '10 min'),
+      c('Inglés B2', 'Revisión', 'Put off', 'Aplazar algo para más tarde.', 'Olvidada', '10 min'),
     ],
   },
   {
