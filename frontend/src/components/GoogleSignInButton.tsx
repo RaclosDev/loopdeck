@@ -86,14 +86,14 @@ export default function GoogleSignInButton({
   const googleWidth = Math.min(GOOGLE_MAX_WIDTH, width);
 
   return (
-    <div ref={rowRef} className="flex w-full flex-col items-center gap-2" aria-busy={pending}>
+    <div ref={rowRef} className="fam-access__google" aria-busy={pending}>
       {nativeGoogle ? (
         <NativeGoogleButton disabled={pending} onStart={() => setError('')} />
       ) : (
         <div className="fam-google">
-          {/* Nuestra cara (borde negro y sombra, como los demás botones); el botón de Google va encima,
-            casi transparente, y es el que recibe el clic. */}
-          <span className="fam-btn fam-btn--block fam-google__face" aria-hidden="true">
+          {/* Nuestra cara (la de los botones del acceso); el botón de Google va encima, casi
+            transparente, y es el que recibe el clic. */}
+          <span className="fam-access__btn fam-google__face" aria-hidden="true">
             <GoogleLogo />
             Continuar con Google
           </span>
@@ -115,12 +115,12 @@ export default function GoogleSignInButton({
         </div>
       )}
       {pending && (
-        <p role="status" className="text-sm">
+        <p role="status" className="fam-access__google-status">
           Iniciando sesión…
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-[#b91c1c]">
+        <p role="alert" className="fam-access__error">
           {error}
         </p>
       )}
@@ -141,7 +141,7 @@ function NativeGoogleButton({ disabled, onStart }: { disabled: boolean; onStart:
   return (
     <button
       type="button"
-      className="fam-btn fam-btn--block"
+      className="fam-access__btn"
       disabled={disabled || opening}
       onClick={() => {
         onStart();

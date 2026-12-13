@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { AUTH_PATHS, PRIVACY_PATH } from '../../lib/authRedirect';
+import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from '../../lib/authRedirect';
 import { useAuthLinkState } from './authOverlay';
 
 /**
@@ -23,6 +23,9 @@ export default function PublicFooter() {
         </Link>
         <Link className="fam-link" to={PRIVACY_PATH}>
           Privacidad
+        </Link>
+        <Link className="fam-link" to={TERMS_PATH}>
+          Condiciones
         </Link>
       </p>
     </footer>

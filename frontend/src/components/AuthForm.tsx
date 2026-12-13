@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import { KeyRound } from 'lucide-react';
+import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import GoogleSignInButton from './GoogleSignInButton';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { usePasskeyButton, useConditionalPasskey } from '../hooks/usePasskeySignIn';
-import { AUTH_PATHS, PRIVACY_PATH } from '../lib/authRedirect';
+import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
 import { deviceHasPasskey } from '../lib/passkeyDevice';
 import { passkeyButtonLabel, passkeysSupported } from '../lib/webauthn';
 
@@ -50,12 +50,13 @@ export default function AuthForm({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const { login } = useAuth();
+  const navigate = useNavigate();
 
   const withPasskeys = passkeysSupported();
   const passkeyVisible = active && withPasskeys;
   const stopPasskeyAutofill = useConditionalPasskey(passkeyVisible, login);
   const passkey = usePasskeyButton(passkeyVisible);
-  // Si este dispositivo ya entró con una llave, su botón va el primero y destacado.
+  // Si este dispositivo ya entró con una llave, su botón va el primero (con el mismo aspecto).
   const [passkeyFirst] = useState(deviceHasPasskey);
 
   const handleGoogleSuccess = async (credential: string) => {
@@ -135,89 +136,95 @@ export default function AuthForm({
   const passkeyButton = withPasskeys && (
     <button
       type="button"
-      className={`fam-btn fam-btn--block${passkeyFirst ? ' fam-btn--ink' : ''}`}
+      className="fam-access__btn"
       aria-busy={passkey.busy}
       onClick={() => void handlePasskey()}
     >
-      <KeyRound size={18} aria-hidden="true" />
+      <KeyRound size={16} aria-hidden="true" />
       {passkey.busy ? 'Esperando a la llave… Toca para cancelar' : passkeyButtonLabel()}
     </button>
   );
 
+  // Va dentro de la tarjeta `.fam-access` (acceso común de las cuatro apps): cada pieza es hija
+  // directa para que tome sus medidas y su separación.
   return (
-    <div className="flex w-full flex-col gap-3">
+    <>
       {passkeyFirst && passkeyButton}
       {googleEnabled && <GoogleSignInButton onCredential={handleGoogleSuccess} />}
-      {(googleEnabled || passkeyFirst) && <p className="fam-divider">o con tu email</p>}
-      <form onSubmit={handleSubmit} aria-busy={loading} className="flex flex-col gap-3">
-        <label htmlFor="auth-email" className="fam-label">
+      {(googleEnabled || passkeyFirst) && <p className="fam-access__divider">o con tu email</p>}
+      <form onSubmit={handleSubmit} aria-busy={loading} className="fam-access__form">
+        <label className="fam-access__field">
           Email
-        </label>
-        <input
-          id="auth-email"
-          type="email"
-          name="email"
-          inputMode="email"
-          autoCapitalize="none"
-          spellCheck={false}
-          autoComplete={withPasskeys ? 'username webauthn' : 'username'}
-          value={form.email}
-          onChange={handleChange}
-          required
-          maxLength={255}
-          className="fam-input"
-        />
-        <div className="fam-field-head">
-          <label htmlFor="auth-password" className="fam-label">
-            Contraseña
-          </label>
-          <Link className="fam-textlink fam-textlink--sm" to={AUTH_PATHS.forgot}>
-            ¿Has olvidado la contraseña?
-          </Link>
-        </div>
-        <div className="fam-password">
           <input
-            id="auth-password"
-            type={showPassword ? 'text' : 'password'}
-            name="password"
-            autoComplete="current-password"
-            value={form.password}
+            type="email"
+            name="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoComplete={withPasskeys ? 'username webauthn' : 'username'}
+            value={form.email}
             onChange={handleChange}
             required
-            maxLength={100}
-            aria-describedby="auth-password-hint"
-            className="fam-input"
+            maxLength={255}
+            className="fam-access__input"
           />
-          <button
-            type="button"
-            className="fam-password__toggle"
-            aria-pressed={showPassword}
-            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-            onClick={() => setShowPassword((shown) => !shown)}
-          >
-            {showPassword ? 'Ocultar' : 'Mostrar'}
-          </button>
-        </div>
-        <p id="auth-password-hint" className="fam-hint">
-          Si es tu primera vez, elige una de al menos {MIN_PASSWORD_LENGTH} caracteres.
-        </p>
+        </label>
+        <label className="fam-access__field">
+          {/* El nombre del campo es solo «Contraseña», sin el texto del botón que va dentro. */}
+          <span id="auth-password-label">Contraseña</span>
+          <span className="fam-access__password">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              autoComplete="current-password"
+              value={form.password}
+              onChange={handleChange}
+              required
+              maxLength={100}
+              aria-labelledby="auth-password-label"
+              className="fam-access__input"
+            />
+            <button
+              type="button"
+              className="fam-access__btn fam-access__toggle"
+              aria-pressed={showPassword}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              onClick={() => setShowPassword((shown) => !shown)}
+            >
+              {showPassword ? (
+                <EyeOff size={16} aria-hidden="true" />
+              ) : (
+                <Eye size={16} aria-hidden="true" />
+              )}
+              {showPassword ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </span>
+        </label>
+        <button
+          type="button"
+          className="fam-access__forgot"
+          onClick={() => navigate(AUTH_PATHS.forgot)}
+        >
+          ¿Has olvidado tu contraseña?
+        </button>
         {error && (
-          <p role="alert" className="text-sm text-[#b91c1c]">
+          <p role="alert" className="fam-access__error">
             {error}
           </p>
         )}
         <button
           type="submit"
-          className="fam-btn fam-btn--ink fam-btn--block fam-btn--lg mt-1"
+          className="fam-access__btn fam-access__btn--primary"
           disabled={loading}
         >
           {loading ? 'Un momento…' : 'Continuar'}
         </button>
       </form>
       {!passkeyFirst && passkeyButton}
-      <p className="fam-legal">
-        Al continuar aceptas la <Link to={PRIVACY_PATH}>política de privacidad</Link>.
+      <p className="fam-access__legal">
+        Al continuar aceptas las <Link to={TERMS_PATH}>condiciones de uso</Link> y la{' '}
+        <Link to={PRIVACY_PATH}>privacidad</Link>.
       </p>
-    </div>
+    </>
   );
 }

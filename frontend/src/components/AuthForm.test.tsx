@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CredentialResponse } from '@react-oauth/google';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AuthForm, { nameFromEmail } from './AuthForm';
 import { DEVICE_KEY } from '../lib/passkeyDevice';
 
@@ -115,16 +115,35 @@ describe('acceso único con email', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it('enlaza a recuperar la contraseña y a la privacidad', () => {
+  it('lleva a recuperar la contraseña y enlaza a la privacidad', () => {
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<AuthForm />} />
+          <Route path="/recuperar" element={<p>Recuperar</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'privacidad' })).toHaveAttribute('href', '/privacidad');
+    expect(screen.getByRole('link', { name: 'condiciones de uso' })).toHaveAttribute(
+      'href',
+      '/condiciones',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '¿Has olvidado tu contraseña?' }));
+    expect(screen.getByText('Recuperar')).toBeInTheDocument();
+  });
+
+  it('muestra y oculta la contraseña sin cambiar el nombre del campo', () => {
     render(withRouter(<AuthForm />));
-    expect(screen.getByRole('link', { name: '¿Has olvidado la contraseña?' })).toHaveAttribute(
-      'href',
-      '/recuperar',
+    const password = screen.getByLabelText('Contraseña');
+    expect(password).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Ocultar contraseña' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
-    expect(screen.getByRole('link', { name: 'política de privacidad' })).toHaveAttribute(
-      'href',
-      '/privacidad',
-    );
+    expect(screen.queryByText(/al menos 6 caracteres/)).not.toBeInTheDocument();
   });
 });
 

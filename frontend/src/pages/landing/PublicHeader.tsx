@@ -113,7 +113,7 @@ function SignInLink() {
 
   return (
     <Link
-      className="fam-btn fam-btn--ink"
+      className="fam-btn fam-btn--ink fam-entrar"
       to={AUTH_PATHS.login}
       state={authState}
       onClick={passkeyOnTap}
