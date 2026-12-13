@@ -37,7 +37,7 @@ function RatingButtons({
                 e.stopPropagation();
                 onRate(btn.rating);
               }}
-              className="rating-btn rating-btn--compact"
+              className={`rating-btn rating-btn--compact rating-btn--${btn.key}`}
             >
               <span className="rating-btn__label">{btn.label}</span>
               <span className="rating-btn__interval">{btn.interval || '...'}</span>
@@ -74,7 +74,7 @@ function RatingButtons({
               e.stopPropagation();
               onRate(btn.rating);
             }}
-            className="rating-btn"
+            className={`rating-btn rating-btn--${btn.key}`}
           >
             <span className="rating-btn__label">{btn.label}</span>
             <span className="rating-btn__interval">{btn.interval || '...'}</span>

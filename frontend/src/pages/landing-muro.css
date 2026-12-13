@@ -271,6 +271,25 @@
   text-align: center;
   color: var(--ld-muted);
 }
+/* Las cuatro notas van siempre en el mismo orden: cada una con su color, como en la app. */
+:is(.ld-tile, .ld-bar):nth-child(1) {
+  --rate: var(--ld-again);
+}
+:is(.ld-tile, .ld-bar):nth-child(2) {
+  --rate: var(--ld-hard);
+}
+:is(.ld-tile, .ld-bar):nth-child(3) {
+  --rate: var(--ld-good);
+}
+:is(.ld-tile, .ld-bar):nth-child(4) {
+  --rate: var(--ld-easy);
+}
+.ld-tile {
+  border-color: var(--rate, var(--ld-ink));
+}
+.ld-tile__label {
+  color: var(--rate, inherit);
+}
 button.ld-tile {
   cursor: pointer;
   transition:
@@ -279,14 +298,17 @@ button.ld-tile {
     transform 160ms var(--ld-ease);
 }
 button.ld-tile:hover {
-  background: color-mix(in srgb, var(--ld-ink) 7%, var(--ld-sheet));
+  background: color-mix(in srgb, var(--rate, var(--ld-ink)) 9%, var(--ld-sheet));
 }
 button.ld-tile:active {
   transform: scale(0.97);
 }
 button.ld-tile[aria-pressed='true'] {
-  background: var(--ld-ink);
+  background: var(--rate, var(--ld-ink));
   color: var(--ld-sheet);
+}
+button.ld-tile[aria-pressed='true'] .ld-tile__label {
+  color: inherit;
 }
 button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
   color: color-mix(in srgb, var(--ld-sheet) 72%, transparent);
@@ -459,7 +481,7 @@ button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
   transition: background-color 300ms var(--ld-ease);
 }
 .ld-bar.is-on i::after {
-  background: var(--ld-accent);
+  background: var(--rate, var(--ld-accent));
 }
 .ld-bar b {
   font:
@@ -480,7 +502,7 @@ button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
   font-weight: 400;
   font-size: 1.5rem;
   text-transform: uppercase;
-  color: var(--ld-accent);
+  color: var(--rate, var(--ld-accent));
 }
 .ld-verdict b.is-pop {
   animation: ld-pop 350ms var(--ld-ease);
