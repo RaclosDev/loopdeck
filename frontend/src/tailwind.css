@@ -4,7 +4,7 @@
 
 @theme {
   --font-display: 'Anton', 'Arial Narrow', sans-serif;
-  --font-main: 'Inter', sans-serif;
+  --font-main: 'Inter Variable', 'Inter', sans-serif;
 
   --color-background: var(--bg-main);
   --color-foreground: var(--text-main);

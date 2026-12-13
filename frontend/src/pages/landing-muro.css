@@ -1086,7 +1086,7 @@ button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
 
 /* El texto de las tarjetas va en la letra de la app, no en la de los carteles. */
 .ld-muro :is(.ld-fc h3, .ld-rc h3, .ld-rc h4, .ld-steps3 h3) {
-  font-family: var(--font-main, 'Inter', system-ui, sans-serif);
+  font-family: var(--font-main, 'Inter Variable', 'Inter', system-ui, sans-serif);
   letter-spacing: -0.01em;
   text-transform: none;
 }

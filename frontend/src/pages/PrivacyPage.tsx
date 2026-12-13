@@ -7,7 +7,7 @@ import './landing/family.css';
 import './landing.css';
 
 const CONTACT = 'raclosdev@gmail.com';
-const UPDATED = '1 de diciembre de 2026';
+const UPDATED = '14 de diciembre de 2026';
 
 /**
  * Política de privacidad, pública con o sin sesión: la enlazan el pie de la web, el acceso de la
@@ -67,7 +67,9 @@ export default function PrivacyPage() {
               <strong>Datos técnicos:</strong> la dirección IP se usa al momento para limitar
               intentos de acceso y peticiones a la IA, y no se guarda con tu cuenta. El servidor
               registra datos técnicos de las peticiones (ruta, resultado y duración) sin el
-              contenido de tus tarjetas.
+              contenido de tus tarjetas. También anota cuánto tarda en cargar cada pantalla, sin
+              asociarlo a tu cuenta: el tipo de pantalla, si es móvil u ordenador y el tipo de
+              conexión.
             </li>
           </ul>
           <p>
@@ -90,9 +92,6 @@ export default function PrivacyPage() {
             <li>
               <strong>Wikipedia y Wikimedia Commons:</strong> al buscar una definición o una imagen,
               tu dispositivo les consulta el término directamente.
-            </li>
-            <li>
-              <strong>Google Fonts:</strong> la app carga sus tipografías desde Google.
             </li>
             <li>
               <strong>Alojamiento y base de datos:</strong> los proveedores donde se ejecuta el

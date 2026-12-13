@@ -1,0 +1,60 @@
+package com.loopdeck.controller;
+
+import com.loopdeck.config.SecurityConfig;
+import com.loopdeck.config.WebConfig;
+import com.loopdeck.interceptor.RateLimitInterceptor;
+import com.loopdeck.security.ClientIp;
+import com.loopdeck.security.TrustedOrigins;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Contrato de las métricas de carga, con la seguridad y el límite de peticiones reales. */
+@WebMvcTest(VitalsController.class)
+@Import({SecurityConfig.class, WebConfig.class, RateLimitInterceptor.class, ClientIp.class, TrustedOrigins.class})
+class VitalsControllerTest {
+
+    private static final String VALID = """
+        {"name":"LCP","value":1834.5,"rating":"good","route":"/hub/:id","device":"mobile","connection":"4g","installed":true}""";
+
+    /** El tope por minuto y visitante, el mismo que en el resto de rutas limitadas. */
+    private static final int PER_MINUTE = 60;
+
+    @Autowired MockMvc mvc;
+
+    private ResultActions send(String ip, String body) throws Exception {
+        return mvc.perform(post("/api/vitals").contentType(MediaType.APPLICATION_JSON)
+            .header("X-Forwarded-For", ip).content(body));
+    }
+
+    @Test
+    void acceptsAMeasureWithoutSessionOrCsrfToken() throws Exception {
+        send("198.51.100.20", VALID).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void rejectsAnythingOutsideTheClosedListsSoNothingForeignReachesTheLog() throws Exception {
+        send("198.51.100.21", VALID.replace("LCP", "LCP\\nfalso=1")).andExpect(status().isBadRequest());
+        send("198.51.100.21", VALID.replace("/hub/:id", "/hub/9f1c?token=abc")).andExpect(status().isBadRequest());
+        send("198.51.100.21", VALID.replace("1834.5", "-1")).andExpect(status().isBadRequest());
+        send("198.51.100.21", VALID.replace("\"4g\"", "\"5g rapido\"")).andExpect(status().isBadRequest());
+        send("198.51.100.21", "{}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void isLimitedPerVisitor() throws Exception {
+        for (int i = 0; i < PER_MINUTE; i++) {
+            send("198.51.100.22", VALID).andExpect(status().isNoContent());
+        }
+        send("198.51.100.22", VALID).andExpect(status().isTooManyRequests());
+        send("198.51.100.23", VALID).andExpect(status().isNoContent());
+    }
+
+}

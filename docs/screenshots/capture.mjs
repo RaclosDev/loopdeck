@@ -272,8 +272,7 @@ try {
       }
       return route.fulfill({ json: body });
     }
-    const fontOrigins = ["https://fonts.googleapis.com", "https://fonts.gstatic.com"];
-    if (url.origin !== origin && !fontOrigins.includes(url.origin)) {
+    if (url.origin !== origin) {
       unexpected.push(`external ${url.href}`);
       return route.abort();
     }
@@ -287,11 +286,8 @@ try {
     await page.evaluate(async () => {
       for (const font of [
         '400 16px "Anton"',
-        '400 16px "Inter"',
-        '500 16px "Inter"',
-        '600 16px "Inter"',
-        '700 16px "Inter"',
-        '800 16px "Inter"',
+        '400 16px "Inter Variable"',
+        '800 16px "Inter Variable"',
       ]) {
         const loaded = await document.fonts.load(font);
         if (!loaded.length || loaded.some((face) => face.status !== "loaded")) {

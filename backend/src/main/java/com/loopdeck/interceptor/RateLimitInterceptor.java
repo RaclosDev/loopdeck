@@ -13,7 +13,7 @@ import org.springframework.web.util.UrlPathHelper;
 import java.security.Principal;
 
 /**
- * Ventana deslizante de un minuto por IP y ruta en autenticación e IA. La IP del visitante sale
+ * Ventana deslizante de un minuto por IP y ruta en autenticación, IA y métricas de carga. La IP del visitante sale
  * del proxy de confianza; como quien llama sin proxy puede inventarse esa cabecera, la dirección
  * real de la conexión tiene además su propio cubo, mayor, que pone tope a las falsificaciones.
  * La ruta se normaliza (decodificada, sin parámetros de ruta ni barras repetidas) para que escribirla
@@ -50,7 +50,9 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         String path = normalizedPath(request);
         boolean auth = isUnder(path, "/api/auth");
         boolean ai = isUnder(path, "/api/ai");
-        if (!auth && !ai) {
+        // Las métricas de carga llegan sin sesión: sin tope, cualquiera podría llenar el registro.
+        boolean vitals = isUnder(path, "/api/vitals");
+        if (!auth && !ai && !vitals) {
             return true;
         }
 
