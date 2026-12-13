@@ -24,6 +24,7 @@ vi.mock('../pages/LoginPage', () => ({
 vi.mock('../pages/ForgotPasswordPage', () => ({ default: () => <h1>Recuperar</h1> }));
 vi.mock('../pages/ResetPasswordPage', () => ({ default: () => <h1>Nueva contraseña</h1> }));
 vi.mock('../pages/PrivacyPage', () => ({ default: () => <h1>Privacidad</h1> }));
+vi.mock('../pages/TermsPage', () => ({ default: () => <h1>Condiciones</h1> }));
 
 function Where() {
   const { pathname, search } = useLocation();
@@ -46,6 +47,7 @@ describe('public routes', () => {
     ['/recuperar', 'Recuperar'],
     ['/reset-password?token=abc', 'Nueva contraseña'],
     ['/privacidad', 'Privacidad'],
+    ['/condiciones', 'Condiciones'],
   ])('%s renders its own page', async (path, heading) => {
     renderAt(path);
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();

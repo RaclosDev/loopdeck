@@ -2,7 +2,7 @@ import { getTheme } from './utils/theme';
 import { loadStudy } from './lib/studyQuery';
 import { useEffect, useState, lazy, Suspense, Component } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import AppToaster from './components/AppToaster';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { GoogleClientIdContext } from './context/GoogleClientIdContext';
@@ -10,7 +10,8 @@ import { GoogleClientIdContext } from './context/GoogleClientIdContext';
 import { PublicRoutes, RedirectFromAuth } from './routes/authRoutes';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import PrivacyPage from './pages/PrivacyPage';
-import { AUTH_PATHS, PRIVACY_PATH } from './lib/authRedirect';
+import TermsPage from './pages/TermsPage';
+import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from './lib/authRedirect';
 import { DEMO } from './demo/mode';
 import { useReviewOutbox } from './hooks/useReviewOutbox';
 import { requestReload } from './lib/reloadGuard';
@@ -165,24 +166,7 @@ function AppContent({
   return (
     <GoogleClientIdContext.Provider value={googleClientId}>
       <BrowserRouter basename={basename}>
-        <Toaster
-          position="top-center"
-          containerStyle={{
-            top: 70,
-            left: 20,
-            right: 20,
-          }}
-          toastOptions={{
-            duration: 3000,
-            style: {
-              background: 'var(--paper)',
-              color: 'var(--text-primary, #f1f5f9)',
-              border: '1px solid var(--border-medium, rgba(255,255,255,0.1))',
-              borderRadius: '4px',
-              boxShadow: '3px 4px 0 #0003',
-            },
-          }}
-        />
+        <AppToaster />
         <Routes key={user?.id || 'anonymous'}>
           <Route path={AUTH_PATHS.login} element={<RedirectFromAuth />} />
           <Route path={AUTH_PATHS.register} element={<RedirectFromAuth />} />
@@ -190,6 +174,7 @@ function AppContent({
           {/* El enlace del correo debe funcionar aunque este navegador conserve una sesión. */}
           <Route path={AUTH_PATHS.reset} element={<ResetPasswordPage />} />
           <Route path={PRIVACY_PATH} element={<PrivacyPage />} />
+          <Route path={TERMS_PATH} element={<TermsPage />} />
           <Route
             path="/"
             element={

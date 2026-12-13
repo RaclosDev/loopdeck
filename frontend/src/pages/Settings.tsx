@@ -1,7 +1,7 @@
 import { DEMO } from '../demo/mode';
 import useStore from '../store/useStore';
 import { useState } from 'react';
-import { PRIVACY_PATH } from '../lib/authRedirect';
+import { PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
 import { useAuth } from '../context/AuthContext';
 import { applyThemeColor } from '../utils/colorHelper';
 import { setTheme, useTheme } from '../utils/theme';
@@ -292,6 +292,10 @@ export default function Settings() {
                 {/* El menú intercepta los enlaces internos y navega sin recargar. */}
                 <a className="underline underline-offset-2" href={PRIVACY_PATH}>
                   Política de privacidad
+                </a>
+                {' · '}
+                <a className="underline underline-offset-2" href={TERMS_PATH}>
+                  Condiciones de uso
                 </a>
               </p>
             </div>

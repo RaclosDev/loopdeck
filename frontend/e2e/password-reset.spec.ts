@@ -13,7 +13,7 @@ test('the login links to password recovery and the request shows a neutral confi
     return route.fulfill({ status: 202, json: { message: 'ok' } });
   });
   await page.goto('/login');
-  await page.getByRole('link', { name: '¿Has olvidado la contraseña?' }).click();
+  await page.getByRole('button', { name: '¿Has olvidado tu contraseña?' }).click();
   await expect(page).toHaveURL(/\/recuperar$/);
   // La dirección cambia antes de que se pinte la página nueva: se espera a su título para no
   // escribir en el email del acceso que aún se ve.

@@ -5,24 +5,20 @@ import { useAuth } from '../../context/AuthContext';
 import { usePasskeyAutoSignIn } from '../../hooks/usePasskeySignIn';
 import { PASSKEY_TRIED_STATE } from '../../lib/passkeyDevice';
 import AuthDialog from './AuthDialog';
+import CardWall from './CardWall';
 import PublicFooter from './PublicFooter';
 import PublicHeader from './PublicHeader';
 import Reveal from './Reveal';
 import { motionStyle } from './motion';
 import './family.css';
 import '../landing.css';
-
-/** Titular junto a la tarjeta en la página de acceso suelta (solo en pantallas anchas). */
-const PITCH_POINTS = [
-  'Tus tarjetas, en el móvil y en el ordenador.',
-  'El repaso de cada día, calculado por ti.',
-  'Gratis y sin instalar nada.',
-];
+import '../landing-muro.css';
 
 /**
- * Acceso único de /login y /registro: la misma puerta para entrar o crear la cuenta. Abierto encima
- * de la portada (`overlay`, ver authOverlay.ts) va en una ventana; quien entra directamente ve la
- * página sola, con un titular junto a la tarjeta en escritorio.
+ * Acceso único de /login y /registro: la misma puerta para entrar o crear la cuenta, con la tarjeta
+ * común de las cuatro apps (`.fam-access`, ver family.css). Abierto encima de la portada
+ * (`overlay`, ver authOverlay.ts) va en una ventana; quien entra directamente ve la tarjeta sola,
+ * centrada sobre el muro de la portada y con la demo debajo.
  */
 export default function AuthLayout({
   googleEnabled,
@@ -42,19 +38,14 @@ export default function AuthLayout({
 
   useEffect(() => {
     if (!overlay) window.scrollTo(0, 0);
-    document
-      .querySelector<HTMLInputElement>('.ld-auth-card input[name="email"]')
-      ?.focus({ preventScroll: true });
   }, [overlay]);
 
-  const card = (
+  const content = (TitleTag: 'h1' | 'h2') => (
     <>
-      <h1 id="auth-title" className="fam-card__title">
+      <TitleTag id="auth-title" className="fam-access__title">
         Entra en LoopDeck
-      </h1>
-      <p className="fam-card__sub">
-        ¿Es tu primera vez? Con tu email se crea la cuenta al momento.
-      </p>
+      </TitleTag>
+      <p className="fam-access__sub">Si es tu primera vez, se crea tu cuenta.</p>
       <AuthForm googleEnabled={googleEnabled} />
     </>
   );
@@ -69,35 +60,26 @@ export default function AuthLayout({
           else navigate('/', { replace: true });
         }}
       >
-        <section className="fam-card ld-auth-card" aria-labelledby="auth-title">
-          {card}
-        </section>
+        {content('h2')}
       </AuthDialog>
     );
 
   return (
-    <div className="landing-page ld-page fam">
+    <div className="landing-page ld-page ld-muro fam">
       <PublicHeader auth />
-      <main className="fam-container ld-auth-split">
-        <div className="ld-auth-split__pitch">
-          <p className="ld-auth-split__title">Lo que estudias hoy, lo recuerdas en el examen.</p>
-          <ul className="ld-auth-split__points">
-            {PITCH_POINTS.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="fam-auth">
+      <main className="ld-hero ld-auth-page">
+        <CardWall />
+        <div className="ld-auth-page__stage">
           <Reveal
-            as="section"
             onLoad
-            className="fam-card ld-auth-card"
+            className="fam-access"
+            role="group"
             aria-labelledby="auth-title"
             style={motionStyle({ '--from-y': '24px', '--dur': '0.6s' })}
           >
-            {card}
+            {content('h1')}
           </Reveal>
-          <a href="/demo" className="fam-btn fam-auth__demo">
+          <a href="/demo" className="fam-access__btn fam-access-demo">
             Probar la demo sin registrarte
           </a>
         </div>

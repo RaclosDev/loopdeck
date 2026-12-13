@@ -1,5 +1,7 @@
 /** Política de privacidad: pública, con o sin sesión (la enlaza la ficha de Google Play). */
 export const PRIVACY_PATH = '/privacidad';
+/** Condiciones de uso: públicas, con o sin sesión (las enlaza el acceso). */
+export const TERMS_PATH = '/condiciones';
 
 export const AUTH_PATHS = {
   login: '/login',

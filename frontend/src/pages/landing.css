@@ -618,108 +618,35 @@ html:has(.ld-page) {
 
 /* ---------- Acceso único: encima de la portada o como página suelta ---------- */
 
-.fam-hint {
-  margin: -4px 0 0;
-  font-size: 0.8rem;
-  line-height: 1.4;
+/* La tarjeta, sus campos y sus botones son los del bloque «Acceso único» de family.css, común a
+   las cuatro apps. Aquí solo va lo que la rodea: la ventana, la página suelta y la demo. */
+
+/* «Continuar con Google» y sus avisos, en una columna del ancho de la tarjeta. */
+.fam-access__google {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+/* El botón de Google recibe el ratón; su cara, debajo, cambia como los demás botones. */
+.ld-page .fam-access .fam-google:hover .fam-google__face {
+  background: color-mix(in srgb, var(--fam-ink) 7%, var(--fam-sheet));
+}
+.fam-access__google-status {
+  margin: 0;
+  font-size: 0.85rem;
   color: var(--fam-muted);
 }
 
-/* La ventana: el <dialog> es solo el hueco de la tarjeta; el fondo velado lo pone ::backdrop. */
-.ld-auth-dialog {
-  width: min(100% - 24px, 440px);
-  max-width: none;
-  max-height: calc(100dvh - 24px);
-  margin: auto;
-  padding: 0;
-  overflow: visible;
-  background: transparent;
-  border: 0;
+/* Página suelta: la tarjeta centrada sobre el muro de la portada y la demo debajo. */
+.ld-auth-page {
+  grid-template-columns: minmax(0, 1fr);
 }
-.ld-auth-dialog::backdrop {
-  background: rgba(14, 16, 20, 0.55);
-  backdrop-filter: blur(3px);
-}
-.ld-auth-dialog .ld-auth-dialog__body {
-  position: relative;
-  min-height: 0;
-  max-height: calc(100dvh - 24px);
-  overflow-y: auto;
-  border-radius: 16px;
-  background: transparent;
-}
-.ld-auth-dialog .fam-card {
-  max-width: none;
-}
-.ld-auth-dialog__close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 1;
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
-  color: var(--ld-ink);
-  cursor: pointer;
-}
-.ld-auth-dialog__close:hover {
-  background: color-mix(in srgb, var(--ld-ink) 8%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ld-auth-dialog[open] .ld-auth-dialog__body {
-    animation: ld-auth-in 260ms var(--ld-ease, ease) both;
-  }
-}
-@keyframes ld-auth-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-}
-
-/* Página de acceso suelta: titular junto a la tarjeta en pantallas anchas. */
-.ld-auth-split__pitch {
-  display: none;
-}
-@media (min-width: 1024px) {
-  .ld-auth-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 420px;
-    align-items: center;
-    gap: clamp(32px, 6vw, 96px);
-    padding-block: 24px 48px;
-  }
-  .ld-auth-split .fam-auth {
-    padding-block: 0;
-  }
-  .ld-auth-split__pitch {
-    display: block;
-  }
-  .ld-auth-split__title {
-    margin: 0 0 24px;
-    font-family: var(--fam-display);
-    font-size: clamp(2.6rem, 4.4vw, 4rem);
-    line-height: 0.98;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--ld-ink);
-  }
-  .ld-auth-split__points {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 1.05rem;
-    color: var(--ld-ink-soft);
-  }
-  .ld-auth-split__points li::before {
-    content: '— ';
-    color: var(--ld-accent);
-  }
+.ld-auth-page__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: 16px;
 }

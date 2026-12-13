@@ -81,6 +81,7 @@ test('a private route without a session opens /login and returns there after sig
   await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
   await page.goto('/stats');
   await expect(page).toHaveURL(/\/login\?next=%2Fstats$/);
-  await expect(page.getByLabel('Email', { exact: true })).toBeFocused();
+  // Sin foco automático en el email, como en las otras apps: en el móvil no salta el teclado.
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Entra en LoopDeck');
 });

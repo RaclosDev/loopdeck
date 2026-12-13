@@ -44,24 +44,22 @@ export default function AuthDialog({
   return (
     <dialog
       ref={ref}
-      className="ld-auth-dialog"
+      className="ld-page fam fam-access-dialog"
       aria-labelledby={labelledBy}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
-      {/* Dentro, los colores y botones de la portada (claro u oscuro según el sistema). */}
-      <div className="ld-page fam ld-auth-dialog__body">
-        <button
-          type="button"
-          className="ld-auth-dialog__close"
-          aria-label="Cerrar"
-          onClick={onClose}
-        >
+      {/* La ventana común (family.css, «Acceso único»): la X, la tarjeta y, debajo, la demo. */}
+      <div className="fam-access-dialog__body">
+        <button type="button" className="fam-access__close" aria-label="Cerrar" onClick={onClose}>
           <X size={20} aria-hidden="true" />
         </button>
-        {children}
+        <div className="fam-access">{children}</div>
+        <a href="/demo" className="fam-access__btn fam-access-demo">
+          Probar la demo sin registrarte
+        </a>
       </div>
     </dialog>
   );
