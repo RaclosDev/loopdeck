@@ -70,6 +70,8 @@ public class AiService {
             "required", List.of("front", "back")));
 
     private final RestClient restClient;
+    /** Wikipedia responde en décimas de segundo: no hereda los 90 s que necesita la IA. */
+    private final RestClient imageClient;
     private final String apiKey;
     private final String model;
     private final String thinkingLevel;
@@ -85,7 +87,7 @@ public class AiService {
         @Value("${gemini.api.thinking-level:medium}") String thinkingLevel,
         @Value("${gemini.api.fallback-models:gemini-3.5-flash-lite,gemini-3.6-flash}") String fallbackModels,
         @Value("${gemini.api.definition-model:gemini-3.5-flash-lite}") String definitionModel) {
-        this(defaultClient(), apiKey, model, thinkingLevel, parseModels(fallbackModels), definitionModel);
+        this(defaultClient(), client(8000), apiKey, model, thinkingLevel, parseModels(fallbackModels), definitionModel);
     }
 
     AiService(RestClient restClient, String apiKey, String model, String thinkingLevel) {
@@ -98,6 +100,12 @@ public class AiService {
 
     AiService(RestClient restClient, String apiKey, String model, String thinkingLevel, List<String> fallbackModels,
               String definitionModel) {
+        this(restClient, restClient, apiKey, model, thinkingLevel, fallbackModels, definitionModel);
+    }
+
+    private AiService(RestClient restClient, RestClient imageClient, String apiKey, String model, String thinkingLevel,
+                      List<String> fallbackModels, String definitionModel) {
+        this.imageClient = imageClient;
         this.definitionModel = definitionModel == null || definitionModel.isBlank() ? model : definitionModel.trim();
         this.restClient = restClient;
         this.apiKey = apiKey;
@@ -116,9 +124,13 @@ public class AiService {
     }
 
     private static RestClient defaultClient() {
+        return client(90000);
+    }
+
+    private static RestClient client(int readTimeoutMs) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
-        factory.setReadTimeout(90000);
+        factory.setReadTimeout(readTimeoutMs);
         return RestClient.builder().requestFactory(factory).build();
     }
 
@@ -308,7 +320,7 @@ public class AiService {
                     + "&generator=search&gsrsearch=" + java.net.URLEncoder.encode(word.trim(), java.nio.charset.StandardCharsets.UTF_8)
                     + "&gsrlimit=1&prop=pageimages&pithumbsize=600&format=json";
 
-            ResponseEntity<Map> response = restClient.get().uri(wikiUrl)
+            ResponseEntity<Map> response = imageClient.get().uri(wikiUrl)
                 .header(HttpHeaders.USER_AGENT, "LoopDeck/1.0 (flashcard app)")
                 .retrieve().toEntity(Map.class);
 

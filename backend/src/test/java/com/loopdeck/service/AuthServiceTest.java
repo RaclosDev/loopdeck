@@ -53,7 +53,9 @@ class AuthServiceTest {
             return new AuthService.UserDto(u.getId(), u.getEmail(), u.getName());
         });
         service = new AuthService(users, mock(DeckRepository.class), mock(NoteRepository.class), encoder,
-            jwtEncoder, refreshTokens, mapper, passkeys, new LoginThrottle());
+            jwtEncoder, refreshTokens, mapper, passkeys, new LoginThrottle(),
+            new org.springframework.transaction.support.TransactionTemplate(
+                mock(org.springframework.transaction.PlatformTransactionManager.class)));
     }
 
     private static User passwordUser() {
