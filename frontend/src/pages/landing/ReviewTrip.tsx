@@ -18,7 +18,7 @@ const STEPS = [
   { to: 2, says: 'Bien', back: 'mañana' },
   { to: 3, says: 'Bien', back: 'en 3 días' },
   { to: 4, says: 'Bien', back: 'en 8 días' },
-  { to: 1, says: 'Otra vez', back: 'en 10 minutos' },
+  { to: 1, says: 'Olvidada', back: 'en 10 minutos' },
   { to: 3, says: 'Bien', back: 'en 3 días' },
   { to: 5, says: 'Bien', back: 'en 3 semanas' },
   { to: 6, says: 'Fácil', back: 'en 2 meses' },

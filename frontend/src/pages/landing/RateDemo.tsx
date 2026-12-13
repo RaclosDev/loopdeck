@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 const RATINGS = [
   {
     key: 'again',
-    label: 'Otra vez',
+    label: 'Olvidada',
     short: 'en 1 min',
     bar: '1 min',
     when: 'en 1 minuto',

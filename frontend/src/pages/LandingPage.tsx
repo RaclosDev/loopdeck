@@ -30,13 +30,13 @@ const NOTES_RIGHT = [
   ['Tú dices qué tal', 'Y el algoritmo FSRS calcula cuándo vuelve a salir esa tarjeta.'],
 ];
 const BIG_TILES = [
-  ['Otra vez', 'en 10 min'],
+  ['Olvidada', 'en 10 min'],
   ['Difícil', 'en 2 días'],
   ['Bien', 'en 8 días'],
   ['Fácil', 'en 3 sem.'],
 ];
 const MINI_TILES = [
-  ['Otra vez', '1m'],
+  ['Olvidada', '1m'],
   ['Difícil', '6m'],
   ['Bien', '10m'],
   ['Fácil', '4d'],
