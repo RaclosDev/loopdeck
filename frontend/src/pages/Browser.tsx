@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { sanitizeHtml } from '../lib/utils';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { notesApi } from '../services/api';
 import { Note } from '../types';
 import { useDecks } from '../hooks/useDecks';
@@ -77,12 +77,17 @@ export default function Browser() {
     data: browserData,
     isLoading: loadingNotes,
     isError: isErrorNotes,
+    isPlaceholderData: updatingNotes,
     refetch: refetchNotes,
   } = useQuery({
     queryKey: ['notePage', selectedDeckId, user?.id, page, search, selectedTag],
     queryFn: ({ signal }) => notesApi.getPage(selectedDeckId, page, search, selectedTag, signal),
     enabled: !!selectedDeckId,
     staleTime: 60_000,
+    // Al buscar, filtrar o pasar de página se deja la lista anterior hasta que llega la nueva, en
+    // vez de vaciar la pantalla. Al cambiar de mazo no: serían notas de otro mazo.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === selectedDeckId ? keepPreviousData(previous) : undefined,
   });
   const { data: tags = [] } = useQuery({
     queryKey: ['noteTags', selectedDeckId, user?.id],
@@ -98,9 +103,9 @@ export default function Browser() {
   const total = browserData?.total || 0;
   const loading = loadingDecks || loadingNotes || !selectedDeckId;
   useEffect(() => {
-    if (browserData && !browserData.items.length && page > 0)
+    if (browserData && !updatingNotes && !browserData.items.length && page > 0)
       changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1)));
-  }, [browserData, page]);
+  }, [browserData, updatingNotes, page]);
 
   const handleEditClick = (note: BrowserNote) => {
     setEditingNote(note);
@@ -209,7 +214,10 @@ export default function Browser() {
         </p>
       )}
 
-      <div className="flex flex-col gap-4">
+      <div
+        className={`flex flex-col gap-4 transition-opacity ${updatingNotes ? 'opacity-60' : ''}`}
+        aria-busy={updatingNotes}
+      >
         {isErrorNotes ? (
           <div className="card border-dashed flex flex-col items-center justify-center p-12 text-muted-foreground gap-3">
             <AlertCircle className="w-12 h-12 text-destructive opacity-80" />

@@ -3,38 +3,42 @@ import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { decksApi, notesApi } from '../services/api';
+import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
 import { marked } from 'marked';
 import { Deck, Note } from '../types';
 import { sanitizeHtml } from '../lib/utils';
 
+/** Notas que se pintan de cada vez: el resto llega al acercarse al final de la lista. */
+const GUIDE_PAGE = 30;
+
 function StudyGuide() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const loadStudyData = useDeckStudyLoader();
   const [deck, setDeck] = useState<Deck | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [visible, setVisible] = useState(GUIDE_PAGE);
+  const moreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
       setLoadError(false);
       try {
-        const decks = await decksApi.getAll();
-        const d = decks.find((d) => d.id === deckId);
+        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
           navigate('/');
           return;
         }
         setDeck(d);
-
-        const allNotes = await notesApi.getByDeck(deckId!);
         setNotes(allNotes.reverse());
+        setVisible(GUIDE_PAGE);
       } catch (e) {
         setLoadError(true);
         console.error(e);
@@ -43,19 +47,43 @@ function StudyGuide() {
       }
     };
     loadData();
-  }, [deckId, navigate, reloadKey]);
+  }, [deckId, navigate, reloadKey, loadStudyData]);
 
+  // Convertir cada nota a HTML cuesta: se hace una vez por nota y solo para las que se ven.
+  const parsed = useMemo(() => new Map<string, { frontHtml: string; backHtml: string }>(), [notes]);
   const parsedNotes = useMemo(() => {
-    return notes.map((note, index) => {
-      const sides = noteSides(note);
-      return {
-        id: note.id,
-        index,
-        frontHtml: sanitizeHtml(marked.parse(sides.front) as string),
-        backHtml: sanitizeHtml(marked.parse(sides.back) as string),
-      };
+    return notes.slice(0, visible).map((note, index) => {
+      let html = parsed.get(note.id);
+      if (!html) {
+        const sides = noteSides(note);
+        html = {
+          frontHtml: sanitizeHtml(marked.parse(sides.front) as string),
+          backHtml: sanitizeHtml(marked.parse(sides.back) as string),
+        };
+        parsed.set(note.id, html);
+      }
+      return { id: note.id, index, ...html };
     });
-  }, [notes]);
+  }, [notes, visible, parsed]);
+
+  const hasMore = visible < notes.length;
+  useEffect(() => {
+    const marker = moreRef.current;
+    if (!hasMore || !marker) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(notes.length);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting))
+          setVisible((count) => Math.min(count + GUIDE_PAGE, notes.length));
+      },
+      { rootMargin: '1200px 0px' },
+    );
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, [hasMore, visible, notes.length]);
 
   if (loadError)
     return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
@@ -155,6 +183,7 @@ function StudyGuide() {
               </div>
             );
           })}
+          {hasMore && <div ref={moreRef} aria-hidden="true" style={{ height: 1 }} />}
         </div>
       )}
 

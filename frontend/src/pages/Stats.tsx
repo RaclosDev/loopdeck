@@ -17,7 +17,7 @@ export default function Stats() {
     isLoading: loadingStats,
     isError: errorStats,
     refetch: retryStats,
-  } = useDeckStats(decks.map((deck) => deck.id));
+  } = useDeckStats();
   const totals = useMemo(() => {
     const counts = decks.flatMap((deck) => (deckStats[deck.id] ? [deckStats[deck.id]] : []));
     return {

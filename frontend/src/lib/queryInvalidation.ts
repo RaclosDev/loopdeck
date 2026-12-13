@@ -9,7 +9,7 @@ export async function invalidateStudyData(client: QueryClient, deckId?: string) 
     client.invalidateQueries({ queryKey: ['deckStats'] }),
     client.invalidateQueries({ queryKey: ['studyPreview', ...(deckId ? [deckId] : [])] }),
     client.invalidateQueries({ queryKey: ['studyBatch', ...(deckId ? [deckId] : [])] }),
-    client.invalidateQueries({ queryKey: ['browserNotes', ...(deckId ? [deckId] : [])] }),
+    client.invalidateQueries({ queryKey: ['deckNotes', ...(deckId ? [deckId] : [])] }),
     client.invalidateQueries({ queryKey: ['noteTags', ...(deckId ? [deckId] : [])] }),
     client.invalidateQueries({ queryKey: ['notePage', ...(deckId ? [deckId] : [])] }),
   ]);

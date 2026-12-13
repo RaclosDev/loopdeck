@@ -35,7 +35,7 @@ function StudyHub() {
     isLoading: loadingStats,
     isError: errorStats,
     refetch: retryStats,
-  } = useDeckStats([deckId || '']);
+  } = useDeckStats();
 
   const { data: docInfo } = useQuery({
     queryKey: ['deckDoc', deckId],

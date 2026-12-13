@@ -35,7 +35,7 @@ export default function Dashboard() {
     isLoading: loadingStats,
     isError: errorStats,
     refetch: retryStats,
-  } = useDeckStats(decks.map((d) => d.id));
+  } = useDeckStats();
 
   const createMutation = useCreateDeck();
   const deleteMutation = useDeleteDeck();
@@ -151,8 +151,8 @@ export default function Dashboard() {
       ) : (
         <>
           <CountsNotice
-            loading={loadingStats && decks.length === 0}
-            error={errorStats}
+            loading={false}
+            error={errorStats && decks.length > 0}
             onRetry={() => void retryStats()}
           />
           {/* Mientras llegan los recuentos, «Para hoy» ya ocupa su sitio: la lista no salta al aparecer. */}
