@@ -98,7 +98,7 @@ for (const [width, height] of [
 
     // Los cuatro botones, «otro momento» y «deshacer» comparten una sola fila.
     const controls = [
-      page.getByRole('button', { name: /Otra vez/ }),
+      page.getByRole('button', { name: /Olvidada/ }),
       page.getByRole('button', { name: /Difícil/ }),
       page.getByRole('button', { name: /Bien/ }),
       page.getByRole('button', { name: /Fácil/ }),
