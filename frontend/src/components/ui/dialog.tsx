@@ -54,7 +54,7 @@ const DialogContent = React.forwardRef<
         }}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-3 top-3 rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+        <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex items-center justify-center rounded-md p-2 max-md:right-1.5 max-md:top-1.5 max-md:size-11 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
           <X className="size-4" />
           <span className="sr-only">Cerrar</span>
         </DialogPrimitive.Close>
@@ -71,7 +71,11 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      // En móvil el pie se apila: sin `flex-none`, un botón con `flex-1` pierde su alto de 44 px.
+      className={cn(
+        'flex flex-col-reverse gap-2 max-sm:[&>*]:flex-none sm:flex-row sm:justify-end',
+        className,
+      )}
       {...props}
     />
   );
