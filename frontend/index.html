@@ -129,6 +129,31 @@
         }
       }
     </style>
+    <!-- Sin JavaScript no hay quien retire el icono de arranque: se oculta y se enseña el resumen de abajo. -->
+    <noscript>
+      <style>
+        #boot-splash {
+          display: none;
+        }
+        .no-js {
+          max-width: 40rem;
+          margin: 0 auto;
+          padding: 3rem 1.5rem;
+          color: #ecebe7;
+          font:
+            1rem/1.6 system-ui,
+            sans-serif;
+        }
+        .no-js h1 {
+          font-size: 2rem;
+          line-height: 1.15;
+        }
+        .no-js h2 {
+          margin-top: 2rem;
+          font-size: 1.25rem;
+        }
+      </style>
+    </noscript>
     <!-- Script externo y no en línea: la Content-Security-Policy no permite JavaScript en línea. -->
     <script src="/boot-theme.js"></script>
   </head>
@@ -137,6 +162,43 @@
     <!-- Fuente de color para la barra de estado de la app instalada en iOS; ver .ios-status-bar-band. -->
     <div class="ios-status-bar-band" aria-hidden="true"></div>
     <div id="root"></div>
+    <!-- El mismo texto que la portada, para quien llega sin JavaScript (lectores y buscadores que no lo ejecutan). -->
+    <noscript>
+      <main class="no-js">
+        <h1>Deja de empollar. Empieza a recordar.</h1>
+        <p>
+          LoopDeck es una aplicación gratuita de tarjetas de estudio con repetición espaciada. Cada
+          tarjeta vuelve justo antes de que la olvides. Escribes el término, la IA propone la
+          definición y tú solo dices cómo te ha ido.
+        </p>
+        <h2>Tú dices cómo te ha ido</h2>
+        <p>
+          Cada botón manda la tarjeta a otra fecha. Si fallas, vuelve en un minuto. Si te sale sola,
+          en días.
+        </p>
+        <h2>Cada día, el mismo gesto</h2>
+        <ol>
+          <li>
+            <strong>Escribe el término.</strong> Pon la palabra o la pregunta. La IA te propone la
+            definición y una foto.
+          </li>
+          <li>
+            <strong>Dale la vuelta.</strong> Intenta recordarla, gira la tarjeta y di qué tal te ha
+            ido.
+          </li>
+          <li>
+            <strong>Vuelve cuando toca.</strong> Lo que fallas vuelve pronto; lo que sabes, cada vez
+            más tarde.
+          </li>
+        </ol>
+        <h2>El mismo mazo, seis maneras de estudiarlo</h2>
+        <p>Crea tu cuenta gratis, pega tu lista de términos y empieza hoy con cinco minutos.</p>
+        <p>
+          <strong>LoopDeck necesita JavaScript para funcionar.</strong> Actívalo y recarga la
+          página.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

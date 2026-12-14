@@ -61,15 +61,17 @@ export default function Dashboard() {
     }
   };
 
+  // El cambio ya se ve en la lista en cuanto se confirma (la mutación es optimista), así que el
+  // diálogo se cierra al momento; si el servidor lo rechaza, la lista vuelve atrás y se avisa.
   const confirmDelete = once(async () => {
     if (!deleteModalDeck) return;
+    const { id } = deleteModalDeck;
+    setDeleteModalDeck(null);
     try {
-      await deleteMutation.mutateAsync(deleteModalDeck.id);
+      await deleteMutation.mutateAsync(id);
       toast.success('Mazo eliminado');
     } catch {
       toast.error('Error al eliminar mazo');
-    } finally {
-      setDeleteModalDeck(null);
     }
   });
 
@@ -82,16 +84,13 @@ export default function Dashboard() {
       setEditModalDeck(null);
       return;
     }
+    const change = { id: editModalDeck.id, data: { name: modalInputValue.trim() } };
+    setEditModalDeck(null);
     try {
-      await updateMutation.mutateAsync({
-        id: editModalDeck.id,
-        data: { name: modalInputValue.trim() },
-      });
+      await updateMutation.mutateAsync(change);
       toast.success('Nombre actualizado');
     } catch {
       toast.error('Error al actualizar');
-    } finally {
-      setEditModalDeck(null);
     }
   });
 
@@ -100,14 +99,14 @@ export default function Dashboard() {
       setCreateModalOpen(false);
       return;
     }
+    const name = modalInputValue.trim();
+    setCreateModalOpen(false);
+    setModalInputValue('');
     try {
-      await createMutation.mutateAsync({ name: modalInputValue.trim() });
+      await createMutation.mutateAsync({ name });
       toast.success('Mazo creado');
     } catch {
       toast.error('Error al crear mazo');
-    } finally {
-      setCreateModalOpen(false);
-      setModalInputValue('');
     }
   });
 
@@ -146,8 +145,18 @@ export default function Dashboard() {
             Reintentar
           </button>
         </div>
-      ) : loadingDecks ? (
-        <DeckSheetsLoading />
+      ) : loadingDecks || loadingStats ? (
+        // Mazos y recuentos se piden a la vez y se enseñan juntos: «Para hoy» y el título ya ocupan
+        // su sitio, y las tarjetas no cambian de texto ni de botón un instante después.
+        <>
+          <section className="paper-sheet today-sheet today-sheet--loading" aria-busy="true">
+            <CountsNotice loading error={false} onRetry={() => void retryStats()} />
+          </section>
+          <div className="canvas-section-heading">
+            <h2>Tus mazos</h2>
+          </div>
+          <DeckSheetsLoading />
+        </>
       ) : (
         <>
           <CountsNotice
@@ -155,13 +164,7 @@ export default function Dashboard() {
             error={errorStats && decks.length > 0}
             onRetry={() => void retryStats()}
           />
-          {/* Mientras llegan los recuentos, «Para hoy» ya ocupa su sitio: la lista no salta al aparecer. */}
-          {decks.length > 0 && loadingStats && (
-            <section className="paper-sheet today-sheet today-sheet--loading" aria-busy="true">
-              <CountsNotice loading error={false} onRetry={() => void retryStats()} />
-            </section>
-          )}
-          {decks.length > 0 && !loadingStats && !errorStats && (
+          {decks.length > 0 && !errorStats && (
             <StudySummary
               stats={decks.flatMap((deck) => (deckCounts[deck.id] ? [deckCounts[deck.id]] : []))}
               action={

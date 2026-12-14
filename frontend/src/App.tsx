@@ -3,7 +3,6 @@ import { loadStudy } from './lib/studyQuery';
 import { useEffect, useState, lazy, Suspense, Component } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppToaster from './components/AppToaster';
-import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { GoogleClientIdContext } from './context/GoogleClientIdContext';
 
@@ -153,11 +152,10 @@ function AppContent({
     const publicRoutes = <PublicRoutes googleEnabled={!!googleClientId} />;
     return (
       <BrowserRouter basename={basename}>
-        {googleClientId ? (
-          <GoogleOAuthProvider clientId={googleClientId}>{publicRoutes}</GoogleOAuthProvider>
-        ) : (
-          publicRoutes
-        )}
+        {/* El script de Google lo carga el propio botón de acceso, no la portada. */}
+        <GoogleClientIdContext.Provider value={googleClientId}>
+          {publicRoutes}
+        </GoogleClientIdContext.Provider>
       </BrowserRouter>
     );
   }

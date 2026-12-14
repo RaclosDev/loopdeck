@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { decksApi } from '../services/api';
 const DocxViewerModal = lazy(() => import('../components/DocxViewerModal'));
 import StudyCounts, { CountsNotice, pendingCards } from '../components/StudyCounts';
-import { DeckSheetsLoading } from '../components/DeckSheet';
+import { Skeleton } from '../components/ui/skeleton';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -91,8 +91,9 @@ function StudyHub() {
         </button>
       </div>
     );
-  if (loadingDecks) return <DeckSheetsLoading />;
-  if (!deck) return null;
+  // Mientras llega el mazo se pinta ya la página real (resumen y métodos no dependen de su nombre):
+  // solo el título espera.
+  if (!deck && !loadingDecks) return null;
 
   const methods = [
     {
@@ -134,10 +135,14 @@ function StudyHub() {
       </Link>
       <header className="canvas-heading">
         <div>
-          <h1>{deck.name}</h1>
+          {deck ? (
+            <h1>{deck.name}</h1>
+          ) : (
+            <Skeleton className="h-9 w-56" role="status" aria-label="Cargando mazo" />
+          )}
         </div>
       </header>
-      <CountsNotice loading={loadingStats} error={errorStats} onRetry={() => void retryStats()} />
+      <CountsNotice loading={false} error={errorStats} onRetry={() => void retryStats()} />
       <section className="paper-sheet deck-study-summary" aria-label="Estado del mazo">
         <div className="deck-study-summary-heading">
           <div>
@@ -145,7 +150,9 @@ function StudyHub() {
             <p>
               {stats
                 ? `${stats.totalCount.toLocaleString('es-ES')} tarjetas en este mazo`
-                : 'Recuentos no disponibles'}
+                : loadingStats || loadingDecks
+                  ? 'Cargando recuentos…'
+                  : 'Recuentos no disponibles'}
             </p>
           </div>
           {stats && (
