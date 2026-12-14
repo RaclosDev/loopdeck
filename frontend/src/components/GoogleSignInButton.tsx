@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import { GoogleLogin, GoogleOAuthProvider, type CredentialResponse } from '@react-oauth/google';
+import { useGoogleClientId } from '../context/GoogleClientIdContext';
 import {
   nativeGoogleSignInAvailable,
   onNativeGoogleResult,
@@ -25,6 +26,8 @@ export default function GoogleSignInButton({
   onCredential: (credential: string) => Promise<void>;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
+  // El script de Google se descarga al montar este botón, no en cada página pública.
+  const clientId = useGoogleClientId();
   const [width, setWidth] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -98,19 +101,28 @@ export default function GoogleSignInButton({
             Continuar con Google
           </span>
           <div className="fam-google__hit">
-            <GoogleLogin
-              onSuccess={handleSuccess}
-              onError={() =>
-                setError('Inicio de sesión cancelado o fallido. Puedes volver a intentarlo.')
-              }
-              theme="outline"
-              size="large"
-              shape="rectangular"
-              text="continue_with"
-              width={googleWidth > 0 ? String(googleWidth) : undefined}
-              // FedCM: «Continuar como…» con nombre y foto aunque el navegador bloquee cookies de terceros.
-              use_fedcm_for_button
-            />
+            {(() => {
+              const button = (
+                <GoogleLogin
+                  onSuccess={handleSuccess}
+                  onError={() =>
+                    setError('Inicio de sesión cancelado o fallido. Puedes volver a intentarlo.')
+                  }
+                  theme="outline"
+                  size="large"
+                  shape="rectangular"
+                  text="continue_with"
+                  width={googleWidth > 0 ? String(googleWidth) : undefined}
+                  // FedCM: «Continuar como…» con nombre y foto aunque el navegador bloquee cookies de terceros.
+                  use_fedcm_for_button
+                />
+              );
+              return clientId ? (
+                <GoogleOAuthProvider clientId={clientId}>{button}</GoogleOAuthProvider>
+              ) : (
+                button
+              );
+            })()}
           </div>
         </div>
       )}

@@ -41,10 +41,24 @@ export default function Stats() {
     );
   if (loadingDecks || loadingStats)
     return (
-      <div className="kpi-grid" role="status" aria-label="Cargando estadísticas">
-        {[1, 2, 3, 4].map((n) => (
-          <Skeleton key={n} className="h-24 w-full" />
-        ))}
+      // La forma de la página que llega: los cuatro recuadros, «Para hoy» y «Por mazo».
+      <div className="stats-page" role="status" aria-label="Cargando estadísticas">
+        <div className="kpi-grid">
+          {[1, 2, 3, 4].map((n) => (
+            <Skeleton key={n} className="h-24 w-full" />
+          ))}
+        </div>
+        <section className="card stats-available" aria-hidden="true">
+          <div className="stats-heading">
+            <h2>Para hoy</h2>
+          </div>
+          <StudyCounts />
+        </section>
+        <section className="card stats-decks" aria-hidden="true">
+          <h2>Por mazo</h2>
+          <Skeleton className="h-12 w-full mb-3" />
+          <Skeleton className="h-12 w-full" />
+        </section>
       </div>
     );
   if (errorStats) return <CountsNotice loading={false} error onRetry={() => void retryStats()} />;

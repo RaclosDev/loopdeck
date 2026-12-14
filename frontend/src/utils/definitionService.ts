@@ -1,10 +1,9 @@
-import type { AiDefinitionResponse } from '../types';
 /**
  * LoopDeck - Definition Lookup Service
  * Uses Google Gemini AI via Backend with fallback to Wikipedia API.
  */
 
-import { API_BASE } from '../services/api';
+import { aiApi } from '../services/api';
 import { DEMO } from '../demo/mode';
 import { maskTerm } from './termGuard';
 
@@ -21,17 +20,9 @@ export async function lookupDefinition(word: string) {
 
   try {
     if (DEMO) throw new Error('demo');
-    const token = localStorage.getItem('loopdeck_jwt_token');
-    const aiRes = await fetch(`${API_BASE}/ai/definition?word=${encodeURIComponent(clean)}`, {
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
-    if (aiRes.ok) {
-      const data: AiDefinitionResponse = await aiRes.json();
-      if (data && data.definition && !data.definition.startsWith('Error:')) {
-        resultDefinition = data.definition;
-      }
+    const data = await aiApi.definition(clean);
+    if (data && data.definition && !data.definition.startsWith('Error:')) {
+      resultDefinition = data.definition;
     }
   } catch {
     console.warn('Backend AI no disponible, usando Wikipedia como plan B...');
@@ -40,7 +31,8 @@ export async function lookupDefinition(word: string) {
   if (!resultDefinition) {
     try {
       const url = `https://es.wikipedia.org/w/api.php?action=query&prop=extracts&exsentences=1&exlimit=1&redirects=1&titles=${encodeURIComponent(clean)}&explaintext=1&formatversion=2&format=json&origin=*`;
-      const res = await fetch(url);
+      // Wikipedia contesta en décimas de segundo; si no, se deja de esperar.
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (res.ok) {
         const data = await res.json();
         const pages = data.query?.pages || [];

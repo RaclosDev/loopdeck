@@ -15,6 +15,7 @@ import {
   DueCardDto,
   TemplateDeck,
   AiChatResponse,
+  AiDefinitionResponse,
   AiChatPayload,
   AiMassDefinePayload,
 } from '../types';
@@ -22,8 +23,6 @@ import {
 import api, { SLOW_REQUEST_TIMEOUT_MS } from '../api/client';
 import { createPasskey, deviceName, type BrowserOptions } from '../lib/webauthn';
 import { markDeviceHasPasskey } from '../lib/passkeyDevice';
-
-export const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 export const decksApi = {
   getAll: async (): Promise<Deck[]> => {
@@ -251,6 +250,11 @@ export const templatesApi = {
 };
 
 export const aiApi = {
+  // Con el cliente común: renueva la sesión caducada y no espera más de 20 s.
+  definition: async (word: string): Promise<AiDefinitionResponse> => {
+    const res = await api.get('/ai/definition', { params: { word }, timeout: 20_000 });
+    return res.data;
+  },
   chat: async (prompt: string, context?: string, signal?: AbortSignal): Promise<AiChatResponse> => {
     const res = await api.post('/ai/chat', { prompt, context } as AiChatPayload, {
       timeout: SLOW_REQUEST_TIMEOUT_MS,

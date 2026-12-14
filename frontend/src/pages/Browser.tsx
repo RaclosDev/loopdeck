@@ -72,6 +72,7 @@ export default function Browser() {
   const [editBack, setEditBack] = useState('');
   const [saving, setSaving] = useState(false);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const {
     data: browserData,
@@ -136,7 +137,8 @@ export default function Browser() {
   };
 
   const confirmDelete = async () => {
-    if (!deletingNoteId) return;
+    if (!deletingNoteId || deleting) return;
+    setDeleting(true);
     try {
       await notesApi.delete(deletingNoteId);
       await invalidateStudyData(queryClient, selectedDeckId);
@@ -144,6 +146,7 @@ export default function Browser() {
     } catch {
       toast.error('Error al eliminar nota');
     } finally {
+      setDeleting(false);
       setDeletingNoteId(null);
     }
   };
@@ -409,8 +412,13 @@ export default function Browser() {
             <Button variant="secondary" className="flex-1" onClick={() => setDeletingNoteId(null)}>
               Cancelar
             </Button>
-            <Button variant="destructive" className="flex-1" onClick={confirmDelete}>
-              Eliminar
+            <Button
+              variant="destructive"
+              className="flex-1"
+              onClick={confirmDelete}
+              disabled={deleting}
+            >
+              {deleting ? 'Eliminando…' : 'Eliminar'}
             </Button>
           </DialogFooter>
         </DialogContent>

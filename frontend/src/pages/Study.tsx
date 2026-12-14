@@ -38,6 +38,7 @@ export default function Study() {
     counts,
     undoStack,
     loading,
+    undoing,
     loadError,
     saving,
     saveError,
@@ -60,7 +61,9 @@ export default function Study() {
     );
     return () => clearInterval(timer);
   }, [settings?.showTimer, isComplete, sessionStats.startTime]);
-  const currentPair = queue[0];
+  // Al deshacer se enseña enseguida la tarjeta que vuelve, en vez de vaciar la pantalla.
+  const currentPair = undoing ?? queue[0];
+  const flipped = isFlipped && !undoing;
   const note = currentPair?.note;
   const card = currentPair?.card;
   const fields = useMemo(() => (note ? parseNoteFields(note.fieldsJson || '{}') : {}), [note]);
@@ -165,14 +168,25 @@ export default function Study() {
     );
   }
 
-  if (loading || (queue.length === 0 && saving)) {
+  if (!undoing && (loading || (queue.length === 0 && saving))) {
+    // La misma forma que la sesión: barra, tarjeta que ocupa el alto y botón a todo el ancho.
     return (
-      <div className="study-container">
-        <Skeleton className="w-[120px] h-[32px] mx-auto mb-4" />
-        <Skeleton className="w-full h-[400px] mb-8" />
-        <div className="flex justify-center">
-          <Skeleton className="w-[150px] h-[48px]" />
-        </div>
+      <div
+        className="study-session flex flex-col overflow-hidden mx-auto w-full max-w-3xl"
+        style={{ paddingTop: '1rem', paddingBottom: '1rem' }}
+        aria-busy="true"
+        aria-label="Cargando repaso"
+      >
+        <StudyBar
+          deckId={deckId}
+          deckName={deck?.name}
+          title="Repaso espaciado"
+          onBack={() => navigate(returnTo)}
+          backLabel={returnLabel}
+        />
+        <Skeleton className="w-full flex-1 min-h-[300px] my-4" />
+        <Skeleton className="w-full h-[72px] rounded-[var(--radius-xl)]" />
+        <div className="h-11 mt-6 mb-4" />
       </div>
     );
   }
@@ -272,7 +286,7 @@ export default function Study() {
     );
   }
 
-  if (queue.length === 0) {
+  if (queue.length === 0 && !undoing) {
     return (
       <div className="fade-in flex flex-col items-center justify-center min-h-[80vh] text-center px-4">
         <CheckCircle2 className="w-16 h-16 text-emerald-500 mb-6" />
@@ -352,6 +366,7 @@ export default function Study() {
           minHeight: 0,
           position: 'relative',
         }}
+        aria-busy={!!undoing}
       >
         <div
           style={{
@@ -368,7 +383,7 @@ export default function Study() {
           <FlashCard
             front={frontHtml}
             back={backHtml}
-            isFlipped={isFlipped}
+            isFlipped={flipped}
             onFlip={handleFlip}
             cardState={card.state}
             reading={reading}
@@ -386,7 +401,7 @@ export default function Study() {
               gap: '0.375rem',
             }}
           >
-            {!isFlipped ? (
+            {!flipped ? (
               <button
                 className="btn btn-primary"
                 style={{ flex: 1, minHeight: '2.75rem', padding: '0 1rem', fontSize: '0.95rem' }}
@@ -428,7 +443,7 @@ export default function Study() {
               paddingBottom: '1rem',
             }}
           >
-            {!isFlipped ? (
+            {!flipped ? (
               <button
                 className="btn btn-primary"
                 style={{

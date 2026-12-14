@@ -192,6 +192,31 @@ it('undo uses the server action and deduplicates a card already returned by the 
   expect(result.current.sessionStats).toMatchObject({ reviewed: 0, correct: 0 });
 });
 
+it('undo shows the returning card while the server answers, and clears it when done', async () => {
+  vi.mocked(studyApi.getBatch).mockResolvedValue(batch());
+  vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'action' });
+  let answer: (value: { card: typeof pair.card; alreadyUndone: boolean }) => void = () => {};
+  vi.mocked(studyApi.restoreCard).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const { result } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(3));
+
+  let undo = Promise.resolve();
+  act(() => {
+    undo = result.current.handleUndo();
+  });
+  await waitFor(() => expect(studyApi.restoreCard).toHaveBeenCalled());
+  expect(result.current.undoing?.card.id).toBe('one');
+
+  await act(async () => {
+    answer({ card: pair.card, alreadyUndone: false });
+    await undo;
+  });
+  expect(result.current.undoing).toBeNull();
+  expect(result.current.queue[0].card.id).toBe('one');
+});
+
 it('reloads authoritative due cards after a replayed undo instead of enqueueing a future card', async () => {
   vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
   vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'action' });

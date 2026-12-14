@@ -1,8 +1,36 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aiApi } from '../services/api';
 import { lookupDefinition } from './definitionService';
 
+vi.mock('../services/api', () => ({ aiApi: { definition: vi.fn() } }));
+
 describe('lookupDefinition', () => {
+  beforeEach(() => {
+    vi.mocked(aiApi.definition).mockRejectedValue(new Error('503'));
+  });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('usa la definición de la IA sin llamar a Wikipedia', async () => {
+    vi.mocked(aiApi.definition).mockResolvedValue({ definition: 'Insecto de cuerpo aplanado.' });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect((await lookupDefinition(' Cucaracha '))?.definition).toBe('Insecto de cuerpo aplanado.');
+    expect(aiApi.definition).toHaveBeenCalledWith('cucaracha');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('no espera a Wikipedia sin límite', async () => {
+    const fetchMock = vi.fn(async () => new Response('', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await lookupDefinition('cucaracha');
+
+    expect(fetchMock.mock.calls[0]).toHaveLength(2);
+    expect((fetchMock.mock.calls[0] as unknown[])[1]).toMatchObject({
+      signal: expect.any(AbortSignal),
+    });
+  });
 
   it('sigue las redirecciones de Wikipedia cuando la IA no responde', async () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {

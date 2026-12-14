@@ -76,6 +76,8 @@ export function useStudySession(deckId: string | undefined, order: string, accou
   const [counts, setCounts] = useState({ new: 0, learning: 0, review: 0 });
   const [undoStack, setUndoStack] = useState<UndoAction[]>([]);
   const [loading, setLoading] = useState(true);
+  // La tarjeta que se está recuperando al deshacer: se enseña ya, sin esperar al servidor.
+  const [undoing, setUndoing] = useState<DueCardDto | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -412,6 +414,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     loadingRef.current = true;
     setLoading(true);
     setSaving(true);
+    setUndoing(action.pair);
     const version = generation.current;
     try {
       await client.cancelQueries({ queryKey: ['studyBatch', deckId, account, order] });
@@ -454,6 +457,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         loadingRef.current = false;
         setSaving(false);
         setLoading(false);
+        setUndoing(null);
       }
     }
   };
@@ -463,6 +467,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     counts,
     undoStack,
     loading,
+    undoing,
     loadError,
     saving,
     saveError,
