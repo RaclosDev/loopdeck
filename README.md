@@ -35,9 +35,9 @@ Es un proyecto personal de **Carlos Sanz Tomero**, desarrollado desde el modelo 
     <th>Repaso y próxima revisión</th>
   </tr>
   <tr>
-    <td width="33%"><img src="docs/screenshots/decks-mobile.png" alt="Mazos de biología e inglés con 74 tarjetas pendientes hoy y recuentos de nuevas, en aprendizaje y revisión"></td>
-    <td width="33%"><img src="docs/screenshots/study-hub-mobile.png" alt="Centro de estudio del mazo de biología con apuntes, repaso espaciado y guía de estudio"></td>
-    <td width="33%"><img src="docs/screenshots/study-mobile.png" alt="Respuesta de una tarjeta con huecos y cuatro valoraciones con su próximo intervalo"></td>
+    <td width="33%"><img src="docs/screenshots/decks-mobile.png" alt="Mis mazos con 57 tarjetas pendientes hoy, el reparto entre nuevas, en aprendizaje y en revisión y el mazo de inglés listo para repasar"></td>
+    <td width="33%"><img src="docs/screenshots/study-hub-mobile.png" alt="Centro de estudio del mazo de biología con 11 tarjetas pendientes, apuntes DOCX y el repaso espaciado como primer modo de estudio"></td>
+    <td width="33%"><img src="docs/screenshots/study-mobile.png" alt="Tarjeta con huecos sobre la mitocondria con la respuesta a la vista y cuatro valoraciones con su próximo intervalo"></td>
   </tr>
   <tr>
     <th>Test de cuatro opciones</th>
@@ -46,12 +46,12 @@ Es un proyecto personal de **Carlos Sanz Tomero**, desarrollado desde el modelo 
   </tr>
   <tr>
     <td width="33%"><img src="docs/screenshots/quiz-mobile.png" alt="Test de historia de España con la respuesta correcta marcada"></td>
-    <td width="33%"><img src="docs/screenshots/tutor-mobile.png" alt="Tutor IA explicando por qué la mitocondria es la central energética de la célula"></td>
-    <td width="33%"><img src="docs/screenshots/stats-mobile.png" alt="Estadísticas con mazos, notas, tarjetas y pendientes de hoy por mazo"></td>
+    <td width="33%"><img src="docs/screenshots/tutor-mobile.png" alt="Tutor IA del mazo de biología respondiendo sobre el aparato de Golgi a partir de las tarjetas"></td>
+    <td width="33%"><img src="docs/screenshots/stats-mobile.png" alt="Estadísticas con 5 mazos, 58 notas y 74 tarjetas, lo pendiente para hoy y el detalle por mazo"></td>
   </tr>
 </table>
 
-_Interfaz real con la sesión iniciada, capturada en noviembre de 2026 en un móvil de 430 px con las fuentes de la app. [Reproducir las capturas](docs/screenshots/README.md)._
+_Capturas de la [demo pública](https://loopdeck.raclos.es/demo) en producción, tomadas en diciembre de 2026 en un móvil de 402 px. En la demo, el tutor da una respuesta de ejemplo sacada de las tarjetas; con una cuenta responde Gemini. [Reproducir las capturas](docs/screenshots/README.md)._
 
 ## Qué puedes hacer
 
