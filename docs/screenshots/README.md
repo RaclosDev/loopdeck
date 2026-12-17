@@ -16,7 +16,7 @@ Para capturar otro despliegue (por ejemplo, el servidor de desarrollo con su rut
 
 Con `--play` (`node docs/screenshots/capture.mjs --play`) hace las capturas de la ficha de Google Play: las mismas seis pantallas como las ve la app de Android (sin la opción de instalarla), a 400 × 800 píxeles CSS y guardadas a 1080 × 2160, la relación más alargada que admite Play, en [`android/store/screenshots`](../../android/store/screenshots).
 
-El script sobrescribe las seis capturas de esta carpeta. Comprueba que las tipografías de la app (Anton e Inter) estén cargadas, que no queden indicadores de carga, que todas las imágenes hayan cargado y que no haya desbordamiento horizontal; si algo falla, se detiene en lugar de guardar una captura incompleta. El test de opciones usa un barajado con semilla fija para que la pregunta sea siempre la misma. No necesita backend, credenciales ni Gemini.
+El script sobrescribe las seis capturas de esta carpeta. Comprueba que las tipografías de la app (Anton e Inter) estén cargadas, que no queden indicadores de carga, que todas las imágenes hayan cargado y que no haya desbordamiento horizontal; si algo falla, se detiene en lugar de guardar una captura incompleta. Oculta la franja «Modo demo» para que las pantallas se vean como las ve un usuario con su cuenta. El test de opciones usa un barajado con semilla fija para que la pregunta sea siempre la misma. No necesita backend, credenciales ni Gemini.
 
 | Archivo                | Vista móvil                                          |
 | ---------------------- | ---------------------------------------------------- |

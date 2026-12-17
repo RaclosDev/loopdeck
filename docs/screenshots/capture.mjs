@@ -89,6 +89,8 @@ try {
 
   const shrinker = await browser.newPage({ viewport: FINAL, deviceScaleFactor: 1 });
   async function capture(name) {
+    // Sin la franja «Modo demo. Salir»: las capturas muestran la app como la ve un usuario.
+    await page.addStyleTag({ content: ".demo-banner{display:none!important}" });
     await page.evaluate(async () => {
       for (const font of ['400 16px "Anton"', '400 16px "Inter Variable"']) {
         const loaded = await document.fonts.load(font);
