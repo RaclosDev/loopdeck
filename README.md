@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/hero.jpg" alt="LoopDeck: mazos, centro de estudio y repaso con la interfaz móvil actual" width="100%">
+  <img src="docs/screenshots/hero.jpg" alt="LoopDeck en modo oscuro: mis mazos, el centro de estudio del mazo de inglés y una tarjeta en repaso espaciado, de la demo pública" width="100%">
 </p>
 
 <h1 align="center">LoopDeck</h1>
