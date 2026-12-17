@@ -20,6 +20,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg}'],
+        // La imagen social solo la piden los rastreadores de redes: no hace falta sin conexión.
+        globIgnores: ['og.jpg'],
       },
     }),
   ],
