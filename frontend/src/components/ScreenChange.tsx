@@ -6,8 +6,8 @@ import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
 import { noteScreen } from '../lib/routeTrail';
 
 const APP = 'LoopDeck';
-/** El de index.html, que es el de la portada. */
-const HOME_TITLE = document.title;
+/** El de la portada en index.html. No se lee del documento: el servidor pone el suyo en las páginas legales. */
+const HOME_TITLE = 'LoopDeck · Tarjetas de estudio con repetición espaciada, gratis';
 
 const TITLES: [RegExp, string][] = [
   [/^\/study\//, 'Repaso'],
@@ -31,7 +31,8 @@ const TITLES: [RegExp, string][] = [
 
 /**
  * Lo que un navegador hace solo al cambiar de página y una app de una sola página pierde: el título, el
- * foco al principio del contenido y que un lector de pantalla diga dónde se está.
+ * foco al principio del contenido y que un lector de pantalla diga dónde se está. Va antes que las
+ * rutas: una página que ponga su propio título lo hace después y se queda el suyo.
  */
 export default function ScreenChange({ home }: { home?: string }) {
   const location = useLocation();
@@ -44,7 +45,8 @@ export default function ScreenChange({ home }: { home?: string }) {
   useLayoutEffect(() => noteScreen(pathname), [pathname]);
 
   useEffect(() => {
-    const name = TITLES.find(([path]) => path.test(pathname))?.[1] ?? home;
+    const name =
+      TITLES.find(([path]) => path.test(pathname))?.[1] ?? (pathname === '/' ? home : undefined);
     document.title = name ? `${name} · ${APP}` : HOME_TITLE;
     const last = previous.current;
     previous.current = { pathname, overlay };
