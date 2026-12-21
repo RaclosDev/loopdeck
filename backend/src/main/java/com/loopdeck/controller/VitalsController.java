@@ -1,5 +1,7 @@
 package com.loopdeck.controller;
 
+import com.loopdeck.config.SpaRoutes;
+import com.loopdeck.service.VitalMetrics;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -15,15 +17,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Velocidad de carga medida en los dispositivos de quien usa la app (Core Web Vitals). Cada medida
- * se escribe en el registro del servidor como una línea {@code web_vital}; no se guarda en la base
- * de datos ni lleva usuario, IP ni contenido. Cada campo solo admite valores de una lista cerrada o
- * un patrón estricto, así que nada de lo que mande el navegador puede colarse en el registro.
+ * se escribe en el registro del servidor como una línea {@code web_vital} y suma uno en un recuento
+ * diario ({@link VitalMetrics}); no lleva usuario, IP ni contenido. Cada campo solo admite valores de una
+ * lista cerrada o un patrón estricto, así que nada de lo que mande el navegador puede colarse en el registro.
  */
 @RestController
 @RequestMapping("/api/vitals")
 public class VitalsController {
 
     private static final Logger log = LoggerFactory.getLogger(VitalsController.class);
+
+    private final VitalMetrics metrics;
+
+    public VitalsController(VitalMetrics metrics) {
+        this.metrics = metrics;
+    }
 
     public record VitalBody(
         @NotNull @Pattern(regexp = "LCP|INP|CLS|FCP|TTFB") String name,
@@ -41,6 +49,8 @@ public class VitalsController {
         log.info("web_vital name={} value={} rating={} route={} device={} connection={} installed={}",
             body.name(), Math.round(body.value() * 1000) / 1000.0, body.rating(), body.route(),
             body.device(), body.connection(), body.installed());
+        // Solo pantallas conocidas: si no, cualquiera podría llenar la tabla de rutas inventadas.
+        metrics.record(body.name(), body.value(), SpaRoutes.screenOf(body.route()).orElse(SpaRoutes.OTHER), body.device());
         return ResponseEntity.noContent().build();
     }
 }

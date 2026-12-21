@@ -33,6 +33,7 @@ class RateLimitMvcTest {
     @Autowired MockMvc mvc;
     @MockitoBean AuthService authService;
     @MockitoBean AiService aiService;
+    @MockitoBean com.loopdeck.service.AiBudget aiBudget;
 
     /** Cada prueba usa su propia IP de cliente: el límite vive en memoria y se comparte entre pruebas. */
     private int send(String path, String clientIp) throws Exception {
