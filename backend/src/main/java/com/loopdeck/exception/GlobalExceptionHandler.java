@@ -48,6 +48,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse("La solicitud contiene datos no válidos", HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(RejectedInputException.class)
+    public ResponseEntity<?> handleRejectedInput(RejectedInputException ex) {
+        return buildErrorResponse(ex.getMessage(), HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
         org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
         org.springframework.web.bind.MissingServletRequestParameterException.class,

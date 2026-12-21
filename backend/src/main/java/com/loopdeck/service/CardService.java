@@ -22,6 +22,7 @@ public class CardService {
     private final DeckRepository deckRepository;
     private final FsrsSchedulerService fsrsScheduler;
     private final StudyCalendar calendar;
+    private final IdempotencyKeys idempotency;
 
 
     public record CreateNoteRequest(String deckId, String noteType, String fieldsJson, String tags) {}
@@ -38,11 +39,26 @@ public class CardService {
 
     @Transactional
     public Note createNote(String userId, CreateNoteRequest req) {
+        return createNote(userId, req, null);
+    }
+
+    /** Con {@code requestKey}, repetir la misma petición devuelve la nota ya creada en vez de otra igual. */
+    @Transactional
+    public Note createNote(String userId, CreateNoteRequest req, String requestKey) {
         deckRepository.findByIdAndUserId(req.deckId(), userId)
                 .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
 
         NoteContent content = NoteContent.validate(req.noteType(), req.fieldsJson(), req.tags());
+        if (requestKey != null) {
+            var created = idempotency.claim(userId, requestKey, "note", req.deckId(), content.type(), content.fieldsJson(), content.tags());
+            if (created.isPresent()) {
+                return noteRepository.findByIdAndUserId(created.get(), userId).orElseThrow(IdempotencyKeys::alreadyDeleted);
+            }
+        }
+        int size = UsageLimits.bytes(content.fieldsJson());
+        UsageLimits.checkNoteSize(size, 0);
         UsageLimits.checkNotes(noteRepository.countByUserId(userId), 1);
+        UsageLimits.checkNoteBytes(noteRepository.sumContentBytesByUserId(userId), size);
         Note note = Note.builder()
                 .userId(userId)
                 .deckId(req.deckId())
@@ -51,7 +67,7 @@ public class CardService {
                 .tags(content.tags())
                 .build();
         noteRepository.save(note);
-
+        if (requestKey != null) idempotency.complete(userId, requestKey, note.getId());
 
         for (int ordinal : content.ordinals()) {
             cardRepository.save(Card.builder().noteId(note.getId()).deckId(req.deckId()).cardOrdinal(ordinal).build());
@@ -65,6 +81,11 @@ public class CardService {
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Note not found"));
         NoteContent content = NoteContent.validate(note.getNoteType(), req.fieldsJson(), req.tags() == null ? note.getTags() : req.tags());
+        int size = UsageLimits.bytes(content.fieldsJson()), previousSize = UsageLimits.bytes(note.getFieldsJson());
+        UsageLimits.checkNoteSize(size, previousSize);
+        if (size > previousSize && size > UsageLimits.ALWAYS_EDITABLE_BYTES) {
+            UsageLimits.checkNoteBytes(noteRepository.sumContentBytesByUserId(userId), size - previousSize);
+        }
         note.setFieldsJson(content.fieldsJson());
         note.setTags(content.tags());
         // Siempre cambia algo en la nota para que la versión avance y dos ediciones simultáneas no se pisen;

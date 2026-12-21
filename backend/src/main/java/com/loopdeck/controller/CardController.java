@@ -74,9 +74,10 @@ public class CardController {
     }
 
     @PostMapping("/notes")
-    public ResponseEntity<Note> createNote(Authentication auth, @Valid @RequestBody CreateNoteBody body) {
+    public ResponseEntity<Note> createNote(Authentication auth, @Valid @RequestBody CreateNoteBody body,
+                                           @RequestHeader(value = "Idempotency-Key", required = false) String requestKey) {
         Note note = cardService.createNote(auth.getName(),
-                new CardService.CreateNoteRequest(body.deckId(), body.noteType(), body.fieldsJson(), body.tags()));
+                new CardService.CreateNoteRequest(body.deckId(), body.noteType(), body.fieldsJson(), body.tags()), requestKey);
         return ResponseEntity.ok(note);
     }
 

@@ -44,9 +44,10 @@ public class DeckController {
     }
 
     @PostMapping
-    public ResponseEntity<Deck> create(Authentication auth, @Valid @RequestBody CreateBody body) {
+    public ResponseEntity<Deck> create(Authentication auth, @Valid @RequestBody CreateBody body,
+                                       @RequestHeader(value = "Idempotency-Key", required = false) String requestKey) {
         Deck deck = deckService.createDeck(auth.getName(),
-                new DeckService.CreateDeckRequest(body.name(), body.description(), body.parentId()));
+                new DeckService.CreateDeckRequest(body.name(), body.description(), body.parentId()), requestKey);
         return ResponseEntity.ok(deck);
     }
 
