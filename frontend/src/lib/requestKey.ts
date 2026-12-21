@@ -1,3 +1,5 @@
+import { isAxiosError } from 'axios';
+
 export interface Attempt {
   content: string;
   key: string;
@@ -17,6 +19,10 @@ export function createRequestKey(previous: Attempt | null = null) {
     },
     done() {
       attempt = null;
+    },
+    /** Si el servidor rechaza la clave (lo creado con ella ya no existe), el siguiente intento lleva otra. */
+    failed(error: unknown) {
+      if (isAxiosError(error) && error.response?.status === 409) attempt = null;
     },
     pending: () => attempt,
   };

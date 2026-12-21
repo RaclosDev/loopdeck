@@ -55,6 +55,7 @@ export default function Templates() {
       toast.success(`¡Mazo "${newDeck.name}" importado con éxito!`);
       navigate('/');
     } catch (error) {
+      requestKey.current.failed(error);
       toast.error(errorMessage(error, 'No se ha podido importar la plantilla.'));
     } finally {
       setImportingId(null);

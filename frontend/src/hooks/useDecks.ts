@@ -70,7 +70,8 @@ export function useCreateDeck() {
         decks?.map((deck) => (deck.id === context.temporaryId ? created : deck)),
       );
     },
-    onError: (err, newDeck, context) => {
+    onError: (err, _newDeck, context) => {
+      requestKey.current.failed(err);
       if (context?.previousDecks) {
         queryClient.setQueryData(decksKey, context.previousDecks);
       }

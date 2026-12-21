@@ -361,6 +361,7 @@ export default function AddCard() {
       toast.success('Tarjeta añadida');
       if (closeAfter) returnTo('/');
     } catch (e: unknown) {
+      requestKey.current.failed(e);
       toast.error(errorMessage(e, 'No se ha podido guardar la tarjeta.'));
     } finally {
       addInFlight.current = false;
