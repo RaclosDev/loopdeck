@@ -2,15 +2,17 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { notesApi } from '../services/api';
+import { aiApi, notesApi } from '../services/api';
 import { lookupDefinition } from '../utils/definitionService';
+import toast from 'react-hot-toast';
 import AddCard from './AddCard';
 
 vi.mock('../services/api', () => ({
-  notesApi: { create: vi.fn() },
+  notesApi: { create: vi.fn(), importBulk: vi.fn() },
   aiApi: { massDefine: vi.fn() },
 }));
 vi.mock('../utils/definitionService', () => ({ lookupDefinition: vi.fn() }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ana' } }) }));
 vi.mock('../hooks/useDecks', () => ({
   useDecks: () => ({
     data: [{ id: 'deck', name: 'Historia' }],
@@ -47,6 +49,8 @@ function type(name: 'Frente' | 'Dorso', html: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
+  localStorage.setItem('loopdeck_jwt_token', 'sesión');
 });
 
 describe('saving twice from the keyboard', () => {
@@ -162,5 +166,157 @@ describe('looking up a definition', () => {
     await waitFor(() => expect(side('Frente').textContent).toBe('Un animal doméstico'));
     expect(screen.queryByText('¿Sustituir el dorso?')).toBeNull();
     expect(side('Dorso').textContent).toBe('GATO');
+  });
+});
+
+const save = () => fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+const tagInput = () => document.getElementById('add-card-tags') as HTMLInputElement;
+
+describe('not losing what is written', () => {
+  it('keeps both sides when the note type changes', () => {
+    open();
+    type('Frente', 'Término');
+    type('Dorso', 'Significado');
+    fireEvent.click(screen.getByRole('button', { name: 'Básica + Reversa' }));
+    expect(side('Frente').innerHTML).toBe('Término');
+    expect(side('Dorso').innerHTML).toBe('Significado');
+  });
+
+  it('brings back the draft after leaving, and starts over when asked', () => {
+    const first = open();
+    type('Frente', '<b>Término</b>');
+    fireEvent.change(tagInput(), { target: { value: 'biología' } });
+    first.unmount();
+    const second = open();
+    expect(side('Frente').innerHTML).toBe('<b>Término</b>');
+    expect(tagInput().value).toBe('biología');
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar de cero' }));
+    expect(side('Frente').innerHTML).toBe('');
+    second.unmount();
+    open();
+    expect(screen.queryByText(/Hemos recuperado/)).toBeNull();
+  });
+
+  it('does not run code that got into a stored draft', () => {
+    const first = open();
+    type('Frente', 'x<img src="a" onerror="alert(1)">');
+    first.unmount();
+    open();
+    expect(side('Frente').innerHTML).not.toContain('onerror');
+  });
+
+  it('leaves no draft behind once saved, nor after the session is closed', async () => {
+    vi.mocked(notesApi.create).mockResolvedValue({} as never);
+    const first = open();
+    type('Frente', 'Uno');
+    type('Dorso', 'A');
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir y cerrar' }));
+    await screen.findByText('Inicio');
+    first.unmount();
+    expect(localStorage.getItem('loopdeck_card_draft:ana')).toBeNull();
+
+    const second = open();
+    type('Frente', 'Dos');
+    localStorage.removeItem('loopdeck_jwt_token');
+    second.unmount();
+    expect(localStorage.getItem('loopdeck_card_draft:ana')).toBeNull();
+  });
+
+  it('does not delete what is typed while the previous card is being saved', async () => {
+    let finish: () => void = () => undefined;
+    vi.mocked(notesApi.create).mockReturnValue(
+      new Promise((resolve) => (finish = () => resolve({} as never))),
+    );
+    open();
+    type('Frente', 'Uno');
+    type('Dorso', 'A');
+    save();
+    type('Frente', 'Dos');
+    await act(async () => finish());
+    expect(side('Frente').innerHTML).toBe('Dos');
+  });
+
+  it('includes the tag that was typed but not confirmed, and splits at a comma', async () => {
+    vi.mocked(notesApi.create).mockResolvedValue({} as never);
+    open();
+    type('Frente', 'Uno');
+    type('Dorso', 'A');
+    fireEvent.change(tagInput(), { target: { value: 'Año,' } });
+    expect(tagInput().value).toBe('');
+    fireEvent.change(tagInput(), { target: { value: 'pendiente' } });
+    save();
+    await waitFor(() => expect(notesApi.create).toHaveBeenCalled());
+    expect(vi.mocked(notesApi.create).mock.calls[0][0].tags).toBe('año,pendiente');
+  });
+});
+
+describe('repeating a save whose answer was lost', () => {
+  const keys = () => vi.mocked(notesApi.create).mock.calls.map((call) => call[1]);
+
+  it('uses the same key, even after leaving and coming back, and a new one for the next card', async () => {
+    vi.mocked(notesApi.create)
+      .mockRejectedValueOnce(new Error('perdida'))
+      .mockRejectedValueOnce(new Error('perdida'))
+      .mockResolvedValue({} as never);
+    const first = open();
+    type('Frente', 'Uno');
+    type('Dorso', 'A');
+    save();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    save();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    first.unmount();
+    open();
+    save();
+    await waitFor(() => expect(side('Frente').innerHTML).toBe(''));
+    type('Frente', 'Uno');
+    type('Dorso', 'A');
+    save();
+    await waitFor(() => expect(keys()).toHaveLength(4));
+    expect(keys()[0]).toBeTruthy();
+    expect(new Set(keys().slice(0, 3)).size).toBe(1);
+    expect(keys()[3]).not.toBe(keys()[0]);
+  });
+});
+
+describe('a definition that arrives late', () => {
+  it('does not overwrite what has been written meanwhile', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const pending = () => new Promise((resolve) => (answer = resolve)) as never;
+    vi.mocked(lookupDefinition).mockImplementation(pending);
+    open();
+    type('Frente', 'gato');
+    fireEvent.click(screen.getByRole('button', { name: /Def\. IA/ }));
+    type('Dorso', 'Lo escribo yo');
+    await act(async () => answer({ definition: 'Un animal' }));
+    expect(side('Dorso').innerHTML).toBe('Lo escribo yo');
+    fireEvent.click(await screen.findByRole('button', { name: 'Conservar lo escrito' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Def\. IA/, hidden: true }));
+    type('Frente', 'perro');
+    await act(async () => answer({ definition: 'Un animal' }));
+    expect(side('Frente').innerHTML).toBe('perro');
+    expect(side('Dorso').innerHTML).toBe('Lo escribo yo');
+  });
+});
+
+describe('importing in bulk', () => {
+  it('continues a half saved import after coming back instead of generating it again', async () => {
+    vi.mocked(aiApi.massDefine).mockResolvedValue([{ front: 'Uno', back: 'A' }] as never);
+    vi.mocked(notesApi.importBulk).mockRejectedValueOnce(new Error('perdida'));
+    const first = open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    fireEvent.change(screen.getByLabelText('Lista de conceptos'), { target: { value: 'Uno' } });
+    fireEvent.click(screen.getByRole('button', { name: /Generar y añadir/ }));
+    await screen.findByRole('button', { name: 'Reintentar guardado' });
+    first.unmount();
+    open();
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar guardado' }));
+    await waitFor(() => expect(notesApi.importBulk).toHaveBeenCalledTimes(2));
+    expect(aiApi.massDefine).toHaveBeenCalledTimes(1);
+    const calls = vi.mocked(notesApi.importBulk).mock.calls;
+    expect(calls[1]).toEqual(calls[0]);
+    await waitFor(() => expect(localStorage.getItem('loopdeck_card_draft:ana')).toBeNull());
   });
 });

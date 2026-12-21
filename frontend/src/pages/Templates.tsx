@@ -1,8 +1,10 @@
 import toast from 'react-hot-toast';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { templatesApi } from '../services/api';
+import { errorMessage } from '../lib/errorMessage';
+import { createRequestKey } from '../lib/requestKey';
 import { TemplateDeck } from '../types';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -26,11 +28,13 @@ export default function Templates() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [importingId, setImportingId] = useState<string | null>(null);
+  const requestKey = useRef(createRequestKey());
 
   const {
     data: templates = [],
     isLoading: loading,
-    isError,
+    // Que falle una actualización no quita las que ya se ven.
+    isLoadingError: isError,
     refetch,
   } = useQuery<TemplateDeck[]>({
     queryKey: ['templates'],
@@ -42,15 +46,16 @@ export default function Templates() {
     if (importingId) return;
     setImportingId(templateId);
     try {
-      const newDeck = await templatesApi.import(templateId);
+      const newDeck = await templatesApi.import(templateId, requestKey.current.for(templateId));
+      requestKey.current.done();
       await Promise.all([
         client.invalidateQueries({ queryKey: ['decks'] }),
         client.invalidateQueries({ queryKey: ['deckStats'] }),
       ]);
       toast.success(`¡Mazo "${newDeck.name}" importado con éxito!`);
       navigate('/');
-    } catch {
-      toast.error('Error al importar la plantilla');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido importar la plantilla.'));
     } finally {
       setImportingId(null);
     }
@@ -59,9 +64,12 @@ export default function Templates() {
   return (
     <div className="fade-in pb-10">
       {isError ? (
-        <div className="card border-dashed flex flex-col items-center justify-center p-12 text-muted-foreground gap-3">
+        <div
+          role="alert"
+          className="card border-dashed flex flex-col items-center justify-center p-12 text-muted-foreground gap-3"
+        >
           <AlertCircle className="w-12 h-12 text-destructive opacity-80" />
-          <p className="text-foreground font-medium">Error al cargar las plantillas</p>
+          <p className="text-foreground font-medium">No se han podido cargar las plantillas</p>
           <Button variant="secondary" size="sm" onClick={() => refetch()}>
             Reintentar
           </Button>
