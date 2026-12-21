@@ -19,6 +19,7 @@ export default function ReauthDialog({
   title,
   description,
   confirmLabel,
+  destructive = false,
   onConfirm,
   onClose,
 }: {
@@ -26,6 +27,8 @@ export default function ReauthDialog({
   title: string;
   description: string;
   confirmLabel: string;
+  /** La acción no se puede deshacer: el botón de confirmar lo indica. */
+  destructive?: boolean;
   onConfirm: (proof: Reauth) => Promise<string | null>;
   onClose: () => void;
 }) {
@@ -79,7 +82,7 @@ export default function ReauthDialog({
             disabled={busy}
           />
           {error && (
-            <p role="alert" className="text-sm text-[#b91c1c]">
+            <p role="alert" className="text-sm text-[var(--color-danger)]">
               {error}
             </p>
           )}
@@ -93,7 +96,12 @@ export default function ReauthDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" className="flex-1" disabled={busy || password === ''}>
+            <Button
+              type="submit"
+              variant={destructive ? 'destructive' : 'default'}
+              className="flex-1"
+              disabled={busy || password === ''}
+            >
               {busy ? 'Un momento…' : confirmLabel}
             </Button>
           </DialogFooter>
