@@ -117,7 +117,7 @@ public interface CardRepository extends JpaRepository<Card, String> {
            "SUM(CASE WHEN c.suspended = false AND c.buried = false AND c.state = 'new' THEN 1 ELSE 0 END) as newCount, " +
            "SUM(CASE WHEN c.suspended = false AND c.buried = false AND (c.state = 'learning' OR c.state = 'relearning') AND c.due <= :now THEN 1 ELSE 0 END) as learningCount, " +
            "SUM(CASE WHEN c.suspended = false AND c.buried = false AND c.state = 'review' AND " + DUE_JPQL + " THEN 1 ELSE 0 END) as reviewCount, " +
-           "COUNT(c.id) as totalCount, " +
+           "COUNT(*) as totalCount, " +
            "COUNT(DISTINCT c.noteId) as noteCount " +
            "FROM Card c " +
            "WHERE c.deckId IN :deckIds " +
