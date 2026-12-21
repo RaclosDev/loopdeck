@@ -147,7 +147,16 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
-    public ResponseEntity<?> handleNoResource(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+    public ResponseEntity<?> handleNoResource(org.springframework.web.servlet.resource.NoResourceFoundException ex,
+                                              jakarta.servlet.http.HttpServletRequest request) {
+        // Quien abre en el navegador una dirección que no existe recibe la app, que lo lleva a la portada, con un 404.
+        String path = request.getRequestURI(), accept = request.getHeader(org.springframework.http.HttpHeaders.ACCEPT);
+        if (accept != null && accept.contains("text/html") && !path.startsWith("/api/") && !path.matches(".*\\.[a-zA-Z0-9]+$")
+                && com.loopdeck.config.WebConfig.INDEX.exists()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .contentType(new org.springframework.http.MediaType("text", "html", java.nio.charset.StandardCharsets.UTF_8))
+                .body(com.loopdeck.config.WebConfig.INDEX);
+        }
         return buildErrorResponse("No encontrado", HttpStatus.NOT_FOUND);
     }
 

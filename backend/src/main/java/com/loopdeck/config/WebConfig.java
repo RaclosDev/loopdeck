@@ -4,18 +4,29 @@ import com.loopdeck.interceptor.RateLimitInterceptor;
 import com.loopdeck.interceptor.StudyDayInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.CacheControl;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
+import org.springframework.web.servlet.resource.TransformedResource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
+
+    /** La app: el mismo index.html para todas sus pantallas. */
+    public static final Resource INDEX = new ClassPathResource("static/index.html");
+
+    /** Pantallas públicas con contenido propio, que los buscadores deben ver con su dirección y su título. */
+    private static final Map<String, String> PUBLIC_PAGE_TITLES = Map.of(
+        "/privacidad", "Política de privacidad · LoopDeck",
+        "/condiciones", "Condiciones de uso · LoopDeck");
 
     private final RateLimitInterceptor rateLimitInterceptor;
     private final StudyDayInterceptor studyDayInterceptor;
@@ -28,7 +39,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(rateLimitInterceptor)
-                .addPathPatterns("/api/auth/**", "/api/ai/**", "/api/vitals");
+                .addPathPatterns("/api/auth/**", "/api/ai/**", "/api/vitals", "/api/client-errors");
         registry.addInterceptor(studyDayInterceptor)
                 .addPathPatterns("/api/decks/**", "/api/study/**", "/api/cards/**");
     }
@@ -52,11 +63,21 @@ public class WebConfig implements WebMvcConfigurer {
                         if (requestedResource.exists() && requestedResource.isReadable()) {
                             return requestedResource;
                         }
-                        if (resourcePath.startsWith("api/") || resourcePath.startsWith("/api/") || resourcePath.startsWith("error")) {
-                            return null;
-                        }
-                        return new ClassPathResource("/static/index.html");
+                        // Lo que no es ni un archivo ni una pantalla de la app acaba en 404 (GlobalExceptionHandler).
+                        String screen = SpaRoutes.screenOf("/" + resourcePath).orElse(null);
+                        return screen == null || !INDEX.exists() ? null : pageFor(screen);
                     }
                 });
+    }
+
+    private static Resource pageFor(String screen) throws IOException {
+        String title = PUBLIC_PAGE_TITLES.get(screen);
+        if (title == null) return INDEX;
+        String html = INDEX.getContentAsString(StandardCharsets.UTF_8)
+                .replaceFirst("(<link rel=\"canonical\" href=\"https://[^/\"]+)/\"", "$1" + screen + "\"")
+                .replaceFirst("(<meta property=\"og:url\" content=\"https://[^/\"]+)/\"", "$1" + screen + "\"")
+                .replaceFirst("(<meta property=\"og:title\" content=\")[^\"]*\"", "$1" + title + "\"")
+                .replaceFirst("<title>[^<]*</title>", "<title>" + title + "</title>");
+        return new TransformedResource(INDEX, html.getBytes(StandardCharsets.UTF_8));
     }
 }

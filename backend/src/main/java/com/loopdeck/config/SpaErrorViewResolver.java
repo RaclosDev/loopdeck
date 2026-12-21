@@ -10,9 +10,9 @@ import java.util.Collections;
 import java.util.Map;
 
 /**
- * Resolver de errores para Single Page Applications (SPA).
  * Si se produce un error 404 en una ruta que no es de la API ni un archivo estático con extensión,
- * reenvía a /index.html con código HTTP 200 para que React Router maneje la navegación en el cliente.
+ * enseña la app (/index.html), que lleva a la portada, sin dejar de responder 404: un 200 haría creer a los
+ * buscadores que cualquier dirección inventada existe.
  */
 @Component
 public class SpaErrorViewResolver implements ErrorViewResolver {
@@ -25,7 +25,7 @@ public class SpaErrorViewResolver implements ErrorViewResolver {
                 path = request.getRequestURI();
             }
             if (path != null && !path.startsWith("/api") && !path.matches(".*\\.[a-zA-Z0-9]+$")) {
-                return new ModelAndView("forward:/index.html", Collections.emptyMap(), HttpStatus.OK);
+                return new ModelAndView("forward:/index.html", Collections.emptyMap(), HttpStatus.NOT_FOUND);
             }
         }
         return null;
