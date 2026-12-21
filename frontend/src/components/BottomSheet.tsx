@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { moveMenuFocus } from '../utils/menuKeys';
 
 interface BottomSheetProps {
@@ -23,6 +24,8 @@ const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, child
     setDragY(0);
     startY.current = null;
   }, [isOpen]);
+
+  useBackToClose(isOpen, onClose);
 
   if (!isOpen) return null;
 

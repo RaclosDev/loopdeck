@@ -7,7 +7,7 @@ import './landing.css';
 
 /** Dirección que no existe, con o sin sesión: «Ir al inicio» lleva a la portada o a la app. */
 export default function NotFoundPage() {
-  usePageMeta({ title: 'Página no encontrada · LoopDeck', noindex: true });
+  usePageMeta({ noindex: true });
   return (
     <div className="landing-page ld-page fam">
       <PublicHeader auth />

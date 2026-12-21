@@ -81,10 +81,7 @@ function Tiles({ items, mini = false }: { items: string[][]; mini?: boolean }) {
 export default function LandingPage() {
   // Los enlaces al acceso lo abren encima de la portada, que sigue montada debajo.
   const authState = useAuthLinkState();
-  usePageMeta({
-    title: 'LoopDeck · Tarjetas de estudio con repetición espaciada, gratis',
-    path: '/',
-  });
+  usePageMeta({ path: '/' });
   return (
     <div className="landing-page ld-page ld-muro fam">
       <PublicHeader />

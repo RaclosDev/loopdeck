@@ -80,7 +80,7 @@ export const accountApi = {
     return res.data;
   },
   /** Borra la cuenta y todos sus datos. No se puede deshacer. El servidor exige la prueba. */
-  deleteAccount: async (proof?: Reauth): Promise<void> => {
+  deleteAccount: async (proof: Reauth): Promise<void> => {
     await api.delete('/users/me', { data: proof });
   },
   /**

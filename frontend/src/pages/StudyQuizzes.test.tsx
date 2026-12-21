@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decksApi, notesApi } from '../services/api';
+import { requestReload } from '../lib/reloadGuard';
 import { createQuizOptions } from '../utils/quizOptions';
 import StudyQuiz from './StudyQuiz';
 import StudyChunkedQuiz from './StudyChunkedQuiz';
@@ -126,6 +127,19 @@ describe.each([
     fireEvent.click(next);
     expect(document.querySelector('.quiz-question')).toHaveFocus();
     expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+  });
+
+  it('holds back a new version of the app until the test ends', async () => {
+    open(<Page />, many(2));
+    await answer();
+    const reload = vi.fn();
+    requestReload(reload);
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await answer();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(reload).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Ver .*|Finalizar.*)$/ }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 
   it('counts only the first answer', async () => {

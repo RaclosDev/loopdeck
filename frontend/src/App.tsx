@@ -12,6 +12,7 @@ import { PublicRoutes, RedirectFromAuth } from './routes/authRoutes';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
+import NotFoundPage from './pages/NotFoundPage';
 import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH, isPublicPath } from './lib/authRedirect';
 import { DEMO } from './demo/mode';
 import { useReviewOutbox } from './hooks/useReviewOutbox';
@@ -127,8 +128,8 @@ function AppContent({
             <Route path="browser" element={<Browser />} />
             <Route path="settings" element={<Settings />} />
             <Route path="templates" element={<Templates />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </GoogleClientIdContext.Provider>

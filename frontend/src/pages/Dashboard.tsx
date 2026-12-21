@@ -12,7 +12,6 @@ import {
   useDeleteDeck,
   useUpdateDeck,
 } from '../hooks/useDecks';
-import { useBackToClose } from '../hooks/useBackToClose';
 import { errorMessage } from '../lib/errorMessage';
 import BottomSheet from '../components/BottomSheet';
 import { Button } from '../components/ui/button';
@@ -48,10 +47,6 @@ export default function Dashboard() {
   const [editModalDeck, setEditModalDeck] = useState<{ id: string; name: string } | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [modalInputValue, setModalInputValue] = useState('');
-
-  useBackToClose(deleteModalDeck !== null, () => setDeleteModalDeck(null));
-  useBackToClose(editModalDeck !== null, () => setEditModalDeck(null));
-  useBackToClose(createModalOpen, () => setCreateModalOpen(false));
 
   // Un doble clic o un Intro repetido no debe lanzar la misma operación dos veces: el botón se
   // deshabilita al renderizar, pero antes de eso la segunda llamada ya está en marcha.
@@ -358,7 +353,7 @@ export default function Dashboard() {
       <Dialog open={!!editModalDeck} onOpenChange={(open) => !open && setEditModalDeck(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Renombrar Mazo</DialogTitle>
+            <DialogTitle>Renombrar mazo</DialogTitle>
           </DialogHeader>
           <div className="my-4">
             <input

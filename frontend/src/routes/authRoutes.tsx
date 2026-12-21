@@ -5,6 +5,7 @@ import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
 import PrivacyPage from '../pages/PrivacyPage';
 import TermsPage from '../pages/TermsPage';
+import NotFoundPage from '../pages/NotFoundPage';
 import { authBackground } from '../pages/landing/authOverlay';
 import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH, loginPathFor, safeNext } from '../lib/authRedirect';
 
@@ -60,7 +61,7 @@ export function PublicRoutes({ googleEnabled }: { googleEnabled: boolean }) {
         {PRIVATE_PATHS.map((path) => (
           <Route key={path} path={path} element={<RedirectToLogin />} />
         ))}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       {background && login(true)}
     </>

@@ -9,6 +9,7 @@ import { Note } from '../types';
 import QuizFinished from '../components/QuizFinished';
 import QuizQuestion from '../components/QuizQuestion';
 import { createQuizOptions, shuffleArray, type QuizOption } from '../utils/quizOptions';
+import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
 function StudyQuiz() {
@@ -28,6 +29,9 @@ function StudyQuiz() {
   const [score, setScore] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
 
+  // Una recarga por versión nueva espera a que termine el test empezado.
+  useUnsavedWork(!isFinished && (currentIndex > 0 || selectedOption !== null));
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
@@ -36,12 +40,12 @@ function StudyQuiz() {
         const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         if (allNotes.length < 2) {
           toast('Necesitas al menos 2 tarjetas para hacer un test');
-          navigate(`/hub/${deckId}`);
+          navigate(`/hub/${deckId}`, { replace: true });
           return;
         }
 

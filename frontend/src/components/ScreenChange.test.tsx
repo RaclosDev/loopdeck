@@ -1,6 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Link, Route, Routes } from 'react-router-dom';
-import { useEffect } from 'react';
 import { expect, it } from 'vitest';
 import ScreenChange from './ScreenChange';
 
@@ -25,23 +25,32 @@ it('changes the title, moves the focus to the content and announces the screen',
   expect(document.querySelector('[aria-live]')).toHaveTextContent('Test de opciones');
 });
 
-it('keeps the title a page sets for itself, and does not name an unknown address as the home', () => {
-  const Own = () => {
-    useEffect(() => {
-      document.title = 'Página no encontrada · LoopDeck';
-    }, []);
-    return null;
-  };
-  const at = (path: string, page: React.ReactNode) =>
-    render(
-      <MemoryRouter initialEntries={[path]}>
-        <ScreenChange home="Mis mazos" />
-        {page}
-      </MemoryRouter>,
-    );
-  const { unmount } = at('/no-existe', null);
-  expect(document.title).toMatch(/^LoopDeck · /);
+const titleAt = (path: string, home?: string) => {
+  const { unmount } = render(
+    <MemoryRouter initialEntries={[path]}>
+      <ScreenChange home={home} />
+    </MemoryRouter>,
+  );
   unmount();
-  at('/privacidad', <Own />);
-  expect(document.title).toBe('Página no encontrada · LoopDeck');
+  return document.title;
+};
+
+it.each([
+  ['/study/x', 'Repaso espaciado'],
+  ['/hub/x', 'Mazo'],
+  ['/hub/x/guide', 'Guía de estudio'],
+  ['/add', 'Añadir tarjeta'],
+  ['/add/x', 'Añadir tarjeta'],
+  ['/stats/', 'Estadísticas'],
+  ['/login', 'Entrar'],
+  ['/privacidad', 'Política de privacidad'],
+  ['/no-existe', 'Página no encontrada'],
+  ['/hub/x/no-existe', 'Página no encontrada'],
+])('names %s', (path, title) => {
+  expect(titleAt(path, 'Mis mazos')).toBe(`${title} · LoopDeck`);
+});
+
+it('gives the landing page the title of index.html', () => {
+  const [, title] = /<title>([^<]*)<\/title>/.exec(readFileSync('index.html', 'utf8'))!;
+  expect(titleAt('/')).toBe(title);
 });

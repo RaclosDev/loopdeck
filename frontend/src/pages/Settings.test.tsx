@@ -7,13 +7,29 @@ import { AxiosError } from 'axios';
 import { queueReview, storedReviews } from '../lib/reviewOutbox';
 
 const logout = vi.fn();
-const deleteAccount = vi.hoisted(() => vi.fn());
-vi.mock('../services/api', () => ({ accountApi: { deleteAccount } }));
+const { deleteAccount, reviewCard, listPasskeys } = vi.hoisted(() => ({
+  deleteAccount: vi.fn(),
+  reviewCard: vi.fn(),
+  listPasskeys: vi.fn(),
+}));
+vi.mock('../services/api', () => ({ accountApi: { deleteAccount }, studyApi: { reviewCard } }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'a', email: 'a@x.test', name: 'A' }, logout }),
 }));
-vi.mock('../components/PasskeySettings', () => ({ default: () => null }));
-vi.mock('../components/AccountSecuritySettings', () => ({ default: () => null }));
+vi.mock('../components/PasskeySettings', async () => {
+  const { useEffect } = await import('react');
+  return {
+    default: function Passkeys() {
+      useEffect(() => void listPasskeys(), []);
+      return null;
+    },
+  };
+});
+vi.mock('../components/AccountSecuritySettings', () => ({
+  default: ({ onPasskeysRemoved }: { onPasskeysRemoved: () => void }) => (
+    <button onClick={onPasskeysRemoved}>Quitar llaves</button>
+  ),
+}));
 
 describe('Settings logout', () => {
   const realLocation = window.location;
@@ -38,7 +54,7 @@ describe('Settings logout', () => {
     expect(window.location.href).toBe('/');
   });
 
-  it('also empties the pending review outbox when the local data is cleared', async () => {
+  const clearWithPending = async () => {
     globalThis.indexedDB = new IDBFactory();
     await queueReview({
       requestId: 'pending',
@@ -51,20 +67,36 @@ describe('Settings logout', () => {
     render(<Settings />);
     fireEvent.click(screen.getByText('Cuenta'));
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar datos locales' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Hay 1 repaso sin enviar');
     fireEvent.click(await screen.findByRole('button', { name: 'Limpiar' }));
+  };
+
+  it('sends the pending reviews before clearing the local data', async () => {
+    reviewCard.mockReset().mockResolvedValue({});
+    await clearWithPending();
+    await vi.waitFor(() => expect(window.location.href).toBe('/'));
+    expect(reviewCard).toHaveBeenCalledTimes(1);
+    expect(reviewCard.mock.invocationCallOrder[0]).toBeLessThan(logout.mock.invocationCallOrder[0]);
+    expect(await storedReviews('a')).toEqual([]);
+  });
+
+  it('warns about the reviews it could not send, and clears only if confirmed', async () => {
+    reviewCard.mockReset().mockRejectedValue(new AxiosError('offline', 'ERR_NETWORK'));
+    await clearWithPending();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido enviar 1 repaso');
+    expect(logout).not.toHaveBeenCalled();
+    expect(await storedReviews('a')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar igualmente' }));
     await vi.waitFor(() => expect(window.location.href).toBe('/'));
     expect(await storedReviews('a')).toEqual([]);
   });
 
-  it('says nothing about pending reviews when there are none', async () => {
-    globalThis.indexedDB = new IDBFactory();
+  it('asks for the passkeys again when they are all removed', () => {
+    listPasskeys.mockClear();
     render(<Settings />);
     fireEvent.click(screen.getByText('Cuenta'));
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar datos locales' }));
-    await screen.findByRole('dialog');
-    await act(async () => void (await storedReviews('a')));
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(listPasskeys).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('Quitar llaves'));
+    expect(listPasskeys).toHaveBeenCalledTimes(2);
   });
 
   it('confirms the identity before deleting the account and sends it', async () => {

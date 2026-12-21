@@ -36,7 +36,7 @@ function StudyExplore() {
         const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         setDeck(d);

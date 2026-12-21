@@ -8,6 +8,7 @@ import ThemeToggle from './ThemeToggle';
 import { syncThemeColor, useTheme } from '../utils/theme';
 import { DEMO, EMBED } from '../demo/mode';
 import AndroidUpdatePrompt from './AndroidUpdatePrompt';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { moveMenuFocus } from '../utils/menuKeys';
 import { useScrollMemory } from '../utils/scrollMemory';
 import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
@@ -58,24 +59,6 @@ const navItems = [
   },
 ];
 
-const STUDY_MODES: Record<string, string> = {
-  guide: 'Guía de estudio',
-  explore: 'Modo paseo',
-  quiz: 'Test de opciones',
-  chunked: 'Test por bloques',
-  tutor: 'Tutor IA',
-};
-
-/** Nombre de la pantalla para la pestaña del navegador y el lector de pantalla. */
-function screenTitle(path: string): string {
-  if (path.startsWith('/study')) return 'Repaso espaciado';
-  const mode = /^\/hub\/[^/]+\/([^/]+)/.exec(path)?.[1];
-  if (mode) return STUDY_MODES[mode] ?? 'Mazo';
-  if (/^\/hub\/[^/]+/.test(path)) return 'Mazo';
-  const section = navItems.find((item) => item.path !== '/' && path.startsWith(item.path));
-  return section?.label ?? 'Mis mazos';
-}
-
 const bottomNavPaths = ['/', '/add', '/stats', '/browser'];
 // Al pie del menú lateral, junto a cerrar sesión: lo que se toca de tarde en tarde.
 const footNavPaths = ['/templates', '/settings'];
@@ -112,9 +95,7 @@ export default function Layout() {
     setAccountMenuOpen(false);
   }, [location.pathname]);
   useScrollMemory();
-  useEffect(() => {
-    document.title = `${screenTitle(location.pathname)} · LoopDeck`;
-  }, [location.pathname]);
+  useBackToClose(accountMenuOpen, () => setAccountMenuOpen(false));
 
   // Interceptar PWA
   useEffect(() => {

@@ -2,9 +2,14 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useBackToClose } from '../../hooks/useBackToClose';
 
-/** Raíz de todos los diálogos de la app: se abre con `open` y todo cierre pasa por `onOpenChange`. */
+/**
+ * Raíz de todos los diálogos de la app: se abre con `open` y todo cierre pasa por `onOpenChange`,
+ * también el del gesto o botón de atrás.
+ */
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  useBackToClose(!!props.open, () => props.onOpenChange?.(false));
   return <DialogPrimitive.Root {...props} />;
 }
 const DialogTrigger = DialogPrimitive.Trigger;

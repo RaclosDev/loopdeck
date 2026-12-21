@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Layout from './Layout';
@@ -60,23 +60,6 @@ describe('scroll position', () => {
   });
 });
 
-describe('screen title', () => {
-  it('names each screen', async () => {
-    const go = open();
-    expect(document.title).toBe('Mis mazos · LoopDeck');
-    for (const [path, title] of [
-      ['/add/x', 'Añadir tarjeta'],
-      ['/stats', 'Estadísticas'],
-      ['/hub/x', 'Mazo'],
-      ['/hub/x/quiz', 'Test de opciones'],
-      ['/study/x', 'Repaso espaciado'],
-    ]) {
-      await go(path);
-      expect(document.title).toBe(`${title} · LoopDeck`);
-    }
-  });
-});
-
 describe('account menu', () => {
   it('opens on its first option, moves with the arrows and returns the focus', () => {
     open();
@@ -91,5 +74,15 @@ describe('account menu', () => {
     fireEvent.keyDown(items[0], { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(avatar).toHaveFocus();
+  });
+
+  it('closes with the back gesture, without leaving the screen', async () => {
+    window.history.replaceState({ idx: 0 }, '', '/');
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Cuenta y ajustes' }));
+    await waitFor(() => expect(window.history.state).toMatchObject({ layer: 1 }));
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(window.location.pathname).toBe('/');
   });
 });

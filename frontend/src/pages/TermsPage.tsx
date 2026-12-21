@@ -18,7 +18,6 @@ export default function TermsPage() {
   const { token } = useAuth();
   useScrollToSection();
   usePageMeta({
-    title: 'Condiciones de uso · LoopDeck',
     description:
       'Condiciones de uso de LoopDeck, la app gratuita de tarjetas de estudio con repetición espaciada.',
     path: TERMS_PATH,

@@ -19,7 +19,6 @@ export default function PrivacyPage() {
   const { token } = useAuth();
   useScrollToSection();
   usePageMeta({
-    title: 'Política de privacidad · LoopDeck',
     description:
       'Qué datos guarda LoopDeck, para qué los usa, con quién los comparte y cómo descargarlos o borrar tu cuenta.',
     path: PRIVACY_PATH,

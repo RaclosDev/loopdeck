@@ -9,6 +9,7 @@ import StudyExplore from './StudyExplore';
 import StudyQuiz from './StudyQuiz';
 import StudyChunkedQuiz from './StudyChunkedQuiz';
 import StudyTutor from './StudyTutor';
+import { requestReload } from '../lib/reloadGuard';
 import type { Note } from '../types';
 
 vi.mock('../services/api', () => ({
@@ -137,6 +138,24 @@ describe('tutor cancellation', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
     expect(await screen.findByText(/hubo un error al conectar/)).toBeTruthy();
+  });
+});
+
+describe('tutor conversation', () => {
+  it('holds back a new version of the app until the screen is left', async () => {
+    vi.mocked(notesApi.getByDeck).mockResolvedValue([basic]);
+    vi.mocked(aiApi.chat).mockResolvedValue({ response: 'Vale' });
+    const { unmount } = open(<StudyTutor />);
+    fireEvent.change(await screen.findByLabelText('Pregunta al tutor IA'), {
+      target: { value: 'Hola' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await screen.findByText('Vale');
+    const reload = vi.fn();
+    requestReload(reload);
+    expect(reload).not.toHaveBeenCalled();
+    unmount();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 });
 

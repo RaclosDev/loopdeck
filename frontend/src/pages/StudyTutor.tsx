@@ -12,6 +12,7 @@ import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
 import { marked } from 'marked';
 import { Deck } from '../types';
 import { htmlToText, sanitizeHtml } from '../lib/utils';
+import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
 interface Message {
@@ -39,6 +40,8 @@ function StudyTutor() {
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  // La conversación solo vive aquí: una recarga por versión nueva espera a que se salga.
+  useUnsavedWork(messages.length > 1);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pendingChat = useRef<AbortController | null>(null);
 
@@ -53,7 +56,7 @@ function StudyTutor() {
         const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         setDeck(d);

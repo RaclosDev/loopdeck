@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import BottomSheet from './BottomSheet';
 
@@ -53,5 +53,12 @@ describe('BottomSheet', () => {
     expect(screen.getByRole('button', { name: 'Segunda' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
     expect(first).toHaveFocus();
+  });
+
+  it('closes with the back gesture', async () => {
+    const { onClose } = open();
+    await waitFor(() => expect(window.history.state).toMatchObject({ layer: 1 }));
+    window.history.back();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 });

@@ -6,18 +6,18 @@ import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
 import { noteScreen } from '../lib/routeTrail';
 
 const APP = 'LoopDeck';
-/** El de la portada en index.html. No se lee del documento: el servidor pone el suyo en las páginas legales. */
+/** El mismo que en index.html. No se lee del documento: el servidor pone el suyo en las páginas legales. */
 const HOME_TITLE = 'LoopDeck · Tarjetas de estudio con repetición espaciada, gratis';
 
 const TITLES: [RegExp, string][] = [
-  [/^\/study\//, 'Repaso'],
-  [/^\/hub\/[^/]+\/guide$/, 'Guía'],
+  [/^\/study\/[^/]+$/, 'Repaso espaciado'],
+  [/^\/hub\/[^/]+\/guide$/, 'Guía de estudio'],
   [/^\/hub\/[^/]+\/explore$/, 'Modo paseo'],
   [/^\/hub\/[^/]+\/quiz$/, 'Test de opciones'],
   [/^\/hub\/[^/]+\/chunked$/, 'Test por bloques'],
   [/^\/hub\/[^/]+\/tutor$/, 'Tutor IA'],
-  [/^\/hub\//, 'Centro de estudio'],
-  [/^\/add(\/|$)/, 'Añadir tarjeta'],
+  [/^\/hub\/[^/]+$/, 'Mazo'],
+  [/^\/add(\/[^/]+)?$/, 'Añadir tarjeta'],
   [/^\/stats$/, 'Estadísticas'],
   [/^\/browser$/, 'Explorar tarjetas'],
   [/^\/settings$/, 'Configuración'],
@@ -31,8 +31,8 @@ const TITLES: [RegExp, string][] = [
 
 /**
  * Lo que un navegador hace solo al cambiar de página y una app de una sola página pierde: el título, el
- * foco al principio del contenido y que un lector de pantalla diga dónde se está. Va antes que las
- * rutas: una página que ponga su propio título lo hace después y se queda el suyo.
+ * foco al principio del contenido y que un lector de pantalla diga dónde se está. El título de todas las
+ * pantallas sale de aquí, con y sin sesión; las páginas no ponen el suyo.
  */
 export default function ScreenChange({ home }: { home?: string }) {
   const location = useLocation();
@@ -45,8 +45,11 @@ export default function ScreenChange({ home }: { home?: string }) {
   useLayoutEffect(() => noteScreen(pathname), [pathname]);
 
   useEffect(() => {
+    const path = pathname.replace(/\/+$/, '').toLowerCase();
     const name =
-      TITLES.find(([path]) => path.test(pathname))?.[1] ?? (pathname === '/' ? home : undefined);
+      path === ''
+        ? home
+        : (TITLES.find(([screen]) => screen.test(path))?.[1] ?? 'Página no encontrada');
     document.title = name ? `${name} · ${APP}` : HOME_TITLE;
     const last = previous.current;
     previous.current = { pathname, overlay };

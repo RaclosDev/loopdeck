@@ -10,6 +10,7 @@ import QuizFinished from '../components/QuizFinished';
 import QuizQuestion from '../components/QuizQuestion';
 import { SelectMenu } from '@/components/ui/select-menu';
 import { createQuizOptions, type QuizOption } from '../utils/quizOptions';
+import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
 function StudyChunkedQuiz() {
@@ -40,12 +41,12 @@ function StudyChunkedQuiz() {
         const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         if (allNotes.length < 2) {
           toast('Necesitas al menos 2 tarjetas para hacer un test');
-          navigate(`/hub/${deckId}`);
+          navigate(`/hub/${deckId}`, { replace: true });
           return;
         }
 
@@ -70,6 +71,8 @@ function StudyChunkedQuiz() {
   const currentChunkLength = chunkEnd - currentChunkStart;
   const isLastOfChunk = currentIndex + 1 >= chunkEnd;
   const isLastChunk = chunkEnd >= notes.length;
+  // Entre bloques también: al recargar se volvería al primero.
+  useUnsavedWork(Object.keys(answers).length > 0 && !(isChunkFinished && isLastChunk));
 
   const showQuestion = (index: number) => {
     setCurrentIndex(index);

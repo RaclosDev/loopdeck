@@ -9,7 +9,6 @@ import { handleImagePaste, compressImageFromPaste } from '../utils/imageUtils';
 import { lookupDefinition } from '../utils/definitionService';
 import ImageSearchModal from '../components/ImageSearchModal';
 import { useAuth } from '../context/AuthContext';
-import { useBackToClose } from '../hooks/useBackToClose';
 import { useDraftSaving, useSavedDraft } from '../hooks/useCardDraft';
 import { useDecks } from '../hooks/useDecks';
 import { useMassImport } from '../hooks/useMassImport';
@@ -117,9 +116,6 @@ export default function AddCard() {
     field: 'front' | 'back' | 'auto';
     query: string;
   } | null>(null);
-
-  useBackToClose(pendingDefinition !== null, () => setPendingDefinition(null));
-  useBackToClose(imageSearchModalInfo !== null, () => setImageSearchModalInfo(null));
 
   const frontFileRef = useRef<HTMLInputElement>(null);
   const backFileRef = useRef<HTMLInputElement>(null);

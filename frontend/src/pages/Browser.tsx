@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidateStudyData } from '../lib/queryInvalidation';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
-import { useBackToClose } from '../hooks/useBackToClose';
 import { errorMessage } from '../lib/errorMessage';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { sanitizeHtml } from '../lib/utils';
@@ -131,9 +130,6 @@ export default function Browser() {
     if (editChanged) setDiscarding(true);
     else setEditingNote(null);
   };
-  useBackToClose(!!editingNote, closeEdit);
-  useBackToClose(discarding, () => setDiscarding(false));
-  useBackToClose(!!deletingNoteId, () => setDeletingNoteId(null));
 
   const handleSaveEdit = async () => {
     if (!editingNote) return;

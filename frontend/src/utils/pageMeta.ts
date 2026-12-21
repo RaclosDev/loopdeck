@@ -4,9 +4,8 @@ import { useLocation } from 'react-router-dom';
 const SITE = 'https://loopdeck.raclos.es';
 
 interface PageMeta {
-  title: string;
   description?: string;
-  /** Ruta de la dirección canónica; sin ella, la página no declara ninguna. */
+  /** Ruta de la dirección canónica; sin ella, la de index.html. */
   path?: string;
   /** Página que los buscadores no deben guardar. */
   noindex?: boolean;
@@ -18,18 +17,16 @@ function tag(selector: string, create: () => HTMLElement) {
   return document.head.appendChild(create());
 }
 
+/** La dirección canónica de index.html. El servidor la cambia al servir las páginas legales. */
+const HOME_URL = `${SITE}/`;
+
 /**
- * Título, descripción y dirección canónica de la página. Al salir se devuelve todo a como estaba,
- * para que la siguiente pantalla no herede lo de esta. `null`: no toca nada.
+ * Descripción y dirección canónica de la página (el título lo pone ScreenChange). Al salir vuelven
+ * las de index.html, para que la siguiente pantalla no herede las de esta.
  */
-export function usePageMeta(meta: PageMeta | null) {
-  const { title, description, path, noindex } = meta ?? {};
+export function usePageMeta({ description, path, noindex }: PageMeta) {
   useEffect(() => {
-    if (!title) return;
     const undo: (() => void)[] = [];
-    const previousTitle = document.title;
-    document.title = title;
-    undo.push(() => (document.title = previousTitle));
     if (description) {
       const element = tag('meta[name="description"]', () =>
         Object.assign(document.createElement('meta'), { name: 'description' }),
@@ -38,13 +35,15 @@ export function usePageMeta(meta: PageMeta | null) {
       element.setAttribute('content', description);
       undo.push(() => element.setAttribute('content', previous));
     }
-    if (path) {
-      const element = tag('link[rel="canonical"]', () =>
-        Object.assign(document.createElement('link'), { rel: 'canonical' }),
-      );
-      element.setAttribute('href', SITE + path);
-      undo.push(() => element.remove());
-    }
+    const canonical = tag('link[rel="canonical"]', () =>
+      Object.assign(document.createElement('link'), { rel: 'canonical' }),
+    );
+    if (noindex) {
+      // Una página que no existe no puede decir que es la portada.
+      canonical.remove();
+      undo.push(() => document.head.appendChild(canonical));
+    } else if (path) canonical.setAttribute('href', SITE + path);
+    undo.push(() => canonical.setAttribute('href', HOME_URL));
     if (noindex) {
       const element = tag('meta[name="robots"]', () =>
         Object.assign(document.createElement('meta'), { name: 'robots' }),
@@ -53,7 +52,7 @@ export function usePageMeta(meta: PageMeta | null) {
       undo.push(() => element.remove());
     }
     return () => undo.forEach((restore) => restore());
-  }, [title, description, path, noindex]);
+  }, [description, path, noindex]);
 }
 
 /** Al abrir una página de texto: a la sección del `#` de la dirección o, si no hay, arriba. */

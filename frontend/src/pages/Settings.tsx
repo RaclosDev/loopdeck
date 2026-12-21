@@ -1,6 +1,6 @@
 import { DEMO } from '../demo/mode';
 import useStore from '../store/useStore';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
 import { useAuth } from '../context/AuthContext';
 import { applyThemeColor } from '../utils/colorHelper';
@@ -11,7 +11,8 @@ import { Input } from '../components/ui/input';
 import toast from 'react-hot-toast';
 import { accountApi, type Reauth } from '../services/api';
 import { reauthMessage } from '../lib/reauth';
-import { clearReviewOutbox, storedReviews } from '../lib/reviewOutbox';
+import { clearReviewOutbox } from '../lib/reviewOutbox';
+import { flushPendingReviews } from '../services/reviewSync';
 import ReauthDialog from '../components/ReauthDialog';
 import PasskeySettings from '../components/PasskeySettings';
 import AccountSecuritySettings from '../components/AccountSecuritySettings';
@@ -33,9 +34,6 @@ const PRESETS = [
   { color: '#10B981', name: 'Verde' },
 ];
 
-/** El servidor exige volver a confirmar la identidad para borrar la cuenta. */
-const deleteAccount: (proof: Reauth) => Promise<void> = accountApi.deleteAccount;
-
 export default function Settings() {
   const { user, logout } = useAuth();
   const { settings, updateSettings } = useStore();
@@ -55,18 +53,11 @@ export default function Settings() {
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [exporting, setExporting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [pendingReviews, setPendingReviews] = useState(0);
-
-  // Limpiar los datos locales borra también los repasos que aún no han llegado al servidor.
-  useEffect(() => {
-    if (!showClearModal || !user?.id) return;
-    let current = true;
-    setPendingReviews(0);
-    void storedReviews(user.id).then((reviews) => current && setPendingReviews(reviews.length));
-    return () => {
-      current = false;
-    };
-  }, [showClearModal, user?.id]);
+  const [clearing, setClearing] = useState(false);
+  /** Repasos que no se han podido enviar antes de limpiar. */
+  const [unsentReviews, setUnsentReviews] = useState(0);
+  /** Cambia cuando otra sección quita las llaves, para que la lista se vuelva a pedir. */
+  const [passkeysVersion, setPasskeysVersion] = useState(0);
 
   const handleExport = async () => {
     setExporting(true);
@@ -88,7 +79,7 @@ export default function Settings() {
   /** Devuelve el mensaje si no se ha podido confirmar la identidad; si no, `null`. */
   const handleDeleteAccount = async (proof: Reauth): Promise<string | null> => {
     try {
-      await deleteAccount(proof);
+      await accountApi.deleteAccount(proof);
     } catch (err) {
       const message = reauthMessage(err);
       if (!message) toast.error('No se ha podido borrar la cuenta. Inténtalo de nuevo.');
@@ -108,12 +99,28 @@ export default function Settings() {
   };
 
   // logout() borra lo local y espera a que el servidor anule la cookie; navegar antes la cortaría.
+  // Limpiar borra también los repasos que aún no han llegado al servidor: antes se intentan enviar y,
+  // si alguno no sale, se avisa y hay que confirmarlo.
   const handleClearLocalData = async () => {
+    setClearing(true);
+    if (!DEMO && user && unsentReviews === 0) {
+      const unsent = await flushPendingReviews(user.id);
+      if (unsent > 0) {
+        setUnsentReviews(unsent);
+        setClearing(false);
+        return;
+      }
+    }
     await logout();
     if (DEMO) return; // logout() ya ha salido de la demo
     localStorage.clear();
     await clearReviewOutbox();
     window.location.href = '/';
+  };
+
+  const openClearModal = () => {
+    setUnsentReviews(0);
+    setShowClearModal(true);
   };
 
   const handleLogout = async () => {
@@ -278,7 +285,7 @@ export default function Settings() {
           )}
 
           <div className="flex flex-col gap-3">
-            <Button variant="secondary" onClick={() => setShowClearModal(true)} className="w-full">
+            <Button variant="secondary" onClick={openClearModal} className="w-full">
               Limpiar datos locales
             </Button>
             <Button
@@ -290,9 +297,11 @@ export default function Settings() {
             </Button>
           </div>
 
-          {!DEMO && <PasskeySettings />}
+          {!DEMO && <PasskeySettings key={passkeysVersion} />}
 
-          {!DEMO && <AccountSecuritySettings />}
+          {!DEMO && (
+            <AccountSecuritySettings onPasskeysRemoved={() => setPasskeysVersion((v) => v + 1)} />
+          )}
 
           {!DEMO && (
             <div className="mt-8 pt-6 border-t border-[var(--border-subtle)]">
@@ -386,7 +395,7 @@ export default function Settings() {
         onClose={() => setConfirmingDelete(false)}
       />
 
-      <Dialog open={showClearModal} onOpenChange={setShowClearModal}>
+      <Dialog open={showClearModal} onOpenChange={(open) => !clearing && setShowClearModal(open)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Limpiar datos locales</DialogTitle>
@@ -394,20 +403,30 @@ export default function Settings() {
           <p className="text-muted-foreground text-sm my-2">
             ¿Seguro que quieres limpiar los datos locales? Tendrás que volver a iniciar sesión.
           </p>
-          {pendingReviews > 0 && (
+          {unsentReviews > 0 && (
             <p role="alert" className="text-sm font-semibold text-destructive">
-              {pendingReviews === 1
-                ? 'Hay 1 repaso sin enviar y se perderá.'
-                : `Hay ${pendingReviews} repasos sin enviar y se perderán.`}{' '}
-              Para conservarlos, conéctate a internet y espera a que se envíen antes de limpiar.
+              {unsentReviews === 1
+                ? 'No se ha podido enviar 1 repaso y se perderá.'
+                : `No se han podido enviar ${unsentReviews} repasos y se perderán.`}{' '}
+              Para conservarlos, cancela y vuelve a intentarlo con conexión.
             </p>
           )}
           <DialogFooter className="mt-4 flex gap-3">
-            <Button variant="secondary" className="flex-1" onClick={() => setShowClearModal(false)}>
+            <Button
+              variant="secondary"
+              className="flex-1"
+              disabled={clearing}
+              onClick={() => setShowClearModal(false)}
+            >
               Cancelar
             </Button>
-            <Button variant="destructive" className="flex-1" onClick={handleClearLocalData}>
-              Limpiar
+            <Button
+              variant="destructive"
+              className="flex-1"
+              disabled={clearing}
+              onClick={handleClearLocalData}
+            >
+              {clearing ? 'Un momento…' : unsentReviews > 0 ? 'Limpiar igualmente' : 'Limpiar'}
             </Button>
           </DialogFooter>
         </DialogContent>
