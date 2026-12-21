@@ -31,7 +31,8 @@ export async function fixture(page: Page, authenticated = true) {
       const token = `e30.${btoa(JSON.stringify({ sub: 'fixture', name: 'Prueba local', email: 'fixture@example.invalid', exp: 4102444800 }))}.fixture`;
       localStorage.setItem('loopdeck_jwt_token', token);
     });
-  await page.route(/^http:\/\/[^/]+\/api\//, async (route) => {
+  // En el contexto: con service worker, las peticiones salen de él y no de la página.
+  await page.context().route(/^http:\/\/[^/]+\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api', '');
     let body: unknown;
     let status = 200;

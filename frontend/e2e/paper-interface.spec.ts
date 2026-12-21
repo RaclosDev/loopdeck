@@ -934,7 +934,9 @@ test('review entered from studying returns to its deck hub with Escape', async (
   await expect(page).toHaveURL('/hub/paper-deck');
 });
 
-test('a failed background save can be retried without losing the next card', async ({ page }) => {
+test('a failed background save retries by itself without stopping the session', async ({
+  page,
+}) => {
   await fixture(page);
   const requests: unknown[] = [];
   await page.route('**/api/cards/*/review', async (route) => {
@@ -945,12 +947,13 @@ test('a failed background save can be retried without losing the next card', asy
   await page.goto('/study/paper-deck');
   await page.getByRole('button', { name: 'Mostrar respuesta', exact: true }).click();
   await page.getByRole('button', { name: /Fácil/ }).click();
-  await expect(
-    page.getByRole('heading', { name: 'No se han confirmado tus respuestas' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Reintentar guardado', exact: true }).click();
+  const notice = page.getByText('Respuestas sin enviar: están guardadas y se reintenta solo.', {
+    exact: true,
+  });
+  await expect(notice).toBeVisible();
   await expect(page.getByText('Concepto 2', { exact: true })).toBeVisible();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1]).toEqual(requests[0]);
+  await expect(notice).toBeHidden();
   await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeEnabled();
 });
