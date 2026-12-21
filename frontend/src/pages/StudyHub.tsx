@@ -18,10 +18,13 @@ import {
   FileText,
 } from 'lucide-react';
 import { useDecks, useDeckStats } from '../hooks/useDecks';
+import { useReturnTo } from '../hooks/useReturnTo';
+import { errorMessage } from '../lib/errorMessage';
 
 function StudyHub() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const returnTo = useReturnTo();
 
   const {
     data: decks = [],
@@ -54,7 +57,7 @@ function StudyHub() {
   useEffect(() => {
     if (!loadingDecks && !errorDecks && !deck) {
       toast.error('Mazo no encontrado');
-      navigate('/');
+      navigate('/', { replace: true });
     }
   }, [loadingDecks, errorDecks, deck, navigate]);
 
@@ -75,7 +78,7 @@ function StudyHub() {
       queryClient.setQueryData(['deckDoc', deckId], { hasDocument: true });
       toast.success('Documento vinculado correctamente');
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Error cargando datos');
+      toast.error(errorMessage(err, 'No se ha podido subir el documento.'));
     } finally {
       setUploadingDoc(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -130,7 +133,16 @@ function StudyHub() {
 
   return (
     <div className="fade-in study-canvas-page">
-      <Link className="canvas-back" to="/">
+      <Link
+        className="canvas-back"
+        to="/"
+        onClick={(event) => {
+          // Un clic normal retrocede; abrir en otra pestaña sigue siendo un enlace.
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          returnTo('/');
+        }}
+      >
         <ArrowLeft size={17} aria-hidden="true" /> Mis mazos
       </Link>
       <header className="canvas-heading">

@@ -6,7 +6,8 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, expect, it, vi } from 'vitest';
 import toast from 'react-hot-toast';
 import { studyApi } from '../services/api';
-import { queueReview, storedReviews } from '../lib/reviewOutbox';
+import { OUTBOX_EVENT, queueReview, storedReviews } from '../lib/reviewOutbox';
+import { flushPendingReviews } from '../services/reviewSync';
 import { useReviewOutbox } from './useReviewOutbox';
 
 vi.mock('../services/api', () => ({ studyApi: { reviewCard: vi.fn() } }));
@@ -82,4 +83,29 @@ it('discards a review the server answers with 409 and warns about it', async () 
   await waitFor(() => expect(toast).toHaveBeenCalled());
   expect(studyApi.reviewCard).toHaveBeenCalledTimes(1);
   expect(await storedReviews('a')).toEqual([]);
+});
+
+it('keeps retrying by itself and picks up what a study session leaves behind', async () => {
+  vi.mocked(studyApi.reviewCard)
+    .mockRejectedValueOnce(new Error('503'))
+    .mockResolvedValue({} as never);
+  render('a');
+  await pause();
+  await saved('left');
+  window.dispatchEvent(new Event(OUTBOX_EVENT));
+  await waitFor(() => expect(studyApi.reviewCard).toHaveBeenCalledTimes(1));
+  // El primer reintento llega solo a los 2 s.
+  await waitFor(async () => expect(await storedReviews('a')).toEqual([]), { timeout: 4_000 });
+  expect(studyApi.reviewCard).toHaveBeenCalledTimes(2);
+});
+
+it('sends what is pending before the local data goes, and says how many are left', async () => {
+  await saved('one');
+  await saved('two');
+  vi.mocked(studyApi.reviewCard)
+    .mockResolvedValueOnce({} as never)
+    .mockRejectedValueOnce(new Error('offline'));
+  await expect(flushPendingReviews('a')).resolves.toBe(1);
+  vi.mocked(studyApi.reviewCard).mockReturnValue(new Promise(() => undefined));
+  await expect(flushPendingReviews('a', 20)).resolves.toBe(1);
 });

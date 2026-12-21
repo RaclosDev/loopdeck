@@ -136,4 +136,18 @@ describe('backend del modo demo', () => {
     expect(await ask('¿Cómo se dice aplazar?')).toContain('to put off');
     expect(await ask('háblame de química')).toContain('No encuentro eso');
   });
+
+  it('devuelve con el repaso los plazos que tendrá la tarjeta la próxima vez', async () => {
+    const [deck] = await call<Deck[]>('get', '/decks');
+    const { items } = await call<{ items: { card: { id: string } }[] }>(
+      'get',
+      `/decks/${deck.id}/study/batch?limit=1`,
+    );
+    const { intervals } = await call<{ intervals: Record<number, string> }>(
+      'post',
+      `/cards/${items[0].card.id}/review`,
+      { rating: 1 },
+    );
+    expect(Object.keys(intervals)).toEqual(['1', '2', '3', '4']);
+  });
 });

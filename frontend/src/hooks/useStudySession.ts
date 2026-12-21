@@ -7,17 +7,18 @@ import {
   type SetStateAction,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
 import toast from 'react-hot-toast';
 import { studyApi } from '../services/api';
 import { invalidateStudyData } from '../lib/queryInvalidation';
-import type { Card, DueCardDto, ReviewBody, StudyBatch, PreparedStudy } from '../types';
+import type { DueCardDto, ReviewBody, ReviewResult, StudyBatch, PreparedStudy } from '../types';
 import { studyBatchOptions } from '../lib/studyQuery';
 import { preparedStudy, previewKey } from '../lib/studyPreparation';
 import {
+  OUTBOX_EVENT,
   classifyReviewError,
   dropReview,
   queueReview,
+  retryDelay,
   storedReviews,
   whileSending,
 } from '../lib/reviewOutbox';
@@ -45,9 +46,7 @@ const REJECTED_MESSAGE = 'El servidor no ha aceptado una respuesta y se ha desca
  * o lo rechaza para siempre. Los fallos recuperables (red, 5xx, sesión) se relanzan y el repaso se
  * queda guardado.
  */
-async function sendReview(
-  action: PendingReview,
-): Promise<{ card: Card; reviewId: string } | 'conflict' | 'rejected'> {
+async function sendReview(action: PendingReview): Promise<ReviewResult | 'conflict' | 'rejected'> {
   await action.stored;
   const { requestId } = action;
   return whileSending(requestId, async () => {
@@ -80,7 +79,10 @@ export function useStudySession(deckId: string | undefined, order: string, accou
   const [undoing, setUndoing] = useState<DueCardDto | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** El último envío falló: las respuestas están guardadas aquí y se reintenta solo. */
   const [saveError, setSaveError] = useState(false);
+  const failures = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [isComplete, setIsComplete] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [sessionStats, setSessionStats] = useState({
@@ -256,6 +258,8 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     clearWaiting();
     revealed.current = null;
     retryOnLeave.current = null;
+    failures.current = 0;
+    clearTimeout(retryTimer.current);
     restored.current = null;
     writeEpoch.current++;
     busy.current = false;
@@ -269,6 +273,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     return () => {
       generation.current++;
       clearWaiting();
+      clearTimeout(retryTimer.current);
       retryOnLeave.current?.();
     };
   }, [loadNext, clearWaiting]);
@@ -278,8 +283,8 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     const actions = pending.current;
     const version = generation.current;
     busy.current = true;
+    clearTimeout(retryTimer.current);
     setSaving(true);
-    setSaveError(false);
     retryOnLeave.current = null;
     try {
       await client.cancelQueries({ queryKey: ['studyBatch', deckId, account, order] });
@@ -298,7 +303,14 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         actions.shift();
         void invalidateStudyData(client, deckId);
         if (version !== generation.current) continue;
-        if (result?.card) requeueWhenDue({ ...action.pair, card: result.card });
+        // Con los plazos que tendrá ahora, no los de antes del repaso. Si un servidor anterior no los
+        // manda, los botones los dejan en blanco: mejor que anunciar uno que no se va a cumplir.
+        if (result?.card)
+          requeueWhenDue({
+            ...action.pair,
+            card: result.card,
+            intervals: result.intervals ?? {},
+          });
         setUndoStack((stack) => [
           ...stack,
           { pair: action.pair, reviewId: result.reviewId, rating: action.body.rating },
@@ -309,15 +321,22 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           correct: stats.correct + Number(action.body.rating >= 3),
         }));
       }
-      if (version === generation.current && !queueRef.current.length) await loadNext(version);
-    } catch (error) {
+      if (version === generation.current) {
+        failures.current = 0;
+        setSaveError(false);
+        if (!queueRef.current.length) await loadNext(version);
+      }
+    } catch {
+      // Se puede seguir estudiando: la respuesta está guardada y se reintenta sola.
       if (version === generation.current) {
         setSaveError(true);
-        retryOnLeave.current = offerRetry;
-        if (isAxiosError(error) && error.response && error.response.status < 500)
-          toast.error('No se ha podido guardar la respuesta. Reintenta o comprueba la tarjeta.');
+        retryOnLeave.current = () => void handOver();
+        retryTimer.current = setTimeout(
+          () => void flushRef.current(),
+          retryDelay(failures.current++),
+        );
       } else {
-        offerRetry();
+        void handOver();
       }
     } finally {
       if (version === generation.current) {
@@ -325,7 +344,15 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         setSaving(false);
       }
     }
-    // The captured outbox must survive leaving the study screen.
+    // Al salir de la pantalla, los repasos guardados pasan a la cola común, que sigue reintentando. Si
+    // no se han podido guardar (navegador sin IndexedDB), se ofrece reintentarlo a mano.
+    async function handOver() {
+      const stored = account ? await storedReviews(account) : [];
+      const ids = new Set(stored.map((review) => review.requestId));
+      if (actions.every((action) => ids.has(action.requestId)))
+        window.dispatchEvent(new Event(OUTBOX_EVENT));
+      else offerRetry();
+    }
     function offerRetry() {
       toast(
         (notification) =>
@@ -358,11 +385,12 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     }
   };
 
-  // Al volver la red, los repasos que no pudieron enviarse se reintentan solos.
+  // Al volver la red se reintenta ya, sin esperar al siguiente turno.
   const flushRef = useRef(flushReviews);
   flushRef.current = flushReviews;
   useEffect(() => {
     const retry = () => {
+      failures.current = 0;
       if (pending.current.length && !busy.current) void flushRef.current();
     };
     window.addEventListener('online', retry);
@@ -370,7 +398,6 @@ export function useStudySession(deckId: string | undefined, order: string, accou
   }, []);
 
   const handleRate = (rating: number, customIntervalMinutes?: number) => {
-    if (saveError) return flushReviews();
     const pair = queueRef.current[0];
     if (
       loading ||
@@ -386,6 +413,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       rating,
       timeTakenMs: Math.min(2_147_483_647, Date.now() - started.current),
       requestId,
+      reviewedAt: new Date().toISOString(),
       ...(typeof pair.card.repetitions === 'number' ? { expectedReps: pair.card.repetitions } : {}),
       ...(customIntervalMinutes ? { customIntervalMinutes } : {}),
     };
@@ -476,15 +504,11 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     sessionStats,
     loadNext,
     handleRate,
+    retrySave: flushReviews,
     handleCustomInterval: (minutes: number) => handleRate(3, minutes),
     handleUndo,
     handleFlip: () => {
-      if (
-        !saveError &&
-        !loading &&
-        (!busy.current || pending.current.length > 0) &&
-        queueRef.current[0]
-      ) {
+      if (!loading && (!busy.current || pending.current.length > 0) && queueRef.current[0]) {
         revealed.current = queueRef.current[0].card.id;
         setIsFlipped(true);
       }

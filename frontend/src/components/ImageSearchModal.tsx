@@ -43,7 +43,7 @@ export default function ImageSearchModal({
       }
     } catch {
       if (controller.signal.aborted) return;
-      setError('Error al buscar imágenes. Comprueba tu conexión.');
+      setError('No se han podido buscar imágenes. Comprueba tu conexión.');
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -141,6 +141,7 @@ export default function ImageSearchModal({
 
             {error && (
               <div
+                role="alert"
                 style={{
                   color: 'var(--color-danger)',
                   marginBottom: 16,
