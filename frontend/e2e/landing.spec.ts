@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 for (const width of [320, 390, 1440]) {
   test(`public landing and demo phone at ${width}px`, async ({ page }) => {

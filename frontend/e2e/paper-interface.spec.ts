@@ -1,107 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { deck, fixture, notes } from './collection';
+import { test, expect } from './fixtures';
 import { writeFile } from 'node:fs/promises';
-
-const deck = {
-  id: 'paper-deck',
-  userId: 'fixture',
-  name: 'Biología · Cuaderno de repaso',
-  description: 'Datos locales de prueba',
-  parentId: null,
-  presetId: null,
-  createdAt: '2026-10-30',
-};
-const notes = Array.from({ length: 4 }, (_, index) => ({
-  id: `note-${index}`,
-  deckId: deck.id,
-  userId: 'fixture',
-  noteType: 'basic',
-  fieldsJson: JSON.stringify({
-    front: `Concepto ${index + 1}`,
-    back: `Explicación del concepto ${index + 1}`,
-  }),
-  tags: 'biología',
-  createdAt: '2026-10-30',
-  updatedAt: '2026-10-30',
-}));
-
-async function fixture(page: Page, authenticated = true) {
-  const decks = [deck];
-  if (authenticated)
-    await page.addInitScript(() => {
-      const token = `e30.${btoa(JSON.stringify({ sub: 'fixture', name: 'Prueba local', email: 'fixture@example.invalid', exp: 4102444800 }))}.fixture`;
-      localStorage.setItem('loopdeck_jwt_token', token);
-    });
-  await page.route(/^http:\/\/[^/]+\/api\//, async (route) => {
-    const path = new URL(route.request().url()).pathname.replace('/api', '');
-    let body: unknown = {};
-    let status = 200;
-    if (path === '/auth/refresh' || path === '/auth/login' || path === '/auth/register') {
-      status = 401;
-      body = {};
-    } else if (path === '/version') body = { version: 'fixture' };
-    else if (path === '/decks') {
-      if (route.request().method() === 'POST') {
-        const created = { ...deck, id: 'created', ...route.request().postDataJSON() };
-        decks.push(created);
-        body = created;
-      } else body = decks;
-    } else if (path === '/decks/stats')
-      body = {
-        [deck.id]: { newCount: 4, learningCount: 2, reviewCount: 3, totalCount: 9, noteCount: 4 },
-      };
-    else if (path.endsWith('/notes/page')) {
-      const url = new URL(route.request().url());
-      const q = (url.searchParams.get('search') || '').toLowerCase();
-      const tag = url.searchParams.get('tag');
-      const filtered = notes.filter(
-        (note) =>
-          note.fieldsJson.toLowerCase().includes(q) && (!tag || note.tags.split(',').includes(tag)),
-      );
-      body = {
-        items: filtered.map((note) => ({ note, state: 'new' })),
-        total: filtered.length,
-        page: 0,
-        size: 25,
-      };
-    } else if (path.endsWith('/notes/tags')) body = ['biología'];
-    else if (path.endsWith('/study/batch'))
-      body = {
-        items: notes.map((note, index) => ({
-          note,
-          card: {
-            id: `card-${index}`,
-            noteId: note.id,
-            state: 'new',
-            intervalDays: 0,
-            easeFactor: 2.5,
-          },
-          intervals: { 1: '1m', 2: '6m', 3: '10m', 4: '4d' },
-        })),
-        counts: { newCount: 4, learningCount: 2, reviewCount: 3 },
-        hasMore: false,
-      };
-    else if (path.endsWith('/notes')) body = notes;
-    else if (path.endsWith('/card-states')) body = {};
-    else if (path.endsWith('/study'))
-      body = notes.map((note, index) => ({
-        note,
-        card: {
-          id: `card-${index}`,
-          noteId: note.id,
-          state: 'new',
-          intervalDays: 0,
-          easeFactor: 2.5,
-        },
-        intervals: { 1: '1m', 2: '6m', 3: '10m', 4: '4d' },
-      }));
-    else if (path.endsWith('/document/info')) body = { hasDocument: false };
-    else if (path === '/templates')
-      body = [
-        { id: 'biology', name: 'Biología', description: 'Plantilla local de prueba', cardCount: 4 },
-      ];
-    await route.fulfill({ status, json: body });
-  });
-}
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -643,6 +543,12 @@ test('loading, empty and error surfaces remain usable', async ({ page }) => {
 
 test('deck creation, notification and study rating use local fixtures', async ({ page }) => {
   await fixture(page);
+  const reviews: { path: string; body: Record<string, unknown> }[] = [];
+  await page.route('**/api/cards/*/review', (route) => {
+    const body = route.request().postDataJSON();
+    reviews.push({ path: new URL(route.request().url()).pathname, body });
+    return route.fulfill({ json: { card: { id: 'card-0' }, reviewId: body.requestId } });
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Crear un mazo' }).click();
   await page.getByRole('textbox', { name: 'Nombre del mazo' }).fill('Mazo de prueba');
@@ -654,7 +560,15 @@ test('deck creation, notification and study rating use local fixtures', async ({
   await card.click();
   await expect(page.getByRole('button', { name: /Bien/ })).toBeVisible();
   await page.getByRole('button', { name: /Bien/ }).click();
-  await expect(page.getByRole('button', { name: 'Voltear tarjeta', exact: true })).toBeVisible();
+  await expect(page.getByText('Concepto 2', { exact: true })).toBeVisible();
+  // Lo que se envía: la tarjeta que se veía, la nota pulsada y una clave para no duplicarlo.
+  await expect.poll(() => reviews.length).toBe(1);
+  expect(reviews[0].path).toBe('/api/cards/card-0/review');
+  expect(reviews[0].body).toMatchObject({
+    rating: 3,
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    timeTakenMs: expect.any(Number),
+  });
 });
 
 test('image search dialog uses paper and closes with keyboard', async ({ page }) => {
