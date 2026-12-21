@@ -39,6 +39,7 @@ html body:has(.ld-page) {
   --fam-ink: var(--ld-ink);
   --fam-ink-soft: var(--ld-ink-soft);
   --fam-muted: var(--ld-muted);
+  --fam-danger: #b91c1c;
   --fam-accent: var(--ld-accent);
   --fam-rule: var(--ld-rule);
   --ld-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -546,11 +547,11 @@ html body:has(.ld-page) {
 /* paper.css da a todos los campos un borde fino con más especificidad que .fam-input. */
 .fam-card .fam-input {
   border: 2px solid var(--fam-ink);
-  background-color: #fff;
+  background-color: var(--fam-sheet);
   color: var(--fam-ink);
 }
 .fam-card .fam-input::placeholder {
-  color: #6b7280;
+  color: var(--fam-muted);
 }
 
 /* Los enlaces del header bajan hasta su sección con desplazamiento, como en Ascension. */
@@ -568,6 +569,7 @@ html:has(.ld-page) {
     --ld-ink-soft: #c3c8d0;
     --ld-muted: #8e95a0;
     --ld-accent: #4fb0c6;
+    --fam-danger: #f87171;
     --ld-again: #f87171;
     --ld-hard: #fb923c;
     --ld-good: #facc15;

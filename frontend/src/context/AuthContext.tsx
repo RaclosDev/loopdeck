@@ -73,7 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const subject = jwtDecode<CustomJwtPayload>(jwtToken).sub;
     if (identity.current !== undefined && identity.current !== subject) queryClient.clear();
     identity.current = subject;
-    await adoptAccount(subject);
+    // La demo comparte almacenamiento con la cuenta real: adoptarla borraría los repasos sin enviar.
+    if (!DEMO) await adoptAccount(subject);
   };
 
   useEffect(() => {

@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -28,6 +30,7 @@ class SiblingBuryingIntegrationTest {
     @Autowired CardRepository cardRepository;
     @Autowired SiblingBurying burying;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
     String owner, deckId, noteId;
 
     @BeforeEach void seed() {
@@ -72,6 +75,21 @@ class SiblingBuryingIntegrationTest {
         assertEquals(1, burying.unburyForNewStudyDay(Instant.now().plus(1, ChronoUnit.DAYS)));
         assertFalse(buried(sibling));
         assertEquals(1, queue("new_first").size());
+    }
+
+    @Test void theFirstRequestOfTheDayReturnsThemWhenTheNightlyTaskDidNotRun() {
+        var both = cardRepository.findByNoteId(noteId);
+        study.review(owner, both.get(0).getId(), 3, 100, UUID.randomUUID().toString());
+        jdbc.update("UPDATE cards SET buried_at = buried_at - interval '3 days' WHERE deck_id = ? AND buried", deckId);
+        SiblingBurying afterRestart = new SiblingBurying(cardRepository, "Europe/Madrid");
+        Instant now = Instant.now();
+
+        assertTrue(afterRestart.needsCatchUp(now));
+        new TransactionTemplate(transactions).executeWithoutResult(status -> afterRestart.catchUp(now));
+
+        assertFalse(buried(both.get(1).getId()));
+        assertFalse(afterRestart.needsCatchUp(now));
+        assertTrue(afterRestart.needsCatchUp(now.plus(1, ChronoUnit.DAYS)));
     }
 
     @Test void suspendedAndLearningSiblingsAreNeverBuried() {

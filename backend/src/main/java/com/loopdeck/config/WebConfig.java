@@ -1,6 +1,7 @@
 package com.loopdeck.config;
 
 import com.loopdeck.interceptor.RateLimitInterceptor;
+import com.loopdeck.interceptor.StudyDayInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.CacheControl;
@@ -17,15 +18,19 @@ import java.util.concurrent.TimeUnit;
 public class WebConfig implements WebMvcConfigurer {
 
     private final RateLimitInterceptor rateLimitInterceptor;
+    private final StudyDayInterceptor studyDayInterceptor;
 
-    public WebConfig(RateLimitInterceptor rateLimitInterceptor) {
+    public WebConfig(RateLimitInterceptor rateLimitInterceptor, StudyDayInterceptor studyDayInterceptor) {
         this.rateLimitInterceptor = rateLimitInterceptor;
+        this.studyDayInterceptor = studyDayInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(rateLimitInterceptor)
                 .addPathPatterns("/api/auth/**", "/api/ai/**", "/api/vitals");
+        registry.addInterceptor(studyDayInterceptor)
+                .addPathPatterns("/api/decks/**", "/api/study/**", "/api/cards/**");
     }
 
     @Override

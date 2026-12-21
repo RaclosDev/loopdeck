@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserController.class)
+@MockitoBean(types = com.loopdeck.service.SiblingBurying.class)
 @AutoConfigureMockMvc(addFilters = false)
 class UserControllerTest {
 

@@ -354,7 +354,8 @@ export default function AddCard() {
       const tag = tagInput
         .trim()
         .toLowerCase()
-        .replace(/[^a-z0-9-]/g, '');
+        .normalize('NFC')
+        .replace(/[^\p{L}\p{N}-]/gu, '');
       if (tag && !tags.includes(tag)) setTags([...tags, tag]);
       setTagInput('');
     } else if (e.key === 'Backspace' && tagInput === '' && tags.length > 0) {
