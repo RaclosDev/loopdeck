@@ -49,7 +49,7 @@ class UsageLimitsTest {
         DeckMapper mapper = mock(DeckMapper.class);
         when(mapper.toEntity(any())).thenReturn(new Deck());
         when(decks.countByUserId("u1")).thenReturn((long) UsageLimits.MAX_DECKS);
-        DeckService service = new DeckService(decks, mock(CardRepository.class), mapper);
+        DeckService service = new DeckService(decks, mock(CardRepository.class), mapper, null);
 
         assertThrows(ConflictException.class,
                 () -> service.createDeck("u1", new DeckService.CreateDeckRequest("Nuevo", "", null)));
@@ -64,7 +64,7 @@ class UsageLimitsTest {
         DeckRepository decks = mock(DeckRepository.class);
         when(decks.findByIdAndUserId("d", "u1")).thenReturn(Optional.of(new Deck()));
         when(notes.countByUserId("u1")).thenReturn((long) UsageLimits.MAX_NOTES);
-        CardService service = new CardService(notes, cards, decks, null);
+        CardService service = new CardService(notes, cards, decks, null, null);
 
         assertThrows(ConflictException.class, () -> service.createNote("u1",
                 new CardService.CreateNoteRequest("d", "basic", "{\"front\":\"f\",\"back\":\"b\"}", "")));

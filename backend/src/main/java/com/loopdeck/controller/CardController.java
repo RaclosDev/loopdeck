@@ -51,7 +51,9 @@ public class CardController {
         String requestId,
         @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(5_256_000) Integer customIntervalMinutes,
         /** Repasos que la tarjeta tenía para quien responde; si ya no coinciden, 409. Opcional. */
-        @jakarta.validation.constraints.Min(0) Integer expectedReps
+        @jakarta.validation.constraints.Min(0) Integer expectedReps,
+        /** Cuándo se respondió, si se envía más tarde (repasos sin conexión). Opcional; el servidor lo acota. */
+        java.time.Instant reviewedAt
     ) {}
 
 
@@ -134,7 +136,7 @@ public class CardController {
     public ResponseEntity<com.loopdeck.service.StudyReviewService.ReviewResult> review(Authentication auth,
                                        @PathVariable String cardId,
                                        @Valid @RequestBody ReviewBody body) {
-        return ResponseEntity.ok(reviewService.review(auth.getName(), cardId, body.rating(), body.timeTakenMs(), body.requestId(), body.customIntervalMinutes(), body.expectedReps()));
+        return ResponseEntity.ok(reviewService.review(auth.getName(), cardId, body.rating(), body.timeTakenMs(), body.requestId(), body.customIntervalMinutes(), body.expectedReps(), body.reviewedAt()));
     }
 
     public record RestoreBody(String reviewId, String state, java.time.Instant due, Double intervalDays, Double easeFactor,

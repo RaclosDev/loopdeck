@@ -21,6 +21,7 @@ public class CardService {
     private final CardRepository cardRepository;
     private final DeckRepository deckRepository;
     private final FsrsSchedulerService fsrsScheduler;
+    private final StudyCalendar calendar;
 
 
     public record CreateNoteRequest(String deckId, String noteType, String fieldsJson, String tags) {}
@@ -115,7 +116,8 @@ public class CardService {
                 .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
         
         if (limit < 1 || limit > 1000) throw new com.loopdeck.exception.InvalidInputException("El tamaño de repaso debe estar entre 1 y 1000");
-        List<Card> dueCards = cardRepository.findDueCardsByDeckId(deckId, Instant.now(), limit);
+        Instant now = Instant.now();
+        List<Card> dueCards = cardRepository.findDueCardsByDeckId(deckId, now, calendar.dayEnd(now), limit);
         
         // Fetch all related notes in a single batch query
         List<String> noteIds = dueCards.stream().map(Card::getNoteId).toList();
@@ -137,12 +139,13 @@ public class CardService {
         if (limit < 1 || limit > 100 || !List.of("new_first", "review_first", "mixed").contains(order))
             throw new com.loopdeck.exception.InvalidInputException("Configuración de repaso no válida");
         Instant now = Instant.now();
-        var dueCards = cardRepository.findStudyBatch(deckId, now, limit, order);
+        Instant dayEnd = calendar.dayEnd(now);
+        var dueCards = cardRepository.findStudyBatch(deckId, now, dayEnd, limit, order);
         var noteIds = dueCards.stream().map(Card::getNoteId).distinct().toList();
         var notes = noteIds.isEmpty() ? Map.<String,Note>of() : noteRepository.findAllById(noteIds).stream().collect(java.util.stream.Collectors.toMap(Note::getId, note -> note));
         var intervalMap = fsrsScheduler.previewAll(dueCards);
         var items = dueCards.stream().map(card -> new DueCardDto(card, notes.get(card.getNoteId()), intervalMap.get(card.getId()))).toList();
-        var raw = cardRepository.getStatsForDecks(List.of(deckId), now);
+        var raw = cardRepository.getStatsForDecks(List.of(deckId), now, dayEnd);
         var counts = raw.isEmpty() ? new DeckService.DeckStats(deckId,0,0,0,0,0) : new DeckService.DeckStats(deckId,
             count(raw.get(0).getNewCount()), count(raw.get(0).getLearningCount()), count(raw.get(0).getReviewCount()),
             count(raw.get(0).getTotalCount()), count(raw.get(0).getNoteCount()));

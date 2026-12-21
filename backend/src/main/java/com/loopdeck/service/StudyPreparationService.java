@@ -20,6 +20,7 @@ public class StudyPreparationService {
     private final CardRepository cards;
     private final NoteRepository notes;
     private final FsrsSchedulerService fsrsScheduler;
+    private final StudyCalendar calendar;
     public record PreparedStudy(CardService.StudyBatch batch, long validForMs) {}
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
@@ -31,13 +32,14 @@ public class StudyPreparationService {
         if (decks.findByIdInAndUserId(selected, user).size() != selected.size())
             throw new InvalidInputException("Mazo no disponible");
         Instant now = Instant.now();
-        var prepared = cards.findPreparedCards(user, selected, now, order);
+        Instant dayEnd = calendar.dayEnd(now);
+        var prepared = cards.findPreparedCards(user, selected, now, dayEnd, order);
         var noteIds = prepared.stream().map(card -> card.getNoteId()).distinct().toList();
         Map<String, Note> noteMap = noteIds.isEmpty() ? Map.of() : notes.findAllById(noteIds).stream()
             .collect(Collectors.toMap(Note::getId, note -> note));
-        var stats = cards.getStatsForDecks(selected, now).stream()
+        var stats = cards.getStatsForDecks(selected, now, dayEnd).stream()
             .collect(Collectors.toMap(CardRepository.DeckStatsProjection::getDeckId, value -> value));
-        var nextDue = cards.findNextDue(selected, now).stream()
+        var nextDue = cards.findNextDue(selected, now, dayEnd).stream()
             .collect(Collectors.toMap(CardRepository.NextDueProjection::getDeckId, CardRepository.NextDueProjection::getNextDue));
         var intervalMap = fsrsScheduler.previewAll(prepared);
         Map<String, PreparedStudy> result = new LinkedHashMap<>();
@@ -48,7 +50,9 @@ public class StudyPreparationService {
             var counts = raw == null ? new DeckService.DeckStats(id,0,0,0,0,0) :
                 new DeckService.DeckStats(id, count(raw.getNewCount()), count(raw.getLearningCount()), count(raw.getReviewCount()),
                     count(raw.getTotalCount()), count(raw.getNoteCount()));
-            long validFor = nextDue.containsKey(id) ? Math.max(0, Math.min(60_000, Duration.between(Instant.now(), nextDue.get(id)).toMillis())) : 60_000;
+            // La cola cambia cuando vence algo por minutos o cuando empieza otro día de estudio.
+            Instant changesAt = nextDue.getOrDefault(id, dayEnd);
+            long validFor = Math.max(0, Math.min(60_000, Duration.between(Instant.now(), changesAt).toMillis()));
             result.put(id, new PreparedStudy(new CardService.StudyBatch(items, counts,
                 counts.newCount() + counts.learningCount() + counts.reviewCount() > items.size()), validFor));
         }

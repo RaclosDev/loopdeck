@@ -18,6 +18,7 @@ public class DeckService {
     private final DeckRepository deckRepository;
     private final CardRepository cardRepository;
     private final com.loopdeck.mapper.DeckMapper deckMapper;
+    private final StudyCalendar calendar;
 
     public record CreateDeckRequest(@NotBlank String name, String description, String parentId) {}
     public record UpdateDeckRequest(@NotBlank String name, String description) {}
@@ -64,7 +65,8 @@ public class DeckService {
         if (decks.isEmpty()) return java.util.Collections.emptyMap();
 
         List<String> deckIds = decks.stream().map(Deck::getId).toList();
-        List<CardRepository.DeckStatsProjection> statsList = cardRepository.getStatsForDecks(deckIds, java.time.Instant.now());
+        java.time.Instant now = java.time.Instant.now();
+        List<CardRepository.DeckStatsProjection> statsList = cardRepository.getStatsForDecks(deckIds, now, calendar.dayEnd(now));
 
         java.util.Map<String, DeckStats> result = new java.util.HashMap<>();
         for (Deck d : decks) {
