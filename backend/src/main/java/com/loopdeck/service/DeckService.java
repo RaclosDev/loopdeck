@@ -18,6 +18,8 @@ public class DeckService {
     private final DeckRepository deckRepository;
     private final CardRepository cardRepository;
     private final com.loopdeck.mapper.DeckMapper deckMapper;
+    private final StudyCalendar calendar;
+    private final IdempotencyKeys idempotency;
 
     public record CreateDeckRequest(@NotBlank String name, String description, String parentId) {}
     public record UpdateDeckRequest(@NotBlank String name, String description) {}
@@ -33,18 +35,34 @@ public class DeckService {
 
     @Transactional
     public Deck createDeck(String userId, CreateDeckRequest req) {
+        return createDeck(userId, req, null);
+    }
+
+    /** Con {@code requestKey}, repetir la misma petición devuelve el mazo ya creado en vez de otro igual. */
+    @Transactional
+    public Deck createDeck(String userId, CreateDeckRequest req, String requestKey) {
+        if (requestKey != null) {
+            var created = idempotency.claim(userId, requestKey, "deck", req.name(), req.description(), req.parentId());
+            if (created.isPresent()) {
+                return deckRepository.findByIdAndUserId(created.get(), userId).orElseThrow(IdempotencyKeys::alreadyDeleted);
+            }
+        }
+        UsageLimits.checkDescription(req.description(), null);
         if (req.parentId() != null && !req.parentId().isBlank()) verifyOwnership(userId, req.parentId());
         Deck deck = deckMapper.toEntity(req);
         if (req.parentId() == null || req.parentId().isBlank()) deck.setParentId(null);
         deck.setUserId(userId);
         UsageLimits.checkDecks(deckRepository.countByUserId(userId));
-        return deckRepository.save(deck);
+        deck = deckRepository.save(deck);
+        if (requestKey != null) idempotency.complete(userId, requestKey, deck.getId());
+        return deck;
     }
 
     @Transactional
     public Deck updateDeck(String userId, String deckId, UpdateDeckRequest req) {
         Deck deck = deckRepository.findByIdAndUserId(deckId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
+        UsageLimits.checkDescription(req.description(), deck.getDescription());
         deckMapper.updateEntity(req, deck);
         return deckRepository.save(deck);
     }
@@ -64,7 +82,8 @@ public class DeckService {
         if (decks.isEmpty()) return java.util.Collections.emptyMap();
 
         List<String> deckIds = decks.stream().map(Deck::getId).toList();
-        List<CardRepository.DeckStatsProjection> statsList = cardRepository.getStatsForDecks(deckIds, java.time.Instant.now());
+        java.time.Instant now = java.time.Instant.now();
+        List<CardRepository.DeckStatsProjection> statsList = cardRepository.getStatsForDecks(deckIds, now, calendar.dayEnd(now));
 
         java.util.Map<String, DeckStats> result = new java.util.HashMap<>();
         for (Deck d : decks) {

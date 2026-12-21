@@ -30,7 +30,7 @@ public class PasswordResetController {
     public record ResetConfirmBody(
         @NotBlank @Size(max = 200) String token,
         // Mismas reglas que el registro.
-        @NotBlank @Size(min = 6, max = 100) String newPassword
+        @NotBlank @Size(min = 6) @NewPassword String newPassword
     ) {}
 
     /** Responde siempre 202, exista o no la cuenta, para no revelar qué correos están registrados. */

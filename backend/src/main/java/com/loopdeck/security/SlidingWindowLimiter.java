@@ -19,13 +19,18 @@ public class SlidingWindowLimiter {
 
     /** Registra el evento si la clave aún no ha llegado a {@code limit}; si no, devuelve false sin registrar. */
     public boolean tryAcquire(String key, int limit, long now) {
+        return tryAcquire(key, 1, limit, now);
+    }
+
+    /** Igual, para un evento que gasta {@code weight} unidades del límite. */
+    public boolean tryAcquire(String key, int weight, int limit, long now) {
         pruneIfLarge(now);
         Deque<Long> timestamps = events.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
         expire(timestamps, now);
-        if (timestamps.size() >= limit) {
+        if (timestamps.size() + weight > limit) {
             return false;
         }
-        timestamps.addLast(now);
+        for (int i = 0; i < weight; i++) timestamps.addLast(now);
         return true;
     }
 

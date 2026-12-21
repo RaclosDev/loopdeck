@@ -20,7 +20,7 @@ class ApiTimingFilterTest {
             request.setQueryString("search=private-content");
             request.addHeader("Authorization", "Bearer private-token");
             var response = new MockHttpServletResponse();
-            new ApiTimingFilter(0).doFilter(request, response, (req, res) ->
+            new ApiTimingFilter(0, event -> {}).doFilter(request, response, (req, res) ->
                 req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/decks/{deckId}/notes/page"));
             String event = events.list.get(0).getFormattedMessage();
             assertTrue(event.contains("route=/api/decks/{deckId}/notes/page"));
@@ -28,5 +28,16 @@ class ApiTimingFilterTest {
             assertNotNull(response.getHeader("X-Request-ID"));
             assertNull(MDC.get("requestId"));
         } finally { logger.detachAppender(events); events.stop(); }
+    }
+
+    @Test void serverFailuresAreReportedByRouteAndTheRestAreNot() throws Exception {
+        var failures = new java.util.ArrayList<Object>();
+        var filter = new ApiTimingFilter(1000, failures::add);
+        for (int status : new int[] {200, 404, 409, 503}) {
+            var request = new MockHttpServletRequest("GET", "/api/ai/definition");
+            request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/ai/definition");
+            filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> ((MockHttpServletResponse) res).setStatus(status));
+        }
+        assertEquals(java.util.List.of(new com.loopdeck.service.FailureAlerts.Failure("GET /api/ai/definition 503", false)), failures);
     }
 }

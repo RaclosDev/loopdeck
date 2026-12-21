@@ -30,6 +30,7 @@ class VitalsControllerTest {
     private static final int PER_MINUTE = 60;
 
     @Autowired MockMvc mvc;
+    @MockitoBean com.loopdeck.service.VitalMetrics metrics;
 
     private ResultActions send(String ip, String body) throws Exception {
         return mvc.perform(post("/api/vitals").contentType(MediaType.APPLICATION_JSON)
@@ -39,6 +40,13 @@ class VitalsControllerTest {
     @Test
     void acceptsAMeasureWithoutSessionOrCsrfToken() throws Exception {
         send("198.51.100.20", VALID).andExpect(status().isNoContent());
+        org.mockito.Mockito.verify(metrics).record("LCP", 1834.5, "/hub/:id", "mobile");
+    }
+
+    @Test
+    void anInventedRouteIsCountedTogetherWithTheRestSoItCannotFillTheTable() throws Exception {
+        send("198.51.100.24", VALID.replace("/hub/:id", "/inventada/abc")).andExpect(status().isNoContent());
+        org.mockito.Mockito.verify(metrics).record("LCP", 1834.5, "other", "mobile");
     }
 
     @Test

@@ -235,7 +235,7 @@ class DataIntegrityIntegrationTest {
         refreshTokens.save(new com.loopdeck.model.RefreshToken(owner, Instant.now().plusSeconds(60), Instant.now().plusSeconds(120)));
 
         var export = export(owner, 500);
-        assertEquals(List.of("exportedAt", "account", "decks", "documents", "notes", "cards", "reviews"), export.propertyNames().stream().toList());
+        assertEquals(List.of("exportedAt", "account", "decks", "documents", "passkeys", "notes", "cards", "reviews"), export.propertyNames().stream().toList());
         assertEquals(owner, export.get("account").get("id").asString());
         assertEquals(List.of(mine.getId()), ids(export.get("decks")));
         assertEquals(List.of(note.getId()), ids(export.get("notes")));
@@ -359,5 +359,18 @@ class DataIntegrityIntegrationTest {
             }
             assertEquals(learning.getId(), cards.getDueCards(owner, deck.getId(), 5).get(0).card().getId(), state + " pendientes");
         }
+    }
+
+    @Test void theRetiredPresetsTableIsGoneButThePreviousVersionCanStillReadDecks() {
+        assertNull(jdbc.queryForObject("SELECT to_regclass('deck_presets')::text", String.class));
+        var deck = deck(owner);
+        assertNull(jdbc.queryForObject("SELECT preset_id FROM decks WHERE id=?", String.class, deck.getId()));
+    }
+    @Test void deckCountsDistinguishCardsFromNotesAndHaveTheirIndex() {
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM pg_indexes WHERE indexname='idx_cards_deck_counts'", Integer.class));
+        var deck = deck(owner);
+        note(deck, "reverse", "{\"front\":\"f\",\"back\":\"b\"}"); note(deck, "basic", "{\"front\":\"f\",\"back\":\"b\"}");
+        var stats = decks.getDeckStats(owner).get(deck.getId());
+        assertEquals(3, stats.totalCount()); assertEquals(2, stats.noteCount()); assertEquals(3, stats.newCount());
     }
 }

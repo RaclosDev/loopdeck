@@ -1,18 +1,38 @@
 package com.loopdeck.service;
 
 import com.loopdeck.exception.ConflictException;
+import com.loopdeck.exception.RejectedInputException;
+
+import java.nio.charset.StandardCharsets;
 
 /**
  * Topes de uso por cuenta, para que una sola no pueda llenar la base de datos. Son holgados: ninguna persona
  * que estudia de verdad los toca. Se comprueban justo antes de crear, así que ante peticiones simultáneas
  * pueden pasarse por unas pocas filas, lo que no importa para este fin.
+ *
+ * <p>Tamaños: la app reduce cada foto a 800 px y calidad 0,7, unos 100-200 KB ya en base64. Una nota admite así
+ * entre 7 y 15 fotos y una cuenta más de 500, y 20.000 notas de solo texto ocupan unos 10 MB. Quien ya supere un
+ * tope conserva todo y puede borrar y editar: solo se rechaza lo que añade más.
  */
 final class UsageLimits {
+    private static final int MB = 1024 * 1024;
+
     static final int MAX_DECKS = 1_000;
     static final int MAX_NOTES = 100_000;
-    static final long MAX_DOCUMENT_BYTES_TOTAL = 100L * 1024 * 1024;
+    static final long MAX_DOCUMENT_BYTES_TOTAL = 100L * MB;
+    /** Contenido de todas las notas de la cuenta, según lo que ocupa en la base de datos. */
+    static final long MAX_NOTE_BYTES_TOTAL = 100L * MB;
+    /** Contenido de una nota. Cabe en el cuerpo máximo de una petición (2 MB), para que siempre se pueda volver a editar. */
+    static final int MAX_NOTE_BYTES = 3 * MB / 2;
+    /** Con la cuenta llena, una nota puede seguir creciendo hasta este tamaño: corregir texto no se rechaza nunca. */
+    static final int ALWAYS_EDITABLE_BYTES = 20_000;
+    static final int MAX_DESCRIPTION_CHARS = 5_000;
 
     private UsageLimits() {}
+
+    static int bytes(String text) {
+        return text == null ? 0 : text.getBytes(StandardCharsets.UTF_8).length;
+    }
 
     static void checkDecks(long current) {
         if (current >= MAX_DECKS) {
@@ -26,9 +46,30 @@ final class UsageLimits {
         }
     }
 
+    /** {@code previous} es lo que ocupaba la nota antes de editarla (0 al crearla): una que ya se pasaba puede quedarse igual. */
+    static void checkNoteSize(int bytes, int previous) {
+        if (bytes > Math.max(MAX_NOTE_BYTES, previous)) {
+            throw new RejectedInputException("La nota ocupa demasiado. Quita alguna imagen o repártela en varias");
+        }
+    }
+
+    static void checkNoteBytes(long current, long adding) {
+        if (current + adding > MAX_NOTE_BYTES_TOTAL) {
+            throw new ConflictException("Tus notas ocupan el máximo de " + MAX_NOTE_BYTES_TOTAL / MB
+                    + " MB. Borra alguna imagen o nota para añadir más");
+        }
+    }
+
+    static void checkDescription(String description, String previous) {
+        int allowed = Math.max(MAX_DESCRIPTION_CHARS, previous == null ? 0 : previous.length());
+        if (description != null && description.length() > allowed) {
+            throw new RejectedInputException("La descripción es demasiado larga: como máximo " + MAX_DESCRIPTION_CHARS + " caracteres");
+        }
+    }
+
     static void checkDocumentBytes(long currentWithoutThisDeck, long adding) {
         if (currentWithoutThisDeck + adding > MAX_DOCUMENT_BYTES_TOTAL) {
-            throw new ConflictException("Has alcanzado el máximo de " + (MAX_DOCUMENT_BYTES_TOTAL / (1024 * 1024))
+            throw new ConflictException("Has alcanzado el máximo de " + (MAX_DOCUMENT_BYTES_TOTAL / MB)
                     + " MB en documentos. Borra alguno para subir otro");
         }
     }

@@ -80,12 +80,12 @@ class UserControllerTest {
                 .andExpect(status().isNoContent())
                 .andExpect(header().exists("Set-Cookie"));
 
-        verify(authService).logoutAll("u1");
+        verify(authService).logoutAll("u1", false);
     }
 
     @Test
     void changingThePasswordReturnsAFreshSession() throws Exception {
-        when(authService.changePassword("u1", "vieja-clave", "nueva-clave")).thenReturn(
+        when(authService.changePassword("u1", "vieja-clave", "nueva-clave", false)).thenReturn(
                 new AuthService.AuthResponse("jwt", "refresh", new AuthService.UserDto("u1", "a@b.es", "Ana")));
 
         mockMvc.perform(put("/api/users/me/password").principal(user()).contentType(MediaType.APPLICATION_JSON)
@@ -97,7 +97,7 @@ class UserControllerTest {
 
     @Test
     void aWrongCurrentPasswordIsForbidden() throws Exception {
-        when(authService.changePassword("u1", "mala-clave", "nueva-clave"))
+        when(authService.changePassword("u1", "mala-clave", "nueva-clave", false))
                 .thenThrow(new ReauthenticationException("La contraseña actual no es correcta"));
 
         mockMvc.perform(put("/api/users/me/password").principal(user()).contentType(MediaType.APPLICATION_JSON)
@@ -112,7 +112,7 @@ class UserControllerTest {
                         .content("{\"currentPassword\":\"vieja-clave\",\"newPassword\":\"abc\"}"))
                 .andExpect(status().isBadRequest());
 
-        verify(authService, never()).changePassword(any(), any(), any());
+        verify(authService, never()).changePassword(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test
@@ -137,5 +137,47 @@ class UserControllerTest {
                 .andExpect(status().is4xxClientError());
 
         verify(accountService, never()).exportTo(any(), any());
+    }
+
+    @Test
+    void passkeysCanBeRemovedWhenChangingThePasswordOrClosingEverySession() throws Exception {
+        when(authService.changePassword("u1", "vieja-clave", "nueva-clave", true)).thenReturn(
+                new AuthService.AuthResponse("jwt", "refresh", new AuthService.UserDto("u1", "a@b.es", "Ana")));
+        mockMvc.perform(put("/api/users/me/password").principal(user()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"vieja-clave\",\"newPassword\":\"nueva-clave\",\"removePasskeys\":true}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/users/me/sessions?removePasskeys=true").principal(user())).andExpect(status().isNoContent());
+
+        verify(authService).logoutAll("u1", true);
+    }
+
+    @Test
+    void aPasswordOverSeventyTwoBytesIsRejectedWithItsOwnMessage() throws Exception {
+        for (String tooLong : new String[] {"x".repeat(73), "ñ".repeat(37), "x".repeat(150)}) {
+            mockMvc.perform(put("/api/users/me/password").principal(user()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"currentPassword\":\"vieja-clave\",\"newPassword\":\"" + tooLong + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith("La contraseña es demasiado larga")));
+        }
+        verify(authService, never()).changePassword(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void deletingTheAccountNeedsTheIdentityConfirmed() throws Exception {
+        doThrow(new ReauthenticationException("Confirma tu identidad para continuar")).when(authService).confirmIdentity("u1", null, null);
+        doThrow(new ReauthenticationException("Confirma tu identidad para continuar")).when(authService).confirmIdentity("u1", "mala", null);
+
+        mockMvc.perform(delete("/api/users/me").principal(user()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("Confirma tu identidad para continuar"));
+        mockMvc.perform(delete("/api/users/me").principal(user()).contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"mala\"}"))
+                .andExpect(status().isForbidden());
+        verify(accountService, never()).delete(any());
+
+        mockMvc.perform(delete("/api/users/me").principal(user()).contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"buena\"}"))
+                .andExpect(status().isNoContent()).andExpect(header().exists("Set-Cookie"));
+        mockMvc.perform(delete("/api/users/me").principal(user()).contentType(MediaType.APPLICATION_JSON).content("{\"googleCredential\":\"g\"}"))
+                .andExpect(status().isNoContent());
+        verify(authService).confirmIdentity("u1", "buena", null);
+        verify(authService).confirmIdentity("u1", null, "g");
     }
 }
