@@ -4,6 +4,7 @@ import com.loopdeck.TestcontainersConfiguration;
 import com.loopdeck.exception.InvalidResetTokenException;
 import com.loopdeck.exception.TokenRefreshException;
 import com.loopdeck.model.RefreshToken;
+import com.loopdeck.repository.PasskeyRepository;
 import com.loopdeck.repository.PasswordResetTokenRepository;
 import com.loopdeck.repository.UserRepository;
 import com.loopdeck.security.LoginThrottle;
@@ -43,6 +44,7 @@ class PasswordResetServiceTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
     @Autowired PasswordResetTokenRepository tokens;
+    @Autowired PasskeyRepository passkeys;
     @Autowired RefreshTokenService refreshTokens;
     @Autowired PasswordEncoder encoder;
     @Autowired PlatformTransactionManager transactionManager;
@@ -55,7 +57,7 @@ class PasswordResetServiceTest {
     @BeforeEach
     void setUp() {
         sender = new RecordingSender();
-        service = new PasswordResetService(users, tokens, refreshTokens, encoder, throttle, sender,
+        service = new PasswordResetService(users, tokens, passkeys, refreshTokens, encoder, throttle, sender,
                 transactionManager, "https://loopdeck.test/", Runnable::run);
         userId = UUID.randomUUID().toString();
         email = userId + "@example.invalid";
@@ -203,6 +205,20 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void confirmRemovesThePasskeysOfThatAccountOnly() {
+        for (String id : List.of(userId, googleUserId)) {
+            jdbc.update("INSERT INTO passkeys(user_id,credential_id,user_handle,public_key_cose,signature_count,name,created_at) VALUES (?,?,?,?,0,'Llave',now())",
+                    id, id.getBytes(), id.getBytes(), new byte[]{1});
+        }
+        service.request(email);
+
+        service.confirm(lastToken(), "clave-nueva-1");
+
+        assertEquals(0, passkeys.countByUserId(userId));
+        assertEquals(1, passkeys.countByUserId(googleUserId));
+    }
+
+    @Test
     void confirmClearsTheLoginThrottleOfTheAccount() {
         for (int i = 0; i < 20; i++) throttle.recordFailure(email);
         assertThrows(RuntimeException.class, () -> throttle.check(email));
@@ -230,7 +246,7 @@ class PasswordResetServiceTest {
 
     @Test
     void aFailingSenderNeverLeaksAnExceptionToTheCaller() {
-        PasswordResetService failing = new PasswordResetService(users, tokens, refreshTokens, encoder, throttle,
+        PasswordResetService failing = new PasswordResetService(users, tokens, passkeys, refreshTokens, encoder, throttle,
                 new EmailSender() {
                     @Override public boolean enabled() { return true; }
                     @Override public void send(Email e) { throw new IllegalStateException("boom"); }

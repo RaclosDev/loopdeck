@@ -738,7 +738,7 @@ section[id] {
   margin: 0;
   font-size: 14px;
   line-height: 1.4;
-  color: #b91c1c;
+  color: var(--fam-danger, #b91c1c);
 }
 .fam-access .fam-access__legal {
   margin: 4px 0 0;

@@ -3,6 +3,7 @@ package com.loopdeck.service;
 import com.loopdeck.exception.InvalidResetTokenException;
 import com.loopdeck.model.PasswordResetToken;
 import com.loopdeck.model.User;
+import com.loopdeck.repository.PasskeyRepository;
 import com.loopdeck.repository.PasswordResetTokenRepository;
 import com.loopdeck.repository.UserRepository;
 import com.loopdeck.security.LoginThrottle;
@@ -41,7 +42,8 @@ import java.util.concurrent.TimeUnit;
  *   <li>Una cuenta sin contraseña (entra con Google) no recibe enlace: el correo le dice que entre con
  *       Google. Dar contraseña a esa cuenta por correo abriría una segunda vía de entrada que su dueño no
  *       ha pedido.</li>
- *   <li>Confirmar cambia la contraseña y revoca todas las sesiones y los enlaces pendientes.</li>
+ *   <li>Confirmar cambia la contraseña y revoca todas las sesiones, los enlaces pendientes y las llaves de
+ *       acceso: quien hubiera entrado antes en la cuenta no puede conservar una llave propia.</li>
  * </ul>
  */
 @Service
@@ -56,6 +58,7 @@ public class PasswordResetService {
 
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository tokenRepository;
+    private final PasskeyRepository passkeyRepository;
     private final RefreshTokenService refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final LoginThrottle loginThrottle;
@@ -67,20 +70,21 @@ public class PasswordResetService {
 
     @Autowired
     public PasswordResetService(UserRepository userRepository, PasswordResetTokenRepository tokenRepository,
-                                RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
+                                PasskeyRepository passkeyRepository, RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
                                 LoginThrottle loginThrottle, EmailSender emailSender,
                                 PlatformTransactionManager transactionManager,
                                 @Value("${app.public-url:http://localhost:5173}") String publicUrl) {
-        this(userRepository, tokenRepository, refreshTokenService, passwordEncoder, loginThrottle, emailSender,
+        this(userRepository, tokenRepository, passkeyRepository, refreshTokenService, passwordEncoder, loginThrottle, emailSender,
                 transactionManager, publicUrl, newExecutor());
     }
 
     PasswordResetService(UserRepository userRepository, PasswordResetTokenRepository tokenRepository,
-                         RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
+                         PasskeyRepository passkeyRepository, RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
                          LoginThrottle loginThrottle, EmailSender emailSender,
                          PlatformTransactionManager transactionManager, String publicUrl, Executor executor) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
+        this.passkeyRepository = passkeyRepository;
         this.refreshTokenService = refreshTokenService;
         this.passwordEncoder = passwordEncoder;
         this.loginThrottle = loginThrottle;
@@ -151,7 +155,8 @@ public class PasswordResetService {
 
     /**
      * Cambia la contraseña con el token del correo. Un token inexistente, caducado, usado o sustituido por
-     * otro más reciente lanza {@link InvalidResetTokenException}. Revoca todas las sesiones de la cuenta.
+     * otro más reciente lanza {@link InvalidResetTokenException}. Revoca todas las sesiones
+     * y las llaves de acceso de la cuenta.
      */
     public void confirm(String plainToken, String newPassword) {
         if (plainToken == null || plainToken.isBlank()) {
@@ -174,6 +179,7 @@ public class PasswordResetService {
             user.setPasswordHash(passwordEncoder.encode(newPassword));
             userRepository.save(user);
             refreshTokenService.deleteByUserId(userId);
+            passkeyRepository.deleteByUserId(userId);
             tokenRepository.deleteByUserId(userId);
             loginThrottle.reset(user.getEmail());
             loginThrottle.reset("reauth:" + userId);

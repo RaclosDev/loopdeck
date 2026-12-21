@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /** El límite de peticiones se aplica por la ruta real, no por cómo la escriba quien llama. */
 @WebMvcTest({AuthController.class, AiController.class})
+@MockitoBean(types = com.loopdeck.service.SiblingBurying.class)
 @Import({SecurityConfig.class, WebConfig.class, RateLimitInterceptor.class, ClientIp.class, TrustedOrigins.class})
 class RateLimitMvcTest {
     private static final String LOGIN_BODY = "{\"email\":\"a@b.co\",\"password\":\"x\"}";

@@ -66,7 +66,8 @@ export default function ResetPasswordPage() {
         <div className="flex w-full flex-col gap-3" role="status">
           <p>
             Ya puedes entrar con la contraseña nueva. Por seguridad, se han cerrado las sesiones que
-            hubiera abiertas.
+            hubiera abiertas y se han quitado las llaves de acceso: puedes volver a añadir la tuya
+            en Ajustes.
           </p>
           <Link className="fam-btn fam-btn--ink fam-btn--block fam-btn--lg" to={AUTH_PATHS.login}>
             Iniciar sesión
@@ -120,7 +121,7 @@ export default function ResetPasswordPage() {
           </button>
         </div>
         {error && (
-          <p role="alert" className="text-sm text-[#b91c1c]">
+          <p role="alert" className="text-sm text-[var(--fam-danger)]">
             {error}{' '}
             <Link className="fam-textlink fam-textlink--sm" to={AUTH_PATHS.forgot}>
               Pedir un enlace nuevo

@@ -67,7 +67,7 @@ export default function ForgotPasswordPage() {
             className="fam-input"
           />
           {error && (
-            <p role="alert" className="text-sm text-[#b91c1c]">
+            <p role="alert" className="text-sm text-[var(--fam-danger)]">
               {error}
             </p>
           )}

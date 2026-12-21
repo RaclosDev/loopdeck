@@ -110,6 +110,23 @@ describe('switching between one by one and bulk mode', () => {
   });
 });
 
+describe('tags', () => {
+  it('keeps accents and ñ', async () => {
+    vi.mocked(notesApi.create).mockResolvedValue({} as never);
+    open();
+    type('Frente', 'Término');
+    type('Dorso', 'Significado');
+    const input = document.getElementById('add-card-tags') as HTMLInputElement;
+    for (const tag of ['Español', 'programación', 'c++']) {
+      fireEvent.change(input, { target: { value: tag } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    }
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(notesApi.create).toHaveBeenCalled());
+    expect(vi.mocked(notesApi.create).mock.calls[0][0].tags).toBe('español,programación,c');
+  });
+});
+
 describe('looking up a definition', () => {
   beforeEach(() => {
     vi.mocked(lookupDefinition).mockResolvedValue({ definition: 'Un animal doméstico' } as never);

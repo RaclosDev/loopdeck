@@ -20,6 +20,7 @@ import com.loopdeck.config.SecurityConfig;
 import com.loopdeck.interceptor.RateLimitInterceptor;
 
 @WebMvcTest(AuthController.class)
+@MockitoBean(types = com.loopdeck.service.SiblingBurying.class)
 @Import(com.loopdeck.security.TrustedOrigins.class)
 @AutoConfigureMockMvc(addFilters = false) // Disable security for unit testing controller
 public class AuthControllerTest {

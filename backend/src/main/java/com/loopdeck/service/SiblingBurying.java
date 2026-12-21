@@ -18,6 +18,8 @@ import java.time.ZoneId;
 public class SiblingBurying {
     private final CardRepository cards;
     private final ZoneId zone;
+    /** Inicio del último día de estudio para el que ya se devolvieron las enterradas. */
+    private volatile Instant unburiedFor = Instant.MIN;
 
     public SiblingBurying(CardRepository cards, @Value("${loopdeck.study.zone:Europe/Madrid}") String zone) {
         this.cards = cards;
@@ -31,7 +33,8 @@ public class SiblingBurying {
 
     /**
      * Devuelve las enterradas antes del inicio del día de estudio actual. Corre una vez al día, al empezar el día
-     * de estudio y junto a las demás purgas, para despertar la base de datos (Neon) una sola vez al día.
+     * de estudio y junto a las demás purgas, para despertar la base de datos (Neon) una sola vez al día. Si a esa
+     * hora el servidor estaba dormido o reiniciándose, lo hace {@link #catchUp} con la primera petición del día.
      */
     @Scheduled(cron = "0 0 4 * * *", zone = "${loopdeck.study.zone:Europe/Madrid}")
     @Transactional
@@ -42,5 +45,18 @@ public class SiblingBurying {
     @Transactional
     public int unburyForNewStudyDay(Instant now) {
         return cards.unburyBefore(StudyDay.startOf(now, zone));
+    }
+
+    /** Dice si ya empezó un día de estudio para el que este proceso no ha devuelto las enterradas. */
+    public boolean needsCatchUp(Instant now) {
+        return unburiedFor.isBefore(StudyDay.startOf(now, zone));
+    }
+
+    /** Devuelve las enterradas si nadie lo ha hecho aún en este día de estudio. Repetirlo no tiene efecto. */
+    @Transactional
+    public void catchUp(Instant now) {
+        Instant dayStart = StudyDay.startOf(now, zone);
+        cards.unburyBefore(dayStart);
+        unburiedFor = dayStart;
     }
 }
