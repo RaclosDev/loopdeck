@@ -81,6 +81,15 @@ export interface ReviewBody {
   customIntervalMinutes?: number;
   /** `repetitions` de la tarjeta que vio el usuario: si el servidor tiene otro valor, responde 409. */
   expectedReps?: number;
+  /** Cuándo se respondió (ISO-8601): un repaso enviado más tarde cuenta desde entonces. */
+  reviewedAt?: string;
+}
+
+export interface ReviewResult {
+  card: Card;
+  reviewId: string;
+  /** Plazos de cada botón para la próxima vez; un servidor anterior no los envía. */
+  intervals?: Record<number, string>;
 }
 
 // DTOs from CardService.DueCardDto

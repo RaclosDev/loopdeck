@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../api/client';
-import { accountApi, passkeysApi } from './api';
+import { accountApi, decksApi, notesApi, passkeysApi, templatesApi } from './api';
 
 vi.mock('../api/client', () => ({
   default: { post: vi.fn(), put: vi.fn(), delete: vi.fn(), get: vi.fn() },
@@ -53,16 +53,39 @@ describe('adding a passkey proves who you are first', () => {
 describe('account security calls', () => {
   it('changes the password and returns the new session token', async () => {
     vi.mocked(api.put).mockResolvedValue({ data: { token: 'jwt-nuevo', user: {} } });
-    await expect(accountApi.renewSession('vieja', 'nueva-123')).resolves.toBe('jwt-nuevo');
+    await expect(accountApi.renewSession('vieja', 'nueva-123', true)).resolves.toBe('jwt-nuevo');
     expect(api.put).toHaveBeenCalledWith('/users/me/password', {
       currentPassword: 'vieja',
       newPassword: 'nueva-123',
+      removePasskeys: true,
     });
   });
 
   it('asks the server to close every session', async () => {
     vi.mocked(api.delete).mockResolvedValue({ status: 204 });
-    await accountApi.logoutEverywhere();
-    expect(api.delete).toHaveBeenCalledWith('/users/me/sessions');
+    await accountApi.logoutEverywhere(true);
+    expect(api.delete).toHaveBeenCalledWith('/users/me/sessions', {
+      params: { removePasskeys: true },
+    });
+  });
+
+  it('sends the proof of identity when deleting the account', async () => {
+    vi.mocked(api.delete).mockResolvedValue({ status: 204 });
+    await accountApi.deleteAccount({ password: 'secreta' });
+    expect(api.delete).toHaveBeenCalledWith('/users/me', { data: { password: 'secreta' } });
+  });
+});
+
+describe('creating something carries its idempotency key', () => {
+  it.each([
+    ['a deck', () => decksApi.create({ name: 'Mazo' }, 'clave')],
+    ['a note', () => notesApi.create({ deckId: 'd', fieldsJson: '{}' }, 'clave')],
+    ['a template', () => templatesApi.import('capitals', 'clave')],
+  ])('%s', async (_name, create) => {
+    vi.mocked(api.post).mockResolvedValue({ data: {} });
+    await create();
+    expect(vi.mocked(api.post).mock.calls[0][2]).toEqual({
+      headers: { 'Idempotency-Key': 'clave' },
+    });
   });
 });

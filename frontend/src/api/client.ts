@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { DEMO } from '../demo/mode';
 import { TOKEN_KEY, endLocalSession } from '../lib/session';
-import { refreshAcrossTabs } from '../lib/refreshLock';
+import { refreshAcrossTabs, refreshSettled } from '../lib/refreshLock';
 
 /** Tiempo máximo de una petición normal: sin él, una conexión colgada deja la pantalla esperando. */
 export const REQUEST_TIMEOUT_MS = 30_000;
@@ -20,14 +20,15 @@ if (DEMO) {
   api.defaults.adapter = async (config) => (await import('../demo/backend')).demoAdapter(config);
 }
 
+/** Rutas de acceso: van sin token (uno caducado haría que el servidor las rechazase) y sin renovar. */
+const WITHOUT_SESSION = /\/auth\/(login|register|google|refresh|config|passkeys|password-reset)/;
+
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
+    const needsSession = !config.url?.match(WITHOUT_SESSION);
+    if (needsSession) await refreshSettled();
     const token = localStorage.getItem(TOKEN_KEY);
-    // Don't send token for specific auth routes to avoid Spring Security rejecting valid requests (like refresh) due to expired token
-    if (
-      token &&
-      !config.url?.match(/\/auth\/(login|register|google|refresh|config|passkeys|password-reset)/)
-    ) {
+    if (token && needsSession) {
       config.headers.Authorization = 'Bearer ' + token;
     } else {
       delete config.headers.Authorization;
@@ -65,9 +66,7 @@ api.interceptors.response.use(
       !originalRequest._retry &&
       // Sin token la sesión se cerró en este navegador: un refresco la resucitaría con la cookie.
       localStorage.getItem(TOKEN_KEY) &&
-      !originalRequest.url.match(
-        /\/auth\/(login|register|google|refresh|config|passkeys|password-reset)/,
-      )
+      !originalRequest.url.match(WITHOUT_SESSION)
     ) {
       if (isRefreshing) {
         return new Promise(function (resolve, reject) {
