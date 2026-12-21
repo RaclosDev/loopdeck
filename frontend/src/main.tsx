@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { registerSW } from 'virtual:pwa-register';
+import { QueryClientProvider } from '@tanstack/react-query';
 
 // Tipografías servidas por la propia app (Inter variable: un archivo para todos los pesos).
 import '@fontsource-variable/inter/wght.css';
@@ -17,7 +16,9 @@ import './app-clean.css';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { hideBootSplash } from './lib/bootSplash';
-import { requestReload } from './lib/reloadGuard';
+import { startAppUpdates } from './lib/appUpdate';
+import { startErrorReporting } from './lib/clientErrors';
+import { createQueryClient } from './lib/queryClient';
 
 import { applyThemeColor } from './utils/colorHelper';
 import { EMBED } from './demo/mode';
@@ -43,26 +44,10 @@ if (savedColor) {
   applyThemeColor(savedColor);
 }
 
-if ('serviceWorker' in navigator && !EMBED) {
-  const updateSW = registerSW({
-    immediate: true,
-    onNeedRefresh() {
-      // Recargar para estrenar la versión no debe tirar lo que se está escribiendo.
-      requestReload(() => void updateSW(true));
-    },
-    onOfflineReady() {},
-  });
-}
+if ('serviceWorker' in navigator && !EMBED) startAppUpdates();
+if (import.meta.env.PROD) startErrorReporting();
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: true,
-      retry: 1,
-      staleTime: 120_000,
-    },
-  },
-});
+const queryClient = createQueryClient();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
