@@ -12,6 +12,8 @@ import {
   useDeleteDeck,
   useUpdateDeck,
 } from '../hooks/useDecks';
+import { useBackToClose } from '../hooks/useBackToClose';
+import { errorMessage } from '../lib/errorMessage';
 import BottomSheet from '../components/BottomSheet';
 import { Button } from '../components/ui/button';
 import {
@@ -47,6 +49,10 @@ export default function Dashboard() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [modalInputValue, setModalInputValue] = useState('');
 
+  useBackToClose(deleteModalDeck !== null, () => setDeleteModalDeck(null));
+  useBackToClose(editModalDeck !== null, () => setEditModalDeck(null));
+  useBackToClose(createModalOpen, () => setCreateModalOpen(false));
+
   // Un doble clic o un Intro repetido no debe lanzar la misma operación dos veces: el botón se
   // deshabilita al renderizar, pero antes de eso la segunda llamada ya está en marcha.
   const working = useRef(false);
@@ -70,8 +76,8 @@ export default function Dashboard() {
     try {
       await deleteMutation.mutateAsync(id);
       toast.success('Mazo eliminado');
-    } catch {
-      toast.error('Error al eliminar mazo');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido eliminar el mazo.'));
     }
   });
 
@@ -89,8 +95,8 @@ export default function Dashboard() {
     try {
       await updateMutation.mutateAsync(change);
       toast.success('Nombre actualizado');
-    } catch {
-      toast.error('Error al actualizar');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido cambiar el nombre.'));
     }
   });
 
@@ -105,8 +111,11 @@ export default function Dashboard() {
     try {
       await createMutation.mutateAsync({ name });
       toast.success('Mazo creado');
-    } catch {
-      toast.error('Error al crear mazo');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido crear el mazo.'));
+      // Se vuelve a abrir con el nombre puesto: repetirlo no lo duplica aunque ya se hubiera guardado.
+      setModalInputValue(name);
+      setCreateModalOpen(true);
     }
   });
 

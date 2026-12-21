@@ -17,7 +17,8 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'public',
       filename: 'sw.js',
-      registerType: 'autoUpdate',
+      // La versión nueva espera a que la página le dé paso (src/lib/appUpdate.ts).
+      registerType: 'prompt',
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg}'],
         // La imagen social solo la piden los rastreadores de redes: no hace falta sin conexión.

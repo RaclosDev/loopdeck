@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useRef, ReactNode } fro
 import { useQueryClient } from '@tanstack/react-query';
 import { googleLogout } from '@react-oauth/google';
 import { jwtDecode, JwtPayload } from 'jwt-decode';
+import { purgeDraftsExcept } from '../lib/cardDraft';
 import { adoptAccount } from '../lib/offlineCache';
 import { TOKEN_KEY, endLocalSession, revokeRefreshCookie } from '../lib/session';
 import { refreshAcrossTabs } from '../lib/refreshLock';
@@ -10,8 +11,10 @@ import { DEMO, DEMO_TOKEN, leaveDemo } from '../demo/mode';
 // En el modo demo la sesión es ficticia y no se lee ni se escribe la del navegador.
 const storedToken = () => (DEMO ? DEMO_TOKEN : localStorage.getItem(TOKEN_KEY));
 
-/** Cuánto espera el refresco del arranque: una conexión colgada no debe dejar la app cargando. */
+/** Cuánto espera el refresco del arranque: una conexión colgada no debe durar para siempre. */
 const REFRESH_TIMEOUT_MS = 15_000;
+/** Un token al que le queda menos de esto se da por caducado. */
+const EXPIRY_LEEWAY_MS = 10_000;
 
 /**
  * Un refresco que no llegó a decidir nada: sin red, tiempo agotado o fallo del servidor (5xx).
@@ -44,18 +47,17 @@ export interface User {
   email: string;
   name: string;
   picture?: string;
-  points?: number;
-  currentStreak?: number;
 }
 
 interface AuthContextType {
   token: string | null;
   user: User | null;
   isLoading: boolean;
+  /** Sin sesión en este navegador, se está mirando si la cookie permite recuperarla. */
+  recovering: boolean;
   login: (jwtToken: string) => void;
   logout: () => Promise<void>;
   updateToken: (newToken: string) => void;
-  updateUser: (updates: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -65,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(storedToken);
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [recovering, setRecovering] = useState(false);
   const identity = useRef<string | undefined>(undefined);
 
   // Si la cuenta no es la misma que la última que usó este navegador, borra los datos de la
@@ -80,67 +83,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isMounted = true;
 
+    // La app se pinta sin esperar a la red: con la sesión que había, aunque haya caducado (las
+    // peticiones esperan a que se renueve, ver api/client.ts), o con la portada si no había ninguna.
     const initializeAuth = async () => {
-      let currentToken = storedToken();
-      let needsRefresh = false;
-      // Si no se puede refrescar por falta de red, se sigue con la sesión que ya había.
-      let offlineUser: User | null = null;
-
-      if (currentToken) {
+      const stored = storedToken();
+      let known: User | null = null;
+      let expired = true;
+      if (stored) {
         try {
-          const decoded = jwtDecode<CustomJwtPayload>(currentToken);
-          await synchronizeIdentity(currentToken);
-          // Check if expired (with 10 seconds leeway)
-          if (decoded.exp && decoded.exp * 1000 < Date.now() + 10000) {
-            needsRefresh = true;
-            offlineUser = userFromToken(currentToken);
-          } else {
-            setUser(userFromToken(currentToken));
-          }
+          const decoded = jwtDecode<CustomJwtPayload>(stored);
+          await synchronizeIdentity(stored);
+          known = userFromToken(stored);
+          expired = !!decoded.exp && decoded.exp * 1000 < Date.now() + EXPIRY_LEEWAY_MS;
         } catch (err) {
           console.error('Token inválido', err);
-          needsRefresh = true; // Try refreshing before giving up completely
         }
-      } else {
-        // No token at all, maybe user closed app with valid cookie? Try to proactive refresh just in case
-        needsRefresh = true;
       }
+      if (!isMounted) return;
+      if (known) setUser(known);
+      else setToken(null);
+      setRecovering(!known);
+      setIsLoading(false);
+      if (!expired) return;
 
-      if (needsRefresh) {
-        try {
-          // Refresco directo (sin los interceptores de Axios, para evitar carreras al montar) y
-          // coordinado con las demás pestañas: el refresh token rota en cada uso.
-          currentToken = await refreshAcrossTabs(currentToken, async () => {
-            const res = await fetch('/api/auth/refresh', {
-              method: 'POST',
-              signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
-            });
-            if (res.status >= 500) throw new RefreshUnavailable('Refresh unavailable');
-            if (!res.ok) throw new Error('Refresh failed');
-            const data = await res.json();
-            if (!data.token) throw new Error('No token in response');
-            return data.token as string;
+      try {
+        // Refresco directo (sin los interceptores de Axios, para evitar carreras al montar) y
+        // coordinado con las demás pestañas: el refresh token rota en cada uso. Sin token también se
+        // intenta: la app instalada en el iPhone comparte la cookie con Safari, pero no el token.
+        const renewed = await refreshAcrossTabs(stored, async () => {
+          const res = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
           });
-          await synchronizeIdentity(currentToken);
-          setToken(currentToken);
-          setUser(userFromToken(currentToken));
-        } catch (error) {
-          if (offlineUser && refreshUnavailable(error)) {
-            // Sin red (o con el servidor caído) la sesión no se pierde: se abre con el token
-            // caducado y los datos guardados, y la primera petición que llegue lo renovará.
-            setUser(offlineUser);
-          } else {
-            // Sin sesión válida: fuera token, datos en memoria y caché sin conexión.
-            queryClient.clear();
-            identity.current = undefined;
-            setToken(null);
-            setUser(null);
-            await endLocalSession();
-          }
+          if (res.status >= 500) throw new RefreshUnavailable('Refresh unavailable');
+          if (!res.ok) throw new Error('Refresh failed');
+          const data = await res.json();
+          if (!data.token) throw new Error('No token in response');
+          return data.token as string;
+        });
+        await synchronizeIdentity(renewed);
+        setToken(renewed);
+        setUser(userFromToken(renewed));
+      } catch (error) {
+        // Mientras tanto han entrado o salido: lo que diga esta renovación ya no cuenta.
+        if (storedToken() !== stored) return;
+        // Sin red (o con el servidor caído) la sesión no se pierde: se sigue con el token caducado y
+        // los datos guardados, y la primera petición que llegue lo renovará.
+        if (!known || !refreshUnavailable(error)) {
+          // Sin sesión válida: fuera token, datos en memoria y caché sin conexión.
+          queryClient.clear();
+          identity.current = undefined;
+          setToken(null);
+          setUser(null);
+          await endLocalSession();
         }
+      } finally {
+        setRecovering(false);
       }
-
-      if (isMounted) setIsLoading(false);
     };
 
     initializeAuth();
@@ -231,6 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const cleared = endLocalSession(); // quita el token ya, de forma síncrona
+    purgeDraftsExcept();
     identity.current = undefined;
     setToken(null);
     setUser(null);
@@ -250,13 +250,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(newToken);
   };
 
-  const updateUser = (updates: Partial<User>) => {
-    setUser((prev) => (prev ? { ...prev, ...updates } : null));
-  };
-
   return (
     <AuthContext.Provider
-      value={{ token, user, isLoading, login, logout, updateToken, updateUser }}
+      value={{ token, user, isLoading, recovering, login, logout, updateToken }}
     >
       {children}
     </AuthContext.Provider>

@@ -11,8 +11,8 @@ import {
   NoteCreateBody,
   NoteUpdateBody,
   ReviewBody,
+  ReviewResult,
   ImportNoteBody,
-  DueCardDto,
   TemplateDeck,
   AiChatResponse,
   AiDefinitionResponse,
@@ -24,13 +24,18 @@ import api, { SLOW_REQUEST_TIMEOUT_MS } from '../api/client';
 import { createPasskey, deviceName, type BrowserOptions } from '../lib/webauthn';
 import { markDeviceHasPasskey } from '../lib/passkeyDevice';
 
+/** Con la misma clave, el servidor devuelve lo que ya creó en vez de crearlo otra vez. */
+const idempotent = (key?: string) => ({
+  headers: key ? { 'Idempotency-Key': key } : undefined,
+});
+
 export const decksApi = {
   getAll: async (): Promise<Deck[]> => {
     const res = await api.get('/decks');
     return res.data;
   },
-  create: async (data: DeckCreateBody): Promise<Deck> => {
-    const res = await api.post('/decks', data);
+  create: async (data: DeckCreateBody, requestKey?: string): Promise<Deck> => {
+    const res = await api.post('/decks', data, idempotent(requestKey));
     return res.data;
   },
   update: async (id: string, data: DeckUpdateBody): Promise<Deck> => {
@@ -63,10 +68,6 @@ export const decksApi = {
     const res = await api.get('/decks/stats');
     return res.data;
   },
-  getCardStates: async (deckId: string): Promise<Record<string, string>> => {
-    const res = await api.get(`/decks/${deckId}/card-states`);
-    return res.data;
-  },
 };
 
 export const accountApi = {
@@ -78,24 +79,29 @@ export const accountApi = {
     });
     return res.data;
   },
-  /** Borra la cuenta y todos sus datos. No se puede deshacer. */
-  deleteAccount: async (): Promise<void> => {
-    await api.delete('/users/me');
+  /** Borra la cuenta y todos sus datos. No se puede deshacer. El servidor exige la prueba. */
+  deleteAccount: async (proof?: Reauth): Promise<void> => {
+    await api.delete('/users/me', { data: proof });
   },
   /**
    * Cambia la contraseña. El servidor cierra las sesiones de los demás dispositivos y devuelve una
    * sesión nueva para este: lo que se devuelve es el token de esa sesión, no la contraseña.
    */
-  renewSession: async (current: string, replacement: string): Promise<string> => {
+  renewSession: async (
+    current: string,
+    replacement: string,
+    removePasskeys: boolean,
+  ): Promise<string> => {
     const { data } = await api.put<{ token: string }>('/users/me/password', {
       currentPassword: current,
       newPassword: replacement,
+      removePasskeys,
     });
     return data.token;
   },
   /** Cierra la sesión de todos los dispositivos, también este. */
-  logoutEverywhere: async (): Promise<void> => {
-    await api.delete('/users/me/sessions');
+  logoutEverywhere: async (removePasskeys: boolean): Promise<void> => {
+    await api.delete('/users/me/sessions', { params: { removePasskeys } });
   },
   /** Apunta en la cuenta con qué versión (versionCode) de la app de Android se está usando. */
   recordAndroidAppVersion: async (version: number): Promise<void> => {
@@ -179,8 +185,8 @@ export const notesApi = {
     const res = await api.get<string[]>(`/decks/${deckId}/notes/tags`, { signal });
     return res.data;
   },
-  create: async (data: NoteCreateBody): Promise<Note> => {
-    const res = await api.post('/notes', data);
+  create: async (data: NoteCreateBody, requestKey?: string): Promise<Note> => {
+    const res = await api.post('/notes', data, idempotent(requestKey));
     return res.data;
   },
   update: async (id: string, data: NoteUpdateBody): Promise<Note> => {
@@ -195,9 +201,7 @@ export const notesApi = {
     dataList: ImportNoteBody[],
     requestId?: string,
   ): Promise<void> => {
-    await api.post(`/decks/${deckId}/import`, dataList, {
-      headers: requestId ? { 'Idempotency-Key': requestId } : undefined,
-    });
+    await api.post(`/decks/${deckId}/import`, dataList, idempotent(requestId));
   },
 };
 
@@ -217,14 +221,7 @@ export const studyApi = {
     });
     return res.data;
   },
-  getDueCards: async (deckId: string, limit: number = 20): Promise<DueCardDto[]> => {
-    const res = await api.get(`/decks/${deckId}/study?limit=${limit}`);
-    return res.data;
-  },
-  reviewCard: async (
-    cardId: string,
-    data: ReviewBody,
-  ): Promise<{ card: Card; reviewId: string }> => {
+  reviewCard: async (cardId: string, data: ReviewBody): Promise<ReviewResult> => {
     const res = await api.post(`/cards/${cardId}/review`, data);
     return res.data;
   },
@@ -243,8 +240,8 @@ export const templatesApi = {
     const res = await api.get('/templates');
     return res.data;
   },
-  import: async (type: string): Promise<Deck> => {
-    const res = await api.post(`/templates/import?type=${type}`);
+  import: async (type: string, requestKey?: string): Promise<Deck> => {
+    const res = await api.post(`/templates/import?type=${type}`, undefined, idempotent(requestKey));
     return res.data;
   },
 };

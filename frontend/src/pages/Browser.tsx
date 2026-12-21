@@ -4,6 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidateStudyData } from '../lib/queryInvalidation';
 import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
+import { errorMessage } from '../lib/errorMessage';
+import { useUnsavedWork } from '../lib/reloadGuard';
 import { sanitizeHtml } from '../lib/utils';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -77,7 +80,7 @@ export default function Browser() {
   const {
     data: browserData,
     isLoading: loadingNotes,
-    isError: isErrorNotes,
+    isLoadingError: isErrorNotes,
     isPlaceholderData: updatingNotes,
     refetch: refetchNotes,
   } = useQuery({
@@ -108,11 +111,29 @@ export default function Browser() {
       changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1)));
   }, [browserData, updatingNotes, page]);
 
+  const originalFront = (note: BrowserNote) =>
+    note.parsedFields[note.noteType === 'cloze' ? 'text' : 'front'] || '';
   const handleEditClick = (note: BrowserNote) => {
     setEditingNote(note);
-    setEditFront(note.parsedFields[note.noteType === 'cloze' ? 'text' : 'front'] || '');
+    setEditFront(originalFront(note));
     setEditBack(note.parsedFields.back || '');
   };
+
+  const editChanged =
+    !!editingNote &&
+    (editFront !== originalFront(editingNote) ||
+      editBack !== (editingNote.parsedFields.back || ''));
+  useUnsavedWork(editChanged);
+  const [discarding, setDiscarding] = useState(false);
+  /** Cierra la edición; si hay cambios, antes pregunta (tocar fuera o «atrás» es fácil sin querer). */
+  const closeEdit = () => {
+    if (saving) return;
+    if (editChanged) setDiscarding(true);
+    else setEditingNote(null);
+  };
+  useBackToClose(!!editingNote, closeEdit);
+  useBackToClose(discarding, () => setDiscarding(false));
+  useBackToClose(!!deletingNoteId, () => setDeletingNoteId(null));
 
   const handleSaveEdit = async () => {
     if (!editingNote) return;
@@ -129,8 +150,8 @@ export default function Browser() {
       await invalidateStudyData(queryClient, selectedDeckId);
       setEditingNote(null);
       toast.success('Nota actualizada');
-    } catch {
-      toast.error('Error guardando');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido guardar la nota.'));
     } finally {
       setSaving(false);
     }
@@ -143,8 +164,8 @@ export default function Browser() {
       await notesApi.delete(deletingNoteId);
       await invalidateStudyData(queryClient, selectedDeckId);
       toast.success('Nota eliminada');
-    } catch {
-      toast.error('Error al eliminar nota');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido eliminar la nota.'));
     } finally {
       setDeleting(false);
       setDeletingNoteId(null);
@@ -222,9 +243,14 @@ export default function Browser() {
         aria-busy={updatingNotes}
       >
         {isErrorNotes ? (
-          <div className="card border-dashed flex flex-col items-center justify-center p-12 text-muted-foreground gap-3">
+          <div
+            role="alert"
+            className="card border-dashed flex flex-col items-center justify-center p-12 text-muted-foreground gap-3"
+          >
             <AlertCircle className="w-12 h-12 text-destructive opacity-80" />
-            <p className="text-foreground font-medium">Error al cargar las tarjetas del mazo</p>
+            <p className="text-foreground font-medium">
+              No se han podido cargar las tarjetas del mazo
+            </p>
             <Button variant="secondary" size="sm" onClick={() => refetchNotes()}>
               Reintentar
             </Button>
@@ -341,10 +367,7 @@ export default function Browser() {
           </Button>
         </nav>
       )}
-      <Dialog
-        open={!!editingNote}
-        onOpenChange={(open) => !open && !saving && setEditingNote(null)}
-      >
+      <Dialog open={!!editingNote} onOpenChange={(open) => !open && closeEdit()}>
         <DialogContent className="max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Editar tarjeta</DialogTitle>
@@ -390,11 +413,37 @@ export default function Browser() {
             )}
           </div>
           <DialogFooter className="flex gap-3 mt-4">
-            <Button variant="secondary" className="flex-1" onClick={() => setEditingNote(null)}>
+            <Button variant="secondary" className="flex-1" onClick={closeEdit}>
               Cancelar
             </Button>
             <Button className="flex-1" onClick={handleSaveEdit} disabled={saving}>
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Guardar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={discarding} onOpenChange={setDiscarding}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Descartar los cambios?</DialogTitle>
+          </DialogHeader>
+          <p className="text-muted-foreground text-sm my-2">
+            Has cambiado esta tarjeta y no la has guardado.
+          </p>
+          <DialogFooter className="mt-4 flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={() => setDiscarding(false)}>
+              Seguir editando
+            </Button>
+            <Button
+              variant="destructive"
+              className="flex-1"
+              onClick={() => {
+                setDiscarding(false);
+                setEditingNote(null);
+              }}
+            >
+              Descartar
             </Button>
           </DialogFooter>
         </DialogContent>

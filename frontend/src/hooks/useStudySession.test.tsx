@@ -41,7 +41,7 @@ it('retains a failed background review and retries the exact action only once', 
   expect(result.current.queue).toHaveLength(0);
   expect(result.current.sessionStats.reviewed).toBe(0);
   expect(result.current.saveError).toBe(true);
-  await act(() => result.current.handleRate(0));
+  await act(() => result.current.retrySave());
   expect(studyApi.reviewCard).toHaveBeenNthCalledWith(
     2,
     'one',
@@ -84,6 +84,68 @@ it('advances immediately and accepts the next answer while saves run in order', 
     await request;
   });
   expect(result.current.sessionStats.reviewed).toBe(2);
+});
+
+it('one failed save does not stop the session: the next card can be answered', async () => {
+  const second = { ...pair, card: { ...pair.card, id: 'two' } };
+  const third = { ...pair, card: { ...pair.card, id: 'three' } };
+  vi.mocked(studyApi.getBatch).mockResolvedValue(batch([pair, second, third]));
+  vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
+  const { result, unmount } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  for (const next of ['two', 'three']) {
+    act(() => result.current.handleFlip());
+    await act(() => result.current.handleRate(3));
+    expect(result.current.saveError).toBe(true);
+    expect(result.current.queue[0].card.id).toBe(next);
+  }
+  vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'ok' });
+  await act(() => result.current.retrySave());
+  expect(result.current.saveError).toBe(false);
+  expect(result.current.sessionStats.reviewed).toBe(2);
+  unmount();
+});
+
+it('retries by itself, waiting longer after each failure', async () => {
+  vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
+  const { result } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  vi.useFakeTimers();
+  try {
+    act(() => result.current.handleFlip());
+    await act(() => result.current.handleRate(3));
+    const sent = () => vi.mocked(studyApi.reviewCard).mock.calls.length;
+    expect(sent()).toBe(1);
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(sent()).toBe(2);
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(sent()).toBe(2);
+    vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'ok' });
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(sent()).toBe(3);
+    expect(result.current.saveError).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('says when the card was answered, not when it was finally sent', async () => {
+  vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ card: pair.card, reviewId: 'ok' });
+  const { result } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.handleFlip());
+  const before = Date.now();
+  await act(() => result.current.handleRate(3));
+  const after = Date.now();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await act(() => result.current.retrySave());
+  const answeredAt = Date.parse(vi.mocked(studyApi.reviewCard).mock.calls[1][1].reviewedAt!);
+  expect(answeredAt).toBeGreaterThanOrEqual(before);
+  expect(answeredAt).toBeLessThanOrEqual(after);
 });
 
 it('retries a failed next block without submitting the confirmed review again', async () => {
@@ -135,7 +197,7 @@ it('retains later answers behind a failed write and retries with their original 
   expect(result.current.saveError).toBe(true);
   expect(result.current.isComplete).toBe(false);
   expect(result.current.sessionStats.reviewed).toBe(0);
-  await act(() => result.current.handleRate(0));
+  await act(() => result.current.retrySave());
   const calls = vi.mocked(studyApi.reviewCard).mock.calls;
   expect(calls[1]).toEqual(calls[0]);
   expect(calls[2]).toEqual(['two', expect.objectContaining({ rating: 2 })]);
@@ -448,6 +510,27 @@ it('puts a failed card back in the queue as soon as its learning step is due', a
     expect(result.current.queue.map((item) => item.card.id)).toEqual(['two', 'one', 'three']),
   );
   expect(result.current.queue[1].card.state).toBe('learning');
+});
+
+it('shows on a returning card the intervals it has now, never the ones from before', async () => {
+  const seen = { ...pair, intervals: { 3: '10d' } };
+  const second = { ...seen, card: { ...pair.card, id: 'two' } };
+  vi.mocked(studyApi.getBatch).mockResolvedValue(batch([seen, second]));
+  const card = failed(new Date(Date.now() - 1000));
+  vi.mocked(studyApi.reviewCard)
+    .mockResolvedValueOnce({ card, reviewId: 'a', intervals: { 3: '10m' } })
+    // Un servidor anterior no los manda: en blanco, no los antiguos.
+    .mockResolvedValueOnce({ card: { ...card, id: 'two' }, reviewId: 'b' });
+  const { result } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(1));
+  await waitFor(() => expect(result.current.queue[1]?.card.state).toBe('learning'));
+  expect(result.current.queue[1].intervals).toEqual({ 3: '10m' });
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(1));
+  await waitFor(() => expect(result.current.queue[1]?.card.id).toBe('two'));
+  expect(result.current.queue[1].intervals).toEqual({});
 });
 
 it('waits for the learning step to be due and then requeues the failed card, even with nothing else left', async () => {

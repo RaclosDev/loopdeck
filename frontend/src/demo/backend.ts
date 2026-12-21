@@ -734,7 +734,7 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
           learningStep: 0,
           intervalDays: Math.round(custom / (24 * 60)),
         });
-      return { card: { ...card }, reviewId };
+      return { card: { ...card }, reviewId, intervals: toDto(card).intervals };
     }
     if (sub === 'restore') {
       const previous = snapshots.get(String(data.reviewId));

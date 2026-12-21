@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
+import { useReturnTo } from '../hooks/useReturnTo';
 import { marked } from 'marked';
 import { Deck, Note } from '../types';
 import { sanitizeHtml } from '../lib/utils';
@@ -16,6 +17,7 @@ const GUIDE_PAGE = 30;
 function StudyGuide() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const returnTo = useReturnTo();
   const loadStudyData = useDeckStudyLoader();
   const [deck, setDeck] = useState<Deck | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -33,15 +35,14 @@ function StudyGuide() {
         const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         setDeck(d);
         setNotes(allNotes.reverse());
         setVisible(GUIDE_PAGE);
-      } catch (e) {
+      } catch {
         setLoadError(true);
-        console.error(e);
       } finally {
         setLoading(false);
       }
@@ -98,7 +99,7 @@ function StudyGuide() {
         deckId={deckId}
         deckName={deck.name}
         title="Guía"
-        onBack={() => navigate(`/hub/${deckId}`)}
+        onBack={() => returnTo(`/hub/${deckId}`)}
         end={<span className="study-bar__count">{notes.length} conceptos</span>}
       />
 

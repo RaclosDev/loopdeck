@@ -2,6 +2,7 @@ import type { AxiosAdapter, AxiosResponse } from 'axios';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api, { REQUEST_TIMEOUT_MS, SLOW_REQUEST_TIMEOUT_MS } from './client';
+import { refreshAcrossTabs } from '../lib/refreshLock';
 
 const respond = (config: Parameters<AxiosAdapter>[0], status: number) => {
   const response = { status, data: {}, config, headers: {}, statusText: '' } as AxiosResponse;
@@ -43,6 +44,25 @@ describe('api client session handling', () => {
     };
     await expect(api.get('/decks')).rejects.toBeTruthy();
     expect(calls).toEqual(['/decks']);
+  });
+
+  it('waits for a refresh already running instead of asking with the expired token', async () => {
+    const sent: unknown[] = [];
+    api.defaults.adapter = (config) => {
+      sent.push(config.headers.Authorization);
+      return respond(config, 200);
+    };
+    let finish!: (token: string) => void;
+    const refreshing = refreshAcrossTabs(
+      'old-token',
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    const request = api.get('/decks');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(sent).toEqual([]);
+    finish('new-token');
+    await Promise.all([refreshing, request]);
+    expect(sent).toEqual(['Bearer new-token']);
   });
 
   it('gives every request a maximum time and more room to the slow ones', async () => {

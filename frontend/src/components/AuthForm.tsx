@@ -7,11 +7,12 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { usePasskeyButton, useConditionalPasskey } from '../hooks/usePasskeySignIn';
 import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
+import { errorMessage } from '../lib/errorMessage';
+import { newPasswordProblem } from '../lib/newPassword';
 import { deviceHasPasskey } from '../lib/passkeyDevice';
 import { passkeyButtonLabel, passkeysSupported } from '../lib/webauthn';
 
 /** Lo mismo que pide el servidor para una cuenta nueva. */
-const MIN_PASSWORD_LENGTH = 6;
 const MAX_NAME_LENGTH = 80;
 
 const SIGN_IN_FAILED = 'No se ha podido entrar. Revisa el email y la contraseña.';
@@ -33,7 +34,8 @@ const rejected = (error: unknown) =>
 
 /**
  * Acceso único de /login y /registro: la llave del dispositivo, Google y el email con contraseña.
- * «Continuar» entra si el email y la contraseña son de una cuenta y, si no, la crea con ellos.
+ * «Continuar» entra si el email y la contraseña son de una cuenta; si no, ofrece crearla con ellos, sin
+ * hacerlo por su cuenta: con una letra equivocada en el email aparecería una cuenta vacía.
  *
  * @param active el acceso está a la vista: solo entonces se pide el reto de la llave y se ofrece en
  *   el autocompletado del email
@@ -49,6 +51,8 @@ export default function AuthForm({
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  /** No se ha podido entrar con estos datos: se ofrece crear una cuenta con ellos. */
+  const [offerAccount, setOfferAccount] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -84,53 +88,44 @@ export default function AuthForm({
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [event.target.name]: event.target.value });
+    setOfferAccount(false);
   };
 
-  /**
-   * Entra con el email y la contraseña. Si el servidor no los acepta (no dice si el email existe),
-   * con una contraseña válida para una cuenta nueva la crea; si ese email ya tenía cuenta, el alta
-   * también se rechaza y queda el aviso de revisar los datos.
-   */
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  /** Lo común a entrar y a crear la cuenta: abre la sesión o devuelve `false` si los datos no valen. */
+  const openSession = async (path: string, data: Record<string, string>): Promise<boolean> => {
     stopPasskeyAutofill();
     setError('');
+    setOfferAccount(false);
     setLoading(true);
-    const email = form.email.trim();
     try {
-      try {
-        const res = await api.post('/auth/login', { email, password: form.password });
-        login(res.data.token);
-        return;
-      } catch (loginError) {
-        if (!rejected(loginError)) throw loginError;
-      }
-      if (form.password.length < MIN_PASSWORD_LENGTH) {
-        setError(
-          `${SIGN_IN_FAILED} Para crear una cuenta nueva, la contraseña necesita al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
-        );
-        return;
-      }
-      try {
-        const res = await api.post('/auth/register', {
-          email,
-          name: nameFromEmail(email),
-          password: form.password,
-        });
-        login(res.data.token);
-      } catch (registerError) {
-        if (!rejected(registerError)) throw registerError;
-        setError(SIGN_IN_FAILED);
-      }
+      const res = await api.post<{ token: string }>(path, data);
+      login(res.data.token);
+      return true;
     } catch (failure) {
-      setError(
-        isAxiosError(failure) && failure.response?.status === 429
-          ? 'Demasiados intentos seguidos. Espera unos minutos y vuelve a probar.'
-          : 'No se ha podido entrar ahora mismo. Inténtalo de nuevo en un momento.',
-      );
+      if (rejected(failure)) return false;
+      setError(errorMessage(failure, 'No se ha podido entrar ahora mismo.'));
+      return true;
     } finally {
       setLoading(false);
     }
+  };
+
+  /** Si el servidor no acepta los datos no dice si el email existe, y aquí tampoco se da a entender. */
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const { password } = form;
+    if (await openSession('/auth/login', { email: form.email.trim(), password })) return;
+    const problem = newPasswordProblem(password);
+    setError(
+      problem ? `${SIGN_IN_FAILED} Para crear una cuenta nueva: ${problem}` : SIGN_IN_FAILED,
+    );
+    setOfferAccount(!problem);
+  };
+
+  const handleRegister = async () => {
+    const email = form.email.trim();
+    const data = { email, name: nameFromEmail(email), password: form.password };
+    if (!(await openSession('/auth/register', data))) setError(SIGN_IN_FAILED);
   };
 
   const passkeyButton = withPasskeys && (
@@ -219,6 +214,17 @@ export default function AuthForm({
         >
           {loading ? 'Un momento…' : 'Continuar'}
         </button>
+        {offerAccount && (
+          <>
+            <p className="fam-access__legal">
+              ¿Es tu primera vez? Comprueba el email antes de crear la cuenta:{' '}
+              <strong className="break-all">{form.email.trim()}</strong>
+            </p>
+            <button type="button" className="fam-access__btn" onClick={() => void handleRegister()}>
+              Crear cuenta nueva
+            </button>
+          </>
+        )}
       </form>
       {!passkeyFirst && passkeyButton}
       <p className="fam-access__legal">

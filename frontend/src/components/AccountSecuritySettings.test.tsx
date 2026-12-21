@@ -7,10 +7,13 @@ import { accountApi } from '../services/api';
 
 const logout = vi.fn();
 const updateToken = vi.fn();
+const onPasskeysRemoved = vi.fn();
+const REMOVE_PASSKEYS = /Quitar también todas las llaves/;
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ logout, updateToken }) }));
 vi.mock('../services/api', () => ({
   accountApi: { renewSession: vi.fn(), logoutEverywhere: vi.fn() },
 }));
+vi.mock('../services/reviewSync', () => ({ flushPendingReviews: vi.fn() }));
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
@@ -36,7 +39,7 @@ const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Cambiar
 
 beforeEach(() => {
   vi.resetAllMocks();
-  render(<AccountSecuritySettings />);
+  render(<AccountSecuritySettings onPasskeysRemoved={onPasskeysRemoved} />);
 });
 
 describe('changing the password', () => {
@@ -45,9 +48,26 @@ describe('changing the password', () => {
     fillPasswords('vieja123', 'nueva456');
     submit();
     await waitFor(() => expect(updateToken).toHaveBeenCalledWith('jwt-nuevo'));
-    expect(accountApi.renewSession).toHaveBeenCalledWith('vieja123', 'nueva456');
+    expect(accountApi.renewSession).toHaveBeenCalledWith('vieja123', 'nueva456', false);
+    expect(onPasskeysRemoved).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers to remove the passkeys too', async () => {
+    vi.mocked(accountApi.renewSession).mockResolvedValue('jwt-nuevo');
+    fillPasswords('vieja123', 'nueva456');
+    fireEvent.click(screen.getByLabelText(REMOVE_PASSKEYS));
+    submit();
+    await waitFor(() => expect(onPasskeysRemoved).toHaveBeenCalled());
+    expect(accountApi.renewSession).toHaveBeenCalledWith('vieja123', 'nueva456', true);
+  });
+
+  it('does not send a new password longer than the server can use', () => {
+    fillPasswords('vieja123', 'ñ'.repeat(40));
+    submit();
+    expect(screen.getByRole('alert')).toHaveTextContent('demasiado larga');
+    expect(accountApi.renewSession).not.toHaveBeenCalled();
   });
 
   it('does not send a new password that is too short or does not match', () => {
@@ -98,9 +118,11 @@ describe('closing every session', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Cerrar sesión en todos los dispositivos' }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar todas' }));
+    fireEvent.click(await screen.findByLabelText(REMOVE_PASSKEYS));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar todas' }));
     await waitFor(() => expect(window.location.href).toBe('/'));
     expect(accountApi.logoutEverywhere).toHaveBeenCalledTimes(1);
+    expect(accountApi.logoutEverywhere).toHaveBeenCalledWith(true);
     expect(logout).toHaveBeenCalledTimes(1);
     Object.defineProperty(window, 'location', { value: realLocation, writable: true });
   });
