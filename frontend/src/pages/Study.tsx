@@ -1,7 +1,7 @@
 import { isLongCardContent, parseNoteFields, renderCloze } from '../lib/noteFields';
 import useStore from '../store/useStore';
 import StudyLoadError from '../components/StudyLoadError';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { marked } from 'marked';
 import { ArrowLeft, Undo2, Eye, Timer, CheckCircle2, Trophy } from 'lucide-react';
@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { Skeleton } from '../components/ui/skeleton';
 import { useReturnTo } from '../hooks/useReturnTo';
 import { useUnsavedWork } from '../lib/reloadGuard';
-import { htmlToText, sanitizeHtml } from '../lib/utils';
+import { sanitizeHtml } from '../lib/utils';
 import CustomReviewScheduleDialog from '../components/CustomReviewScheduleDialog';
 
 /** Tras mostrar la respuesta, los botones de nota ocupan el sitio del que se acaba de tocar. */
@@ -120,23 +120,6 @@ export default function Study() {
     const timer = setTimeout(() => setRatingsReady(true), TAP_GUARD_MS);
     return () => clearTimeout(timer);
   }, [flipped]);
-
-  // El botón que se pulsa desaparece (mostrar la respuesta, calificar): el foco pasa a la zona de los
-  // controles en vez de perderse, y la región viva lee la cara nueva.
-  const controlsRef = useRef<HTMLDivElement>(null);
-  const [announcement, setAnnouncement] = useState('');
-  const shownCard = useRef<string | null>(null);
-  useEffect(() => {
-    if (!card) return;
-    const first = shownCard.current === null;
-    shownCard.current = card.id;
-    if (first && !flipped) return;
-    setAnnouncement(
-      flipped ? `Respuesta: ${htmlToText(backHtml)}` : `Pregunta: ${htmlToText(frontHtml)}`,
-    );
-    if (document.activeElement === document.body || document.activeElement === null)
-      controlsRef.current?.focus({ preventScroll: true });
-  }, [card?.id, flipped, frontHtml, backHtml]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -346,7 +329,6 @@ export default function Study() {
     );
   }
 
-  const controlsLabel = flipped ? 'Valora tu respuesta' : 'Controles de la tarjeta';
   // Solo se frena el toque, sin cambiar el aspecto: con el teclado se puede calificar al momento.
   const ratingsStyle = { pointerEvents: ratingsReady ? 'auto' : 'none' } as const;
 
@@ -442,12 +424,7 @@ export default function Study() {
         {/* Controls */}
         {reading ? (
           <div
-            ref={controlsRef}
-            tabIndex={-1}
-            role="group"
-            aria-label={controlsLabel}
             style={{
-              outline: 'none',
               marginTop: '0.5rem',
               flexShrink: 0,
               display: 'flex',
@@ -489,12 +466,7 @@ export default function Study() {
           </div>
         ) : (
           <div
-            ref={controlsRef}
-            tabIndex={-1}
-            role="group"
-            aria-label={controlsLabel}
             style={{
-              outline: 'none',
               marginTop: '1rem',
               flexShrink: 0,
               display: 'flex',
@@ -545,9 +517,6 @@ export default function Study() {
           </div>
         )}
       </div>
-      <p className="sr-only" aria-live="polite">
-        {announcement}
-      </p>
       <CustomReviewScheduleDialog
         open={customScheduleOpen}
         onOpenChange={setCustomScheduleOpen}

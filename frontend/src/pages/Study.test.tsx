@@ -59,17 +59,6 @@ it('ignores taps on the ratings until there has been time to see the answer', ()
   expect(area).toHaveStyle({ pointerEvents: 'auto' });
 });
 
-it('keeps the focus and reads out the answer and the next question', async () => {
-  vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: {}, reviewId: 'r' } as never);
-  show();
-  expect(screen.getByRole('group', { name: 'Valora tu respuesta' })).toHaveFocus();
-  expect(screen.getByText('Respuesta: Solución uno')).toBeInTheDocument();
-  good().focus();
-  await act(async () => void fireEvent.click(good()));
-  expect(await screen.findByText('Pregunta: Pregunta dos')).toBeInTheDocument();
-  expect(screen.getByRole('group', { name: 'Controles de la tarjeta' })).toHaveFocus();
-});
-
 it('goes on studying when a save fails, says so, and only stops at the last card', async () => {
   vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
   show();
