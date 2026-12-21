@@ -88,7 +88,7 @@ export default function RateDemo() {
         <b
           key={tick}
           className={tick ? 'is-pop' : undefined}
-          style={{ ['--rate' as string]: `var(--ld-${RATINGS[picked]!.key})` }}
+          style={{ ['--rate' as string]: `var(--ld-${RATINGS[picked]!.key}-ink)` }}
         >
           {RATINGS[picked]!.when}
         </b>

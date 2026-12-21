@@ -55,7 +55,7 @@
   /* Borders */
   --border-subtle: rgba(17, 24, 39, 0.2);
   --border-medium: #788076;
-  --border-accent: #0b5f74;
+  --border-accent: var(--accent-primary);
   --border-color: rgba(17, 24, 39, 0.3);
 
   /* Text - WCAG AA compliant */
@@ -63,7 +63,7 @@
   --text-main: #111827;
   --text-secondary: #48505c;
   --text-muted: #565c63;
-  --text-accent: #0b5f74;
+  --text-accent: var(--accent-primary);
 
   /* Accent Colors */
   --accent-primary: #0b5f74;
@@ -841,7 +841,7 @@ body.light-mode .theme-toggle-btn {
   width: 100%;
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-medium);
+  border: 1px solid var(--border-field);
   background: var(--bg-input);
   color: var(--text-primary);
   font-size: 0.9375rem;
@@ -1063,11 +1063,6 @@ body.light-mode .theme-toggle-btn {
   margin-bottom: 0;
 }
 
-.quiz-option-btn {
-  width: 100%;
-  min-height: 48px;
-}
-
 /* ==========================================================================
    DOCX Modal & Bulk Action Bar
    ========================================================================== */
@@ -1104,8 +1099,10 @@ body.light-mode .theme-toggle-btn {
 }
 
 .docx-viewer-container {
-  background: var(--paper);
+  /* Un documento de Word sin color propio trae letra negra: el folio es blanco en los dos temas. */
+  background: #ffffff;
   color: #000000;
+  color-scheme: light;
   padding: 1rem;
   border-radius: var(--radius-md);
   min-height: 400px;
@@ -1280,7 +1277,7 @@ body.light-mode .theme-toggle-btn {
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  border: 1px solid var(--border-medium);
+  border: 1px solid var(--border-field);
   background: var(--bg-input);
   color: var(--ink);
   font: inherit;

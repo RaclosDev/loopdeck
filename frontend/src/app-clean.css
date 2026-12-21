@@ -7,9 +7,17 @@
   --rate-again: #dc2626;
   --rate-hard: #ea580c;
   --rate-good: #ca8a04;
-  /* El amarillo es claro: al pulsar «Bien», el texto va oscuro. */
-  --rate-good-on: #111827;
   --rate-easy: #15803d;
+  /* El naranja y el amarillo son claros: al pulsar «Difícil» o «Bien», el texto va oscuro. */
+  --rate-hard-on: #111827;
+  --rate-good-on: #111827;
+  /* El nombre de la nota, en un tono más oscuro que su borde: el del borde no llega a leerse. */
+  --rate-again-ink: #c81e1e;
+  --rate-hard-ink: #c2410c;
+  --rate-good-ink: #8a5a00;
+  --rate-easy-ink: #166534;
+  /* Bordes de campos e interruptor apagado: 3:1 con su fondo. */
+  --border-field: #7f8590;
   --paper: #ffffff;
   --bg-primary: #ffffff;
   --bg-secondary: #f4f3f0;
@@ -48,8 +56,14 @@ body.dark-mode {
   --rate-again: #f87171;
   --rate-hard: #fb923c;
   --rate-good: #facc15;
-  --rate-good-on: var(--app-sheet);
   --rate-easy: #4ade80;
+  --rate-hard-on: var(--app-sheet);
+  --rate-good-on: var(--app-sheet);
+  --rate-again-ink: var(--rate-again);
+  --rate-hard-ink: var(--rate-hard);
+  --rate-good-ink: var(--rate-good);
+  --rate-easy-ink: var(--rate-easy);
+  --border-field: #757c88;
   --wall: #0e1014;
   --paper: #181b21;
   --ink: #eceef2;
@@ -63,17 +77,18 @@ body.dark-mode {
   --border-subtle: rgba(236, 238, 242, 0.1);
   --border-medium: rgba(236, 238, 242, 0.3);
   --border-color: rgba(236, 238, 242, 0.14);
-  --border-accent: #4fb0c6;
+  --border-accent: var(--accent-primary);
   --text-primary: #eceef2;
   --text-main: #eceef2;
   --text-secondary: #c3c8d0;
   --text-muted: #8e95a0;
-  --text-accent: #4fb0c6;
-  --accent-primary: #4fb0c6;
-  --accent-primary-light: #4fb0c6;
-  --accent-primary-dark: #7cc6d7;
-  --accent-primary-rgb: 79, 176, 198;
-  --accent-glow: rgba(79, 176, 198, 0.12);
+  --text-accent: var(--accent-primary);
+  /* El color principal elegido en Configuración llega aclarado para este tema (colorHelper.ts). */
+  --accent-primary: var(--accent-on-dark, #4fb0c6);
+  --accent-primary-light: var(--accent-primary);
+  --accent-primary-dark: var(--accent-on-dark-strong, #7cc6d7);
+  --accent-primary-rgb: var(--accent-on-dark-rgb, 79, 176, 198);
+  --accent-glow: rgba(var(--accent-primary-rgb), 0.12);
   --app-sheet: #181b21;
   --app-rule: rgba(236, 238, 242, 0.14);
   --app-lift: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 50px -24px rgba(0, 0, 0, 0.8);
@@ -269,22 +284,27 @@ body.dark-mode .flashcard-face {
 /* Cada nota lleva su color en el borde, el nombre y al pulsarla; el resto del botón, sobrio. */
 .rating-btn--again {
   --rate: var(--rate-again);
+  --rate-ink: var(--rate-again-ink);
 }
 .rating-btn--hard {
   --rate: var(--rate-hard);
+  --rate-ink: var(--rate-hard-ink);
+  --rate-on: var(--rate-hard-on);
 }
 .rating-btn--good {
   --rate: var(--rate-good);
+  --rate-ink: var(--rate-good-ink);
   --rate-on: var(--rate-good-on);
 }
 .rating-btn--easy {
   --rate: var(--rate-easy);
+  --rate-ink: var(--rate-easy-ink);
 }
 .rating-btn[class*='rating-btn--'] {
   border-color: var(--rate, var(--app-ink));
 }
 .rating-btn .rating-btn__label {
-  color: var(--rate, inherit);
+  color: var(--rate-ink, inherit);
 }
 .rating-btn__label {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
@@ -454,10 +474,10 @@ select {
   color: inherit;
 }
 body.dark-mode .brand span:last-child {
-  color: #4fb0c6;
+  color: var(--accent-primary);
 }
 .sidebar :focus-visible {
-  outline-color: #4fb0c6;
+  outline-color: var(--accent-primary);
 }
 
 /* ---------- Oscuro: dentro de las hojas la tinta sigue siendo clara ---------- */
@@ -567,7 +587,7 @@ body.dark-mode .brand span:first-child {
   grid-template-columns: 44px 72px 44px;
   align-items: stretch;
   height: 48px;
-  border: 1px solid var(--border-medium);
+  border: 1px solid var(--border-field);
   border-radius: 12px;
   background: var(--app-sheet);
   overflow: hidden;
@@ -609,7 +629,7 @@ body.dark-mode .brand span:first-child {
   outline: none;
 }
 .crs .crs__amount[aria-invalid='true'] {
-  color: var(--rate-again);
+  color: var(--color-danger);
 }
 .crs__units {
   flex: 1 1 220px;
@@ -954,7 +974,7 @@ body.dark-mode .brand span:first-child {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: var(--border-medium);
+  background: var(--border-field);
   transition: background-color 0.15s;
   pointer-events: none;
 }
@@ -974,6 +994,7 @@ body.dark-mode .brand span:first-child {
   background: var(--accent-primary);
 }
 .ld-switch input:checked + span::after {
+  background: var(--color-primary-foreground);
   transform: translateX(20px);
 }
 .ld-switch input:focus-visible + span {
@@ -1039,5 +1060,131 @@ body.dark-mode .brand span:first-child {
 @media (prefers-reduced-motion: reduce) {
   .study-skeleton {
     animation: none;
+  }
+}
+
+/* ---------- Test de opciones y test por bloques ---------- */
+.quiz {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 12px 0 0;
+}
+.quiz-question {
+  margin-bottom: 20px;
+  padding: 1.5rem;
+  text-align: center;
+  font-size: 1.2rem;
+}
+.quiz-question:focus,
+.quiz-finished h1:focus {
+  outline: none;
+}
+.quiz-question__label {
+  margin-bottom: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.quiz-options {
+  display: grid;
+  gap: 12px;
+}
+.quiz-option-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 1rem;
+  border: 1px solid var(--border-field);
+  border-radius: var(--radius-lg);
+  background: var(--bg-glass-strong);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.quiz-option-btn .flashcard-content {
+  display: block;
+}
+.quiz-option-btn[aria-disabled='true'] {
+  cursor: default;
+}
+.quiz-option-btn.is-correct {
+  border-color: var(--color-success);
+  background: var(--color-success-bg);
+}
+.quiz-option-btn.is-wrong {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+.quiz-option-btn.is-other {
+  opacity: 0.65;
+}
+.quiz-option__verdict {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--color-success);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.is-wrong .quiz-option__verdict {
+  color: var(--color-danger);
+}
+/* «Siguiente» queda a la vista aunque las opciones ocupen más que la pantalla. */
+.quiz-next {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+  padding: 12px 0 calc(12px + var(--safe-bottom));
+  background: var(--study-surface, var(--app-sheet));
+}
+.quiz-next .btn {
+  min-height: 48px;
+  padding-inline: 3rem;
+  font-size: 1.1rem;
+}
+.quiz-finished {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.quiz-finished__icon {
+  margin-bottom: 16px;
+  color: var(--color-success);
+}
+.quiz-finished h1 {
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+.quiz-finished p {
+  margin-bottom: 2rem;
+  color: var(--text-muted);
+  font-size: 1.2rem;
+}
+.quiz-finished p strong {
+  color: var(--accent-primary);
+}
+.quiz-finished__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+.quiz-finished__actions .btn {
+  min-height: 52px;
+  padding-inline: 2rem;
+  font-size: 1.1rem;
+}
+/* En el móvil las pantallas de estudio van sobre la pared, sin folio. */
+@media (max-width: 768px) {
+  .main-content.study-mode {
+    --study-surface: var(--wall);
   }
 }

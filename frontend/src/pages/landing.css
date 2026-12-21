@@ -28,8 +28,14 @@ html body:has(.ld-page) {
   --ld-again: #dc2626;
   --ld-hard: #ea580c;
   --ld-good: #ca8a04;
-  --ld-good-on: #111827;
   --ld-easy: #15803d;
+  --ld-hard-on: #111827;
+  --ld-good-on: #111827;
+  --ld-again-ink: #c81e1e;
+  --ld-hard-ink: #c2410c;
+  --ld-good-ink: #8a5a00;
+  --ld-easy-ink: #166534;
+  --ld-field: #7f8590;
   --ld-hi: rgba(11, 95, 116, 0.2);
   --ld-rule: rgba(17, 24, 39, 0.16);
   --ld-shadow: 0 2px 6px rgba(17, 24, 39, 0.05), 0 24px 50px -28px rgba(17, 24, 39, 0.4);
@@ -573,8 +579,14 @@ html:has(.ld-page) {
     --ld-again: #f87171;
     --ld-hard: #fb923c;
     --ld-good: #facc15;
-    --ld-good-on: var(--ld-sheet);
     --ld-easy: #4ade80;
+    --ld-hard-on: var(--ld-sheet);
+    --ld-good-on: var(--ld-sheet);
+    --ld-again-ink: var(--ld-again);
+    --ld-hard-ink: var(--ld-hard);
+    --ld-good-ink: var(--ld-good);
+    --ld-easy-ink: var(--ld-easy);
+    --ld-field: #757c88;
     --ld-hi: rgba(79, 176, 198, 0.25);
     --ld-rule: rgba(236, 238, 242, 0.14);
     --ld-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 50px -24px rgba(0, 0, 0, 0.8);
@@ -633,6 +645,14 @@ html:has(.ld-page) {
 
 /* La tarjeta, sus campos y sus botones son los del bloque «Acceso único» de family.css, común a
    las cuatro apps. Aquí solo va lo que la rodea: la ventana, la página suelta y la demo. */
+
+/* family.css es igual en las cuatro apps: el borde de sus campos se oscurece aquí hasta 3:1. */
+.ld-page .fam-access .fam-access__input:not(:focus-visible, [aria-invalid='true']) {
+  border-color: var(--ld-field);
+}
+.ld-page .fam-access .fam-access__input[aria-invalid='true'] {
+  border-color: var(--fam-danger);
+}
 
 /* «Continuar con Google» y sus avisos, en una columna del ancho de la tarjeta. */
 .fam-access__google {
