@@ -29,9 +29,29 @@ const REMOVE_TIMEOUT_MS = 500;
 /** Último sitio al que se llegó con atrás o adelante, si después no se ha abierto nada. */
 let landed: { idx?: number; layer: number } | null = null;
 
+/**
+ * Se está cargando otra página («Cerrar sesión» cierra el menú y recarga). Mover el historial ahora
+ * cancelaría esa carga, y al irse da igual que sobre una entrada.
+ */
+let leaving: ReturnType<typeof setTimeout> | null = null;
+/** Si en este tiempo la página sigue aquí, la carga no ha llegado a ocurrir. */
+const LEAVE_TIMEOUT_MS = 10_000;
+
+function handleBeforeUnload() {
+  if (leaving) clearTimeout(leaving);
+  leaving = setTimeout(stay, LEAVE_TIMEOUT_MS);
+}
+
+/** La página se queda, o vuelve de la caché de atrás y adelante: el historial se pone al día. */
+function stay() {
+  if (leaving) clearTimeout(leaving);
+  leaving = null;
+  schedule();
+}
+
 function reconcile() {
   scheduled = false;
-  if (removing) return;
+  if (removing || leaving) return;
   const current = added();
   for (let layer = current + 1; layer <= layers.length; layer++) {
     landed = null;
@@ -77,6 +97,8 @@ function handlePopState() {
 
 if (!EMBED) {
   window.addEventListener('popstate', handlePopState);
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  window.addEventListener('pageshow', stay);
   // Si se recargó con algo abierto, su entrada sobra.
   schedule();
 }

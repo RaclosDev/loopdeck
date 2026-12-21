@@ -140,3 +140,15 @@ it('returning from study goes back instead of leaving an entry that reopens it',
   await back();
   expect(screen.getByText('Inicio')).toBeInTheDocument();
 });
+
+it('leaves the history alone while another page is loading, and tidies it up if it stays', async () => {
+  await click('Abrir menú');
+  // «Cerrar sesión» cierra el menú y recarga: retroceder ahora cancelaría la recarga.
+  fireEvent(window, new Event('beforeunload'));
+  await click('Cerrar');
+  expect(window.history.state).toMatchObject({ layer: 1 });
+  fireEvent(window, new Event('pageshow'));
+  await settle();
+  expect(window.history.state.layer).toBeUndefined();
+  expect(screen.getByText('Mazos')).toBeInTheDocument();
+});

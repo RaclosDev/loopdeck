@@ -545,14 +545,6 @@ body.light-mode .theme-toggle-btn {
   gap: 4px;
 }
 
-.kpi-card.success {
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-.kpi-card.warning {
-  border-color: rgba(245, 158, 11, 0.3);
-}
-
 .kpi-label {
   font-size: 0.6875rem;
   font-weight: 700;

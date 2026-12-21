@@ -31,12 +31,6 @@ body.light-mode .sheet-canvas {
   overflow-wrap: anywhere;
   margin: 0;
 }
-.canvas-heading p:not(.canvas-eyebrow) {
-  margin-top: 8px;
-  color: var(--canvas-muted);
-  font-size: 0.9375rem;
-  line-height: 1.65;
-}
 .canvas-heading > button {
   flex-shrink: 0;
 }
