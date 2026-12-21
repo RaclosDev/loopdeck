@@ -49,6 +49,8 @@ services:
       ALERT_EMAIL: ${ALERT_EMAIL:-}
       AI_DAILY_BUDGET: ${AI_DAILY_BUDGET:-2000}
       AI_DAILY_BUDGET_PER_USER: ${AI_DAILY_BUDGET_PER_USER:-500}
+      STUDY_ZONE: ${STUDY_ZONE:-Europe/Madrid}
+      APP_VERSION: ${APP_VERSION:-local}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
 
