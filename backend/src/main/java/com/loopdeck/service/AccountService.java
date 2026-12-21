@@ -5,10 +5,13 @@ import com.loopdeck.model.Deck;
 import com.loopdeck.model.Note;
 import com.loopdeck.model.Review;
 import com.loopdeck.model.User;
+import com.loopdeck.exception.TooManyRequestsException;
+import com.loopdeck.security.SlidingWindowLimiter;
 import com.loopdeck.repository.CardRepository;
 import com.loopdeck.repository.DeckDocumentRepository;
 import com.loopdeck.repository.DeckRepository;
 import com.loopdeck.repository.NoteRepository;
+import com.loopdeck.repository.PasskeyRepository;
 import com.loopdeck.repository.ReviewRepository;
 import com.loopdeck.repository.UserRepository;
 import org.slf4j.Logger;
@@ -29,6 +32,7 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 
 /** Derechos sobre los datos personales: descargar todo lo que hay de un usuario y borrar su cuenta. */
 @Service
@@ -38,6 +42,11 @@ public class AccountService {
     private static final int ID_CHUNK = 1000;
     /** Filas por página al escribir la descarga. */
     static final int PAGE_SIZE = 500;
+    /** Descargas que se preparan a la vez: cada una ocupa una de las 10 conexiones a la base de datos. */
+    static final int MAX_SIMULTANEOUS_EXPORTS = 2;
+    static final int EXPORTS_PER_HOUR = 10;
+    private final Semaphore exportSlots = new Semaphore(MAX_SIMULTANEOUS_EXPORTS);
+    private final SlidingWindowLimiter exportPace = new SlidingWindowLimiter(60 * 60_000L);
 
     private final UserRepository userRepository;
     private final DeckRepository deckRepository;
@@ -45,6 +54,7 @@ public class AccountService {
     private final CardRepository cardRepository;
     private final ReviewRepository reviewRepository;
     private final DeckDocumentRepository deckDocumentRepository;
+    private final PasskeyRepository passkeyRepository;
     private final RefreshTokenService refreshTokenService;
     private final ObjectMapper objectMapper;
     private final PlatformTransactionManager transactionManager;
@@ -52,7 +62,7 @@ public class AccountService {
 
     public AccountService(UserRepository userRepository, DeckRepository deckRepository, NoteRepository noteRepository,
                           CardRepository cardRepository, ReviewRepository reviewRepository,
-                          DeckDocumentRepository deckDocumentRepository, RefreshTokenService refreshTokenService,
+                          DeckDocumentRepository deckDocumentRepository, PasskeyRepository passkeyRepository, RefreshTokenService refreshTokenService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
                           EntityManager entityManager) {
         this.userRepository = userRepository;
@@ -61,6 +71,7 @@ public class AccountService {
         this.cardRepository = cardRepository;
         this.reviewRepository = reviewRepository;
         this.deckDocumentRepository = deckDocumentRepository;
+        this.passkeyRepository = passkeyRepository;
         this.refreshTokenService = refreshTokenService;
         this.objectMapper = objectMapper;
         this.transactionManager = transactionManager;
@@ -69,7 +80,10 @@ public class AccountService {
 
     public record AccountInfo(String id, String email, String name, boolean googleLinked, boolean hasPassword, Instant createdAt,
                               Integer androidAppVersion, Instant androidAppSeenAt) {}
-    public record DocumentInfo(String deckId, String fileName, String contentType) {}
+    /** Un documento con su archivo, que se escribe en base64. */
+    public record DocumentCopy(String deckId, String fileName, String contentType, byte[] data) {}
+    /** Lo que identifica una llave para su dueño; la clave pública no le sirve de nada fuera de aquí. */
+    public record PasskeyInfo(String name, Instant createdAt, Instant lastUsedAt) {}
 
     /**
      * Apunta en la cuenta con qué versión de la app de Android de Google Play se ha abierto por última vez:
@@ -89,10 +103,21 @@ public class AccountService {
     /**
      * Escribe la descarga en {@code out} como JSON, por páginas de {@value #PAGE_SIZE} filas y con una
      * instantánea coherente de la base de datos (una transacción de solo lectura con aislamiento repetible), de
-     * modo que la memoria usada no crece con el tamaño de la cuenta.
+     * modo que la memoria usada no crece con el tamaño de la cuenta. {@code out} debe ser rápido (un archivo, no la
+     * red de quien descarga): mientras se escribe se retiene una conexión. Lanza 429 si ya hay demasiadas a la vez.
      */
     public void exportTo(String userId, OutputStream out) throws IOException {
-        exportTo(userId, out, PAGE_SIZE);
+        if (!exportSlots.tryAcquire()) {
+            throw new TooManyRequestsException("Hay otras descargas preparándose. Inténtalo de nuevo en un minuto");
+        }
+        try {
+            if (!exportPace.tryAcquire(userId, EXPORTS_PER_HOUR, System.currentTimeMillis())) {
+                throw new TooManyRequestsException("Ya has descargado tus datos varias veces. Inténtalo de nuevo más tarde");
+            }
+            exportTo(userId, out, PAGE_SIZE);
+        } finally {
+            exportSlots.release();
+        }
     }
 
     void exportTo(String userId, OutputStream out, int pageSize) throws IOException {
@@ -132,9 +157,19 @@ public class AccountService {
             json.writeName("documents");
             json.writeStartArray();
             for (int i = 0; i < deckIds.size(); i += ID_CHUNK) {
-                for (var d : deckDocumentRepository.findInfoByDeckIdIn(deckIds.subList(i, Math.min(i + ID_CHUNK, deckIds.size())))) {
-                    objectMapper.writeValue(json, new DocumentInfo(d.getDeckId(), d.getFileName(), d.getContentType()));
+                for (String deckId : deckDocumentRepository.findDeckIdsWithDocument(deckIds.subList(i, Math.min(i + ID_CHUNK, deckIds.size())))) {
+                    // De uno en uno: cada archivo puede ocupar 15 MB en memoria.
+                    var document = deckDocumentRepository.findById(deckId).orElseThrow();
+                    objectMapper.writeValue(json, new DocumentCopy(deckId, document.getFileName(), document.getContentType(), document.getFileData()));
+                    entityManager.clear();
                 }
+            }
+            json.writeEndArray();
+
+            json.writeName("passkeys");
+            json.writeStartArray();
+            for (var passkey : passkeyRepository.findByUserIdOrderByCreatedAtAsc(userId)) {
+                objectMapper.writeValue(json, new PasskeyInfo(passkey.getName(), passkey.getCreatedAt(), passkey.getLastUsedAt()));
             }
             json.writeEndArray();
 

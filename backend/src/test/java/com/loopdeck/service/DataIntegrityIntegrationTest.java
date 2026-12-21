@@ -235,7 +235,7 @@ class DataIntegrityIntegrationTest {
         refreshTokens.save(new com.loopdeck.model.RefreshToken(owner, Instant.now().plusSeconds(60), Instant.now().plusSeconds(120)));
 
         var export = export(owner, 500);
-        assertEquals(List.of("exportedAt", "account", "decks", "documents", "notes", "cards", "reviews"), export.propertyNames().stream().toList());
+        assertEquals(List.of("exportedAt", "account", "decks", "documents", "passkeys", "notes", "cards", "reviews"), export.propertyNames().stream().toList());
         assertEquals(owner, export.get("account").get("id").asString());
         assertEquals(List.of(mine.getId()), ids(export.get("decks")));
         assertEquals(List.of(note.getId()), ids(export.get("notes")));

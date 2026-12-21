@@ -17,7 +17,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 
 @RestController
@@ -34,16 +38,26 @@ public class UserController {
     }
 
     /**
-     * Todos los datos del usuario en un JSON descargable. Se escribe por partes directamente en la respuesta,
-     * sin cargar la cuenta entera en memoria.
+     * Todos los datos del usuario en un JSON descargable. Se prepara entero en un archivo temporal y después se
+     * envía: una descarga lenta no retiene la base de datos y, si algo falla al prepararla, responde un error en vez
+     * de un archivo a medias que parezca completo.
      */
     @GetMapping("/me/export")
     public void export(Authentication auth, HttpServletResponse response) throws IOException {
         accountService.requireAccount(auth.getName());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"loopdeck-datos.json\"");
-        accountService.exportTo(auth.getName(), response.getOutputStream());
+        Path file = Files.createTempFile("loopdeck-datos", ".json");
+        try {
+            try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(file), 64 * 1024)) {
+                accountService.exportTo(auth.getName(), out);
+            }
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding("UTF-8");
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"loopdeck-datos.json\"");
+            response.setContentLengthLong(Files.size(file));
+            Files.copy(file, response.getOutputStream());
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 
     /** Versión (versionCode) de la app de Android de Google Play con la que se está usando la cuenta. */
