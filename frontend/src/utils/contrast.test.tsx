@@ -77,7 +77,14 @@ const paint = (...layers: string[]) =>
       [255, 255, 255],
     );
 
-const APP = ['index.css', 'paper.css', 'study-sheets.css', 'ux-polish.css', 'app-paper.css'];
+const APP = [
+  'tailwind.css',
+  'index.css',
+  'paper.css',
+  'study-sheets.css',
+  'ux-polish.css',
+  'app-paper.css',
+];
 const appSheets = [...APP, 'app-clean.css'].map(read);
 const root = resolveVars(collect(appSheets, ['@theme', ':root']));
 const theme = (mode: 'light' | 'dark') =>

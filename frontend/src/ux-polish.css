@@ -1,13 +1,6 @@
 .main-content-inner:not(.sheet-canvas) {
   flex: 0 0 auto;
 }
-.page-heading {
-  margin-bottom: 20px;
-  padding-bottom: 14px;
-}
-.page-heading h1 {
-  font-size: clamp(1.75rem, 3vw, 2.3rem);
-}
 .page-state {
   display: flex;
   flex-direction: column;
@@ -44,16 +37,11 @@
 }
 .browser-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  padding: 16px;
 }
 .browser-filters label {
   display: grid;
   gap: 6px;
   min-width: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 .browser-filters select,
 .browser-filters input {
@@ -69,7 +57,6 @@
   top: 50%;
   left: 12px;
   transform: translateY(-50%);
-  color: var(--text-muted);
   pointer-events: none;
 }
 .browser-search .browser-search-input {
@@ -98,16 +85,6 @@
 }
 .add-card-page .card {
   min-width: 0;
-}
-.editor-tools {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-}
-.editor-tools .btn {
-  font-family: 'Inter Variable', 'Inter', sans-serif;
-  min-height: 44px;
 }
 .study-title {
   font-size: 1.125rem;
@@ -255,10 +232,6 @@
   max-width: 800px;
   margin: 0 auto;
 }
-.study-header .study-progress {
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .tutor-session {
   /* Sigue al alto visible: con el teclado abierto o en horizontal, el campo de escribir no se sale. */
   height: calc(100dvh - 66px);
@@ -324,7 +297,7 @@
   body:has([contenteditable='true']:focus) .mobile-bottom-nav {
     display: none;
   }
-  .sidebar:not(.open) {
+  .sidebar {
     visibility: hidden;
   }
   .main-content {
@@ -335,9 +308,6 @@
   }
   .add-card-page .card {
     padding: 16px;
-  }
-  .editor-tools .btn {
-    padding: 6px 4px;
   }
 }
 
@@ -420,7 +390,6 @@
   min-height: 46px;
   padding: 6px 8px;
   border: 1px solid var(--ink);
-  border-radius: 4px;
   background: transparent;
   color: var(--ink);
   font-family: Anton, 'Arial Narrow', sans-serif;
@@ -737,17 +706,6 @@
     order: -1;
   }
 }
-.add-card-page .editor-tools .btn {
-  flex-direction: row !important;
-  justify-content: center;
-  gap: 6px !important;
-  min-height: 40px;
-  padding: 6px 8px !important;
-}
-.add-card-page .editor-tools .btn svg {
-  margin: 0;
-  flex-shrink: 0;
-}
 .add-card-actions {
   display: flex;
   gap: 12px;
@@ -773,24 +731,6 @@
     bottom: 8px;
   }
 }
-.add-card-page .editor-tools {
-  display: flex !important;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.add-card-page .editor-tools .btn {
-  flex: 1 1 auto;
-  width: auto;
-  white-space: nowrap;
-}
-@media (max-width: 420px) {
-  .add-card-page .editor-tools {
-    flex-wrap: nowrap;
-  }
-  .add-card-page .editor-tools .btn svg {
-    display: none;
-  }
-}
 
 /* ---------- Páginas de lista sobre el lienzo ----------
    Estadísticas, plantillas, explorar, añadir y configuración comparten el lienzo de Mis mazos:
@@ -804,19 +744,6 @@
 .page-canvas .card,
 .page-canvas .kpi-card {
   color: var(--ink);
-  background: var(--paper);
-  /* En oscuro el borde de tinta no se ve contra la pared: la sombra desplazada va en claro
-     para que la hoja conserve el mismo recuadro y la misma sombrita que en claro. */
-  border: 1px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: none;
-}
-body.light-mode .page-canvas .card,
-body.light-mode .page-canvas .kpi-card {
-  background: var(--app-sheet);
-  border: 1px solid var(--app-ink);
-  border-radius: 6px;
-  box-shadow: none;
 }
 /* Una hoja dentro de otra no repite marco: queda como un recuadro fino. */
 .page-canvas .card .card,
@@ -870,16 +797,6 @@ body:not(.light-mode)
 .sheet-canvas .canvas-heading h1 {
   display: inline-block;
   max-width: 100%;
-  padding: 7px 16px 6px;
-  font-size: clamp(1.3rem, 2.3vw, 1.8rem);
-  line-height: 1.15;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: none;
-}
-body.light-mode .sheet-canvas .canvas-heading h1 {
-  box-shadow: none;
 }
 .sheet-canvas .canvas-heading {
   padding: 4px 6px 4px 2px;
@@ -889,9 +806,6 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 .study-counts:not(.study-counts--compact) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  background: var(--paper);
   box-shadow: none;
   overflow: hidden;
 }
@@ -984,9 +898,6 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 .stats-deck-due {
   min-width: 68px;
   padding: 4px 8px 3px;
-  border: 1px solid var(--ink);
-  background: var(--accent-primary);
-  color: var(--ink);
   font:
     400 0.8125rem/1.2 'Anton',
     'Arial Narrow',
@@ -995,11 +906,6 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   text-transform: uppercase;
   text-align: center;
   white-space: nowrap;
-}
-.stats-deck-due.is-clear {
-  background: none;
-  border-color: var(--srs-review);
-  color: var(--srs-review);
 }
 @media (max-width: 640px) {
   .stats-deck-list li {
@@ -1017,10 +923,6 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 }
 .deck-study-summary .ink-status {
   padding: 5px 10px 4px;
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: var(--accent-primary);
-  color: var(--ink);
   font:
     400 0.9375rem/1.2 'Anton',
     'Arial Narrow',

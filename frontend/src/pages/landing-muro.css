@@ -2,10 +2,6 @@
  * Portada con muro de tarjetas, con el mismo acabado que la de PorrApp: pared neutra, hojas
  * blancas con borde fino, botones planos y un solo acento. Los colores vienen de `landing.css`.
  */
-
-.ld-muro {
-  --ld-snap: cubic-bezier(0.32, 0.72, 0, 1);
-}
 .ld-muro .fam-h2 {
   line-height: 1.12;
   text-wrap: balance;

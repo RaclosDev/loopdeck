@@ -36,7 +36,6 @@
   --app-sheet: #ffffff;
   --app-rule: rgba(17, 24, 39, 0.16);
   --app-lift: 0 2px 6px rgba(17, 24, 39, 0.05), 0 24px 50px -28px rgba(17, 24, 39, 0.4);
-  --app-shadow: none;
   --app-hi: rgba(11, 95, 116, 0.2);
   --tape: rgba(17, 24, 39, 0.07);
   /* Los tres estados, en tonos de la casa en vez de azul, naranja y verde */
@@ -82,7 +81,6 @@ body.dark-mode {
   --text-main: #eceef2;
   --text-secondary: #c3c8d0;
   --text-muted: #8e95a0;
-  --text-accent: var(--accent-primary);
   /* El color principal elegido en Configuración llega aclarado para este tema (colorHelper.ts). */
   --accent-primary: var(--accent-on-dark, #4fb0c6);
   --accent-primary-light: var(--accent-primary);
@@ -119,10 +117,6 @@ body.dark-mode {
   --color-accent: var(--bg-card-hover);
   --color-info: var(--accent-primary);
   --color-info-bg: var(--accent-glow);
-  --bg-base: var(--bg-primary);
-  --accent-hover: var(--accent-primary-dark);
-  --gradient-primary: linear-gradient(var(--accent-primary), var(--accent-primary));
-  --gradient-card: linear-gradient(var(--bg-card), var(--bg-card));
   --shadow-border: 0 0 0 1px var(--border-medium);
   --shadow-border-hover: 0 0 0 1px var(--border-accent);
   --color-red-400: #ff8a8a;
@@ -184,10 +178,6 @@ body.light-mode .page-canvas .kpi-card {
   border-radius: 12px;
   box-shadow: none;
 }
-.page-heading,
-.dashboard-heading {
-  border-bottom: 1px solid var(--app-rule);
-}
 
 /* ---------- Navegación ---------- */
 
@@ -235,7 +225,6 @@ body.light-mode .demo-banner {
 }
 .canvas-heading .canvas-create,
 .sheet-action--primary {
-  border: 1px solid var(--app-ink);
   box-shadow: none;
 }
 .canvas-heading .canvas-create:hover,
@@ -946,7 +935,6 @@ body.dark-mode .brand span:first-child {
   .main-content .sheet-action,
   .add-card-tool,
   .select-menu-btn,
-  .btn-sm,
   .add-card-page .add-card-preview-switch.paper-tabs button,
   .crs__units .paper-tabs button,
   body .fam-access .fam-access__forgot,
