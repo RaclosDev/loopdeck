@@ -2,7 +2,7 @@ import { AxiosError } from 'axios';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import toast from 'react-hot-toast';
-import AccountSecuritySettings, { DeleteAccountDialog } from './AccountSecuritySettings';
+import AccountSecuritySettings from './AccountSecuritySettings';
 import { accountApi } from '../services/api';
 
 const logout = vi.fn();
@@ -11,7 +11,7 @@ const onPasskeysRemoved = vi.fn();
 const REMOVE_PASSKEYS = /Quitar también todas las llaves/;
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ logout, updateToken }) }));
 vi.mock('../services/api', () => ({
-  accountApi: { renewSession: vi.fn(), logoutEverywhere: vi.fn(), deleteAccount: vi.fn() },
+  accountApi: { renewSession: vi.fn(), logoutEverywhere: vi.fn() },
 }));
 vi.mock('../services/reviewSync', () => ({ flushPendingReviews: vi.fn() }));
 vi.mock('react-hot-toast', () => ({
@@ -136,32 +136,5 @@ describe('closing every session', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(logout).not.toHaveBeenCalled();
     Object.defineProperty(window, 'location', { value: realLocation, writable: true });
-  });
-});
-
-describe('deleting the account', () => {
-  const onClose = vi.fn();
-  const confirm = (password: string) => {
-    render(<DeleteAccountDialog open onClose={onClose} />);
-    fireEvent.change(field('Contraseña'), { target: { value: password } });
-    fireEvent.click(screen.getByRole('button', { name: 'Borrar cuenta' }));
-  };
-
-  it('keeps everything when the identity is not confirmed', async () => {
-    localStorage.setItem('algo', 'mío');
-    vi.mocked(accountApi.deleteAccount).mockRejectedValue(status(403));
-    confirm('mala');
-    expect(await screen.findByRole('alert')).toHaveTextContent('confirmar tu identidad');
-    expect(accountApi.deleteAccount).toHaveBeenCalledWith({ password: 'mala' });
-    expect(localStorage.getItem('algo')).toBe('mío');
-    expect(logout).not.toHaveBeenCalled();
-  });
-
-  it('clears this browser once the server has deleted it', async () => {
-    localStorage.setItem('algo', 'mío');
-    vi.mocked(accountApi.deleteAccount).mockResolvedValue(undefined);
-    confirm('buena');
-    await waitFor(() => expect(logout).toHaveBeenCalled());
-    expect(localStorage.getItem('algo')).toBeNull();
   });
 });

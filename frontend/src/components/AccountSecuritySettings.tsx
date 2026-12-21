@@ -5,13 +5,10 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { useAuth } from '../context/AuthContext';
-import { accountApi, type Reauth } from '../services/api';
+import { accountApi } from '../services/api';
 import { flushPendingReviews } from '../services/reviewSync';
 import { errorMessage } from '../lib/errorMessage';
 import { newPasswordProblem } from '../lib/newPassword';
-import { reauthMessage } from '../lib/reauth';
-import { clearReviewOutbox } from '../lib/reviewOutbox';
-import ReauthDialog from './ReauthDialog';
 
 const CHANGE_FAILED = 'No se ha podido cambiar la contraseña.';
 
@@ -270,40 +267,5 @@ export default function AccountSecuritySettings({
         </DialogContent>
       </Dialog>
     </section>
-  );
-}
-
-/**
- * Borrar la cuenta, confirmando antes la identidad: una sesión abierta en un dispositivo ajeno no
- * basta. Lo abre Ajustes.
- *
- * @public
- */
-export function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { logout } = useAuth();
-
-  const deleteAccount = async (proof: Reauth): Promise<string | null> => {
-    try {
-      await accountApi.deleteAccount(proof);
-    } catch (err) {
-      return reauthMessage(err) ?? errorMessage(err, 'No se ha podido borrar la cuenta.');
-    }
-    localStorage.clear();
-    await clearReviewOutbox();
-    await logout();
-    window.location.href = '/';
-    return null;
-  };
-
-  return (
-    <ReauthDialog
-      open={open}
-      title="Borrar cuenta"
-      description="Se borrarán tu cuenta, tus mazos, tarjetas, repasos y documentos. No se puede deshacer: si quieres conservarlos, descarga antes tus datos. Para confirmarlo, demuestra que eres tú."
-      confirmLabel="Borrar cuenta"
-      destructive
-      onConfirm={deleteAccount}
-      onClose={onClose}
-    />
   );
 }
