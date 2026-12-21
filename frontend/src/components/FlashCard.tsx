@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import useStore from '../store/useStore';
 import { sanitizeHtml } from '../lib/utils';
 import { isLongCardContent } from '../lib/noteFields';
 
@@ -19,29 +21,73 @@ export default function FlashCard({
   cardState,
   reading = false,
 }: FlashCardProps) {
-  // Solo la cara que de verdad es larga lleva tipografía de lectura; una
-  // pregunta corta sigue centrada y grande.
-  const frontProse = reading && isLongCardContent(front || '');
-  const getStateColor = () => {
-    if (cardState === 'new') return 'var(--srs-new, #3b82f6)';
-    if (cardState === 'learning' || cardState === 'relearning')
-      return 'var(--srs-learning, #f97316)';
-    if (cardState === 'review') return 'var(--srs-review, #10b981)';
+  const animated = useStore((s) => s.settings.animationsEnabled !== false);
+  const frameRef = useRef<HTMLDivElement>(null);
+  // Cada tarjeta estrena sus dos caras: si reutilizara las de la anterior, al pasar de tarjeta
+  // terminarían de girar con el texto ya cambiado y asomaría la respuesta siguiente.
+  const cardKey = `${front}\u0000${back}`;
+  const shown = useRef({ cardKey, isFlipped });
+
+  // Al girar o cambiar de tarjeta desaparece el botón que se ha pulsado y el foco se queda en
+  // ninguna parte. Se lleva a la cara visible, y así el lector de pantalla la lee. Si el foco sigue
+  // en otro control (las flechas del Modo paseo), no se toca.
+  useEffect(() => {
+    if (shown.current.cardKey === cardKey && shown.current.isFlipped === isFlipped) return;
+    shown.current = { cardKey, isFlipped };
+    const frame = frameRef.current;
+    const active = document.activeElement;
+    if (!frame || (active && active !== document.body && !frame.contains(active))) return;
+    frame
+      .querySelector<HTMLElement>('.flashcard-face[aria-hidden="false"]')
+      ?.focus({ preventScroll: true });
+  }, [cardKey, isFlipped]);
+
+  const stateColor = () => {
+    if (cardState === 'new') return 'var(--srs-new)';
+    if (cardState === 'learning' || cardState === 'relearning') return 'var(--srs-learning)';
+    if (cardState === 'review') return 'var(--srs-review)';
     return 'var(--ink)';
+  };
+
+  const face = (side: 'front' | 'back', html: string) => {
+    const visible = (side === 'back') === isFlipped;
+    // Solo la cara que de verdad es larga lleva tipografía de lectura; una pregunta corta sigue
+    // centrada y grande.
+    const prose = reading && (side === 'back' || isLongCardContent(html));
+    const angle = visible ? 0 : side === 'front' ? 180 : -180;
+    return (
+      <div
+        key={`${side}\u0000${cardKey}`}
+        className={`card flashcard-face flashcard-face--${side}${reading ? ' is-reading' : ''}${
+          animated ? '' : ' is-still'
+        }`}
+        aria-hidden={!visible}
+        tabIndex={-1}
+        style={{
+          padding: reading ? '1.25rem 1.5rem' : '2rem',
+          borderTop: `5px solid ${stateColor()}`,
+          transform: `rotateY(${angle}deg)`,
+          visibility: visible ? 'visible' : 'hidden',
+          zIndex: visible ? 1 : 0,
+        }}
+      >
+        <div className="flashcard-scroll">
+          <div
+            className={`flashcard-text${prose ? ' card-reading' : ''}`}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(html || '') }}
+          />
+        </div>
+      </div>
+    );
   };
 
   return (
     <div
+      ref={frameRef}
       className="flashcard-frame"
       style={{
         perspective: '1200px',
-        position: 'relative',
-        width: '100%',
         maxWidth: reading ? 'none' : '32rem',
-        margin: '0 auto',
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
         cursor: !isFlipped ? 'pointer' : 'default',
       }}
       // Un `role="button"` aquí volvería el contenido «presentacional» y los lectores de pantalla
@@ -50,102 +96,8 @@ export default function FlashCard({
       role="presentation"
       onClick={() => !isFlipped && onFlip()}
     >
-      {/* Front */}
-      <div
-        className="card flashcard-face"
-        aria-hidden={isFlipped}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          padding: reading ? '1.25rem 1.5rem' : '2rem',
-          borderTop: `5px solid ${getStateColor()}`,
-          backfaceVisibility: 'hidden',
-          transition: 'transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1)',
-          transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-          zIndex: isFlipped ? 0 : 1,
-        }}
-      >
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            overflowY: 'auto',
-            minHeight: 0,
-            width: '100%',
-            textAlign: 'center',
-            scrollbarWidth: 'thin',
-          }}
-        >
-          <div
-            className={frontProse ? 'flashcard-text card-reading' : 'flashcard-text'}
-            style={{
-              // margen automático: centra si cabe y, si no cabe, no recorta el principio
-              margin: 'auto 0',
-              width: frontProse ? '100%' : undefined,
-              maxWidth: frontProse ? '46rem' : '100%',
-              fontSize: frontProse
-                ? '1.1rem'
-                : reading
-                  ? '1.35rem'
-                  : 'clamp(1.35rem, 1rem + 2.5vw, 1.75rem)',
-              lineHeight: 1.6,
-              color: 'var(--text-primary)',
-              fontWeight: 500,
-            }}
-            dangerouslySetInnerHTML={{ __html: sanitizeHtml(front || '') }}
-          />
-        </div>
-      </div>
-
-      {/* Back */}
-      <div
-        className="card flashcard-face"
-        aria-hidden={!isFlipped}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          padding: reading ? '1.25rem 1.5rem' : '2rem',
-          borderTop: `5px solid ${getStateColor()}`,
-          backfaceVisibility: 'hidden',
-          transition: 'transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1)',
-          transform: isFlipped ? 'rotateY(0deg)' : 'rotateY(-180deg)',
-          zIndex: isFlipped ? 1 : 0,
-        }}
-      >
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            overflowY: 'auto',
-            minHeight: 0,
-            width: '100%',
-            textAlign: 'center',
-            scrollbarWidth: 'thin',
-          }}
-        >
-          <div
-            className={reading ? 'flashcard-text card-reading' : 'flashcard-text'}
-            style={{
-              // en modo lectura el texto empieza arriba, como una página
-              margin: reading ? 0 : 'auto 0',
-              width: reading ? '100%' : undefined,
-              maxWidth: reading ? '46rem' : '100%',
-              fontSize: reading ? '1.1rem' : '1.25rem',
-              lineHeight: 1.6,
-              color: 'var(--text-primary)',
-            }}
-            dangerouslySetInnerHTML={{ __html: sanitizeHtml(back || '') }}
-          />
-        </div>
-      </div>
+      {face('front', front)}
+      {face('back', back)}
 
       <button
         type="button"

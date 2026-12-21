@@ -352,7 +352,69 @@ body.light-mode .sidebar .nav-item.text-destructive {
   min-width: 0;
 }
 .flashcard-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
   min-height: clamp(300px, 45dvh, 480px);
+  margin: 0 auto;
+}
+.card.flashcard-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  backface-visibility: hidden;
+  /* La cara oculta sigue a la vista mientras gira y desaparece al acabar. */
+  transition:
+    transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1),
+    visibility 0.65s;
+}
+.card.flashcard-face.is-still {
+  transition: none;
+}
+/* La cara recibe el foco solo para que el lector de pantalla la lea: no es un control. */
+.flashcard-face:focus {
+  outline: none;
+}
+.flashcard-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  text-align: center;
+  scrollbar-width: thin;
+}
+.flashcard-text {
+  max-width: 100%;
+  /* Margen automático: centra si cabe y, si no cabe, no recorta el principio. */
+  margin: auto 0;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+.flashcard-face--front .flashcard-text {
+  font-size: clamp(1.35rem, 1rem + 2.5vw, 1.75rem);
+  font-weight: 500;
+}
+.flashcard-face--back .flashcard-text {
+  font-size: 1.25rem;
+}
+.flashcard-face--front.is-reading .flashcard-text {
+  font-size: 1.35rem;
+}
+.flashcard-face .flashcard-text.card-reading {
+  width: 100%;
+  max-width: 46rem;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+/* En modo lectura la respuesta empieza arriba, como una página. */
+.flashcard-face--back .flashcard-text.card-reading {
+  margin: 0;
 }
 /* El control de voltear cubre la tarjeta; ya volteada deja pasar los clics al contenido. */
 .flashcard-flip {
@@ -371,6 +433,27 @@ body.light-mode .sidebar .nav-item.text-destructive {
 .flashcard-flip:focus-visible {
   outline: 2px solid var(--accent-primary, currentColor);
   outline-offset: 2px;
+}
+.explore-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.explore-hint {
+  margin-top: 2rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+.icon-btn--round {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
 }
 .explore-controls {
   width: 100%;
