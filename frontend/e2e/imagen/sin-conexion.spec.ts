@@ -1,4 +1,4 @@
-import { test, expect, type Request } from '@playwright/test';
+import { test, expect, type BrowserContext } from '@playwright/test';
 import {
   abrirConServiceWorker,
   crearMazo,
@@ -7,7 +7,27 @@ import {
   valorar,
 } from './servidor';
 
-const RESPUESTAS = '**/api/cards/*/review';
+/**
+ * El servidor atiende la primera petición a `url`, pero su respuesta no llega al teléfono. Devuelve la
+ * clave de cada petición que ha salido. Se intercepta en el contexto y no en la página porque las
+ * escrituras pasan por el service worker.
+ */
+async function perderPrimeraRespuesta(
+  context: BrowserContext,
+  url: string,
+  clave: (body: Record<string, unknown>, headers: Record<string, string>) => unknown,
+) {
+  const enviadas: unknown[] = [];
+  await context.route(url, async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.continue();
+    enviadas.push(clave(request.postDataJSON(), request.headers()));
+    if (enviadas.length > 1) return route.continue();
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
+  return enviadas;
+}
 
 test('repasar sin conexión, recargar y volver a tener red guarda cada respuesta una vez', async ({
   page,
@@ -42,23 +62,14 @@ test('repasar sin conexión, recargar y volver a tener red guarda cada respuesta
 
 test('si se pierde la respuesta de un repaso ya guardado, se reintenta solo y no se duplica', async ({
   page,
+  context,
 }) => {
   const deckId = await crearMazo(page, await entrarConCuentaNueva(page), 2);
   await page.goto(`/study/${deckId}`);
-
-  const envios: string[] = [];
-  page.on('request', (request: Request) => {
-    if (request.method() === 'POST' && /\/api\/cards\/[^/]+\/review$/.test(request.url()))
-      envios.push(request.postDataJSON().requestId);
-  });
-  // El servidor guarda el repaso, pero su respuesta no llega al teléfono.
-  await page.route(
-    RESPUESTAS,
-    async (route) => {
-      await route.fetch();
-      await route.abort('connectionreset');
-    },
-    { times: 1 },
+  const enviados = await perderPrimeraRespuesta(
+    context,
+    '**/api/cards/*/review',
+    (body) => body.requestId,
   );
   await valorar(page, /Fácil/);
   await expect.poll(() => repasosPorTarjeta(deckId)).toEqual([0, 1]);
@@ -67,32 +78,33 @@ test('si se pierde la respuesta de un repaso ya guardado, se reintenta solo y no
   await valorar(page, /Fácil/);
   await expect.poll(() => repasosPorTarjeta(deckId), { timeout: 30_000 }).toEqual([1, 1]);
   // El primero se repitió con la misma clave, y el servidor lo reconoció.
-  await expect.poll(() => envios.filter((id) => id === envios[0]).length).toBeGreaterThan(1);
-  expect(new Set(envios).size).toBe(2);
+  await expect.poll(() => enviados.length, { timeout: 30_000 }).toBe(3);
+  expect(enviados.filter((id) => id === enviados[0])).toHaveLength(2);
+  expect(repasosPorTarjeta(deckId)).toEqual([1, 1]);
 });
 
-test('si se pierde la respuesta al añadir una tarjeta, repetir no la duplica', async ({ page }) => {
+test('si se pierde la respuesta al añadir una tarjeta, repetir no la duplica', async ({
+  page,
+  context,
+}) => {
   const deckId = await crearMazo(page, await entrarConCuentaNueva(page), 0);
   await page.goto(`/add/${deckId}`);
   await page.getByRole('textbox', { name: 'Frente de la tarjeta' }).fill('Mitosis');
   await page.getByRole('textbox', { name: 'Dorso de la tarjeta' }).fill('División celular');
-  await page.route(
+  const enviadas = await perderPrimeraRespuesta(
+    context,
     '**/api/notes',
-    async (route) => {
-      await route.fetch();
-      await route.abort('connectionreset');
-    },
-    { times: 1 },
+    (_, headers) => headers['idempotency-key'],
   );
   const guardar = page.getByRole('button', { name: 'Añadir y cerrar', exact: true });
   await guardar.click();
   await expect.poll(() => repasosPorTarjeta(deckId)).toEqual([0]);
   // Lo escrito sigue ahí para repetirlo.
   await expect(page.getByRole('textbox', { name: 'Frente de la tarjeta' })).toHaveText('Mitosis');
-  const repeticion = page.waitForResponse(
-    (response) => response.url().endsWith('/api/notes') && response.request().method() === 'POST',
-  );
   await guardar.click();
-  expect((await repeticion).ok()).toBe(true);
+  await expect.poll(() => enviadas.length).toBe(2);
+  expect(enviadas[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(enviadas[1]).toBe(enviadas[0]);
+  await expect(page).not.toHaveURL(/\/add\//);
   expect(repasosPorTarjeta(deckId)).toEqual([0]);
 });
