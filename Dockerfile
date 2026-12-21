@@ -1,5 +1,8 @@
+# Las imágenes base van fijadas por digest: la misma receta da siempre la misma imagen. Dependabot
+# propone los parches (.github/dependabot.yml).
+
 # ── Etapa 1: Build del Frontend (React + Vite) ──────────────────────────────
-FROM node:26-alpine AS frontend-build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend-build
 WORKDIR /app/frontend
 
 # Instalamos dependencias primero (mejor uso del caché de Docker)
@@ -12,7 +15,7 @@ RUN npm run build
 # El resultado queda en /app/frontend/dist
 
 # ── Etapa 2: Build del Backend (Spring Boot + Maven) ────────────────────────
-FROM maven:3.9-eclipse-temurin-21 AS backend-build
+FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS backend-build
 WORKDIR /app
 
 # Copiamos el pom.xml y descargamos dependencias (caché)
@@ -29,7 +32,7 @@ COPY --from=frontend-build /app/frontend/dist ./src/main/resources/static
 RUN mvn clean package -DskipTests -B
 
 # ── Etapa 3: Imagen de producción (JRE mínimo Alpine) ───────────────────────
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 WORKDIR /app
 
 COPY --from=backend-build /app/target/*.jar app.jar
@@ -48,4 +51,22 @@ ENV SPRING_PROFILES_ACTIVE=prod
 RUN addgroup -S app && adduser -S app -G app
 USER app
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+# Memoria para un contenedor de 512 MB: la mitad para los datos de la aplicación y el resto acotado
+# (clases, código compilado, búferes e hilos). Si aun así se agota, el proceso termina en vez de
+# quedarse a medias, y la plataforma lo reinicia. Java lee esta variable al arrancar; se puede
+# cambiar desde el entorno sin reconstruir.
+ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=24m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+
+# Al parar (SIGTERM), Spring deja de aceptar peticiones y termina las que tenga en curso. Debe caber
+# en el margen de la plataforma antes del SIGKILL (30 s en Render).
+ENV SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE=20s
+
+# wget viene con Alpine (BusyBox). /api/version no consulta la base de datos, así que no la despierta.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=3s --retries=3 \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-8080}/api/version" || exit 1
+
+# /api/version responde el commit desplegado: Render lo da al ejecutar en RENDER_GIT_COMMIT y, en otro
+# sitio, se pasa con APP_VERSION. No se definen aquí: un valor vacío taparía el del proveedor.
+
+# Forma exec: Java es el proceso 1 y recibe el SIGTERM directamente.
+ENTRYPOINT ["java", "-jar", "app.jar"]
