@@ -76,7 +76,7 @@ export default defineConfig({
       exclude: ['src/test/**', 'src/**/*.d.ts', 'src/main.tsx', 'src/components/ui/**'],
       reporter: ['text-summary', 'html', 'json-summary'],
       // Justo por debajo de la cobertura actual, para que no baje.
-      thresholds: { lines: 57, statements: 56, functions: 48, branches: 48 },
+      thresholds: { lines: 66, statements: 65, functions: 59, branches: 58 },
     },
   },
 });
