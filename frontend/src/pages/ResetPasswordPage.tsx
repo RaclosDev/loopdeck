@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { isAxiosError } from 'axios';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { AUTH_PATHS } from '../lib/authRedirect';
+import { errorMessage } from '../lib/errorMessage';
+import { MIN_PASSWORD_LENGTH, newPasswordProblem } from '../lib/newPassword';
 import { endLocalSession } from '../lib/session';
 import AuthCard from './landing/AuthCard';
-
-const MIN_PASSWORD = 6;
 
 /**
  * /reset-password?token=…: elige la contraseña nueva con el enlace del correo. El token se lee una
@@ -32,8 +31,9 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    if (password.length < MIN_PASSWORD) {
-      setError(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres`);
+    const problem = newPasswordProblem(password);
+    if (problem) {
+      setError(problem);
       return;
     }
     setLoading(true);
@@ -49,12 +49,7 @@ export default function ResetPasswordPage() {
       }
       setDone(true);
     } catch (err) {
-      const message = isAxiosError(err) ? err.response?.data?.error : undefined;
-      setError(
-        typeof message === 'string' && message
-          ? message
-          : 'No se ha podido cambiar la contraseña. Inténtalo de nuevo.',
-      );
+      setError(errorMessage(err, 'No se ha podido cambiar la contraseña.'));
     } finally {
       setLoading(false);
     }
@@ -105,7 +100,7 @@ export default function ResetPasswordPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
-            minLength={MIN_PASSWORD}
+            minLength={MIN_PASSWORD_LENGTH}
             maxLength={100}
             className="fam-input"
             placeholder="Mínimo 6 caracteres"

@@ -6,7 +6,7 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, expect, it, vi } from 'vitest';
 import toast from 'react-hot-toast';
 import { studyApi } from '../services/api';
-import { queueReview, storedReviews } from '../lib/reviewOutbox';
+import { OUTBOX_EVENT, queueReview, storedReviews } from '../lib/reviewOutbox';
 import { useStudySession } from './useStudySession';
 import type { DueCardDto, StudyBatch } from '../types';
 
@@ -120,4 +120,33 @@ it('retries the pending save when the network comes back', async () => {
   await waitFor(() => expect(studyApi.reviewCard).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(result.current.saveError).toBe(false));
   expect(await storedReviews('account-a')).toEqual([]);
+});
+
+it('hands the stored reviews over to the common queue when leaving the screen', async () => {
+  vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
+  const pending = vi.fn();
+  window.addEventListener(OUTBOX_EVENT, pending);
+  const { result, unmount } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(3));
+  expect(pending).not.toHaveBeenCalled();
+  unmount();
+  await waitFor(() => expect(pending).toHaveBeenCalledTimes(1));
+  expect(toast).not.toHaveBeenCalled();
+  window.removeEventListener(OUTBOX_EVENT, pending);
+});
+
+it('offers to retry by hand if the review could not be stored in this browser', async () => {
+  // @ts-expect-error simula un navegador sin IndexedDB
+  globalThis.indexedDB = undefined;
+  vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
+  const { result, unmount } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(3));
+  unmount();
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.any(Function), expect.anything()));
 });

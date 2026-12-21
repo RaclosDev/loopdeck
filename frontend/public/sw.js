@@ -7,12 +7,18 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { API_CACHE_NAME, isOfflineCacheable } from '../src/lib/offlineCache';
+import { API_CACHE_NAME, isOfflineCacheable, outdatedByWrite } from '../src/lib/offlineCache';
 
-const CACHE_NAME = 'loopdeck-v2';
+/** Fragmentos de versiones anteriores, para las pestañas que siguen abiertas en ellas. */
+const PREVIOUS_PREFIX = 'loopdeck-previous-';
+const PREVIOUS_KEEP_MS = 3 * 24 * 60 * 60 * 1000;
+/** Su existencia dice que el service worker anterior ya sabía esperar a la página. */
+const WAITS_FOR_PAGE = 'loopdeck-waits-for-page';
+
+const manifest = self.__WB_MANIFEST;
 
 cleanupOutdatedCaches();
-precacheAndRoute(self.__WB_MANIFEST);
+precacheAndRoute(manifest);
 
 // Toda navegación (la raíz con `?v=3` de la PWA instalada, /decks/…, /study/…) recibe el index.html
 // precacheado: es una app de una sola página y sin esto no abre sin conexión. Se excluyen la API y
@@ -26,6 +32,16 @@ registerRoute(
   }),
 );
 
+/** Sube con cada escritura: lo que se pidió antes de ella ya no se puede guardar. */
+let writes = 0;
+
+const onlyIfNothingWasWritten = {
+  handlerWillStart: async ({ state }) => {
+    state.writes = writes;
+  },
+  cacheWillUpdate: async ({ response, state }) => (state.writes === writes ? response : null),
+};
+
 // API caching - Network First, solo para la lista blanca de offlineCache.ts (mazos y notas). La
 // sesión (/api/auth), la exportación, los documentos, las passkeys, la IA y la cola de estudio
 // nunca se guardan. La app borra esta caché al cerrar sesión, al ser expulsada o al cambiar de cuenta.
@@ -37,6 +53,7 @@ registerRoute(
     cacheName: API_CACHE_NAME,
     networkTimeoutSeconds: 5,
     plugins: [
+      onlyIfNothingWasWritten,
       new CacheableResponsePlugin({
         statuses: [200],
       }),
@@ -46,6 +63,43 @@ registerRoute(
       }),
     ],
   }),
+);
+
+async function forgetOutdated(pathname) {
+  writes += 1;
+  const outdated = outdatedByWrite(pathname);
+  const cache = await caches.open(API_CACHE_NAME);
+  const saved = await cache.keys();
+  await Promise.all(
+    saved
+      .filter((request) => outdated.some((path) => path.test(new URL(request.url).pathname)))
+      .map((request) => cache.delete(request)),
+  );
+}
+
+// Tras una escritura, la copia guardada es antigua: se borra antes de entregar la respuesta, para que
+// la lectura que hace la app a continuación no reciba lo de antes. También si la respuesta se pierde:
+// el servidor puede haberla guardado.
+async function write({ request, url }) {
+  writes += 1;
+  try {
+    return await fetch(request);
+  } finally {
+    await forgetOutdated(url.pathname).catch(() => undefined);
+  }
+}
+for (const method of ['POST', 'PUT', 'DELETE'])
+  registerRoute(({ url }) => outdatedByWrite(url.pathname).length > 0, write, method);
+
+// Un fragmento con hash que no está en la precaché es de una versión anterior: lo pide una pestaña
+// que aún no se ha recargado. El servidor ya no lo tiene, así que sale de lo que se guardó.
+registerRoute(
+  ({ url, request, sameOrigin }) =>
+    sameOrigin &&
+    url.pathname.startsWith('/assets/') &&
+    (request.destination === 'script' || request.destination === 'style'),
+  async ({ request }) =>
+    (await caches.match(request.url, { ignoreVary: true })) ?? (await fetch(request)),
 );
 
 // Assets caching - Stale While Revalidate
@@ -69,28 +123,62 @@ registerRoute(
   }),
 );
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+/** Copia los fragmentos de la versión activa que esta ya no trae, antes de que la precaché los borre. */
+async function keepPreviousAssets() {
+  const names = await caches.keys();
+  const current = new Set(
+    manifest.map((entry) => new URL(entry.url ?? entry, self.location.origin).href),
+  );
+  const previous = names
+    .filter((name) => name.startsWith(PREVIOUS_PREFIX))
+    .sort(
+      (a, b) => Number(b.slice(PREVIOUS_PREFIX.length)) - Number(a.slice(PREVIOUS_PREFIX.length)),
+    );
+  const expired = previous
+    .slice(1)
+    .filter((name) => Date.now() - Number(name.slice(PREVIOUS_PREFIX.length)) > PREVIOUS_KEEP_MS);
+  await Promise.all(expired.map((name) => caches.delete(name)));
+
+  const keep = `${PREVIOUS_PREFIX}${Date.now()}`;
+  for (const name of names.filter((item) => item.includes('precache'))) {
+    const precache = await caches.open(name);
+    for (const request of await precache.keys()) {
+      const { pathname, href } = new URL(request.url);
+      if (!pathname.startsWith('/assets/') || current.has(href)) continue;
+      const response = await precache.match(request);
+      if (response) await (await caches.open(keep)).put(request.url, response);
+    }
+  }
+}
+
+// La versión nueva espera a que la página diga que no hay nada a medias (src/lib/appUpdate.ts). La
+// excepción es el paso desde el service worker que se activaba solo: sus páginas no saben avisar y,
+// si esta esperase, se quedarían en la versión antigua hasta cerrar todas las ventanas.
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      await keepPreviousAssets().catch(() => undefined);
+      if (self.registration.active && !(await caches.has(WAITS_FOR_PAGE))) await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((cacheNames) => {
-        return Promise.all(
-          cacheNames.map((cacheName) => {
-            if (
-              cacheName !== CACHE_NAME &&
-              !cacheName.includes('workbox') &&
-              !cacheName.includes('api-cache') &&
-              !cacheName.includes('assets-cache')
-            ) {
-              return caches.delete(cacheName);
-            }
-          }),
-        );
-      })
-      .then(() => clients.claim()),
+    (async () => {
+      await caches.open(WAITS_FOR_PAGE);
+      const known = ['workbox', 'api-cache', 'assets-cache', PREVIOUS_PREFIX, WAITS_FOR_PAGE];
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter((name) => !known.some((part) => name.includes(part)))
+          .map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });

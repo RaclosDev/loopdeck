@@ -6,10 +6,13 @@ import { Input } from './ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { useAuth } from '../context/AuthContext';
 import { accountApi } from '../services/api';
+import { flushPendingReviews } from '../services/reviewSync';
+import { errorMessage } from '../lib/errorMessage';
+import { newPasswordProblem } from '../lib/newPassword';
 
-const MIN_PASSWORD_LENGTH = 6;
+const CHANGE_FAILED = 'No se ha podido cambiar la contraseña.';
 
-/** Texto para un fallo al cambiar la contraseña, según lo que responde el servidor. */
+/** Texto para un rechazo al cambiar la contraseña, que se corrige sin cerrar el diálogo. */
 function changePasswordMessage(err: unknown): string | null {
   if (!isAxiosError(err)) return null;
   switch (err.response?.status) {
@@ -20,15 +23,47 @@ function changePasswordMessage(err: unknown): string | null {
     case 409:
       return 'Tu cuenta entra con Google y no tiene contraseña que cambiar.';
     case 400:
-      return `La nueva contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+      return errorMessage(err, CHANGE_FAILED);
     default:
       return null;
   }
 }
 
-/** Contraseña y sesiones de la cuenta: cambiarla y cerrar la sesión en todos los dispositivos. */
-export default function AccountSecuritySettings() {
-  const { logout, updateToken } = useAuth();
+function RemovePasskeysOption({
+  checked,
+  onChange,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled: boolean;
+}) {
+  return (
+    <label className="flex min-h-11 items-center gap-3 text-sm text-foreground">
+      <input
+        type="checkbox"
+        className="size-5 shrink-0 accent-[var(--accent-primary)]"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      Quitar también todas las llaves de acceso, si crees que alguien más ha entrado
+    </label>
+  );
+}
+
+/**
+ * Contraseña y sesiones de la cuenta: cambiarla y cerrar la sesión en todos los dispositivos.
+ *
+ * @param onPasskeysRemoved se han quitado las llaves: quien las tenga en pantalla debe actualizarlas
+ */
+export default function AccountSecuritySettings({
+  onPasskeysRemoved,
+}: {
+  onPasskeysRemoved?: () => void;
+} = {}) {
+  const { user, logout, updateToken } = useAuth();
+  const [removePasskeys, setRemovePasskeys] = useState(false);
   const [changing, setChanging] = useState(false);
   const [ending, setEnding] = useState(false);
   const [current, setCurrent] = useState('');
@@ -39,17 +74,24 @@ export default function AccountSecuritySettings() {
 
   const closePasswordDialog = () => {
     setChanging(false);
+    setRemovePasskeys(false);
     setCurrent('');
     setNext('');
     setRepeat('');
     setError('');
   };
 
+  const closeEndingDialog = () => {
+    setEnding(false);
+    setRemovePasskeys(false);
+  };
+
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (next.length < MIN_PASSWORD_LENGTH) {
-      setError(`La nueva contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+    const problem = newPasswordProblem(next);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (next !== repeat) {
@@ -60,14 +102,15 @@ export default function AccountSecuritySettings() {
     setError('');
     try {
       // El servidor cierra las demás sesiones y abre una nueva para este dispositivo.
-      updateToken(await accountApi.renewSession(current, next));
+      updateToken(await accountApi.renewSession(current, next, removePasskeys));
       toast.success('Contraseña cambiada. Se ha cerrado la sesión en los demás dispositivos.');
+      if (removePasskeys) onPasskeysRemoved?.();
       closePasswordDialog();
     } catch (err) {
       const message = changePasswordMessage(err);
       if (message) setError(message);
       else {
-        toast.error('No se ha podido cambiar la contraseña. Inténtalo de nuevo.');
+        toast.error(errorMessage(err, CHANGE_FAILED));
         closePasswordDialog();
       }
     } finally {
@@ -82,9 +125,11 @@ export default function AccountSecuritySettings() {
   const logoutEverywhere = async () => {
     setBusy(true);
     try {
-      await accountApi.logoutEverywhere();
-    } catch {
-      toast.error('No se ha podido cerrar las sesiones. Inténtalo de nuevo.');
+      // Después ya no habrá sesión con la que enviarlos hasta volver a entrar.
+      if (user) await flushPendingReviews(user.id);
+      await accountApi.logoutEverywhere(removePasskeys);
+    } catch (err) {
+      toast.error(errorMessage(err, 'No se han podido cerrar las sesiones.'));
       setBusy(false);
       return;
     }
@@ -155,8 +200,13 @@ export default function AccountSecuritySettings() {
               onChange={(e) => setRepeat(e.target.value)}
               disabled={busy}
             />
+            <RemovePasskeysOption
+              checked={removePasskeys}
+              onChange={setRemovePasskeys}
+              disabled={busy}
+            />
             {error && (
-              <p role="alert" className="text-sm text-[#b91c1c]">
+              <p role="alert" className="text-sm text-[var(--color-danger)]">
                 {error}
               </p>
             )}
@@ -182,7 +232,7 @@ export default function AccountSecuritySettings() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={ending} onOpenChange={(open) => !busy && setEnding(open)}>
+      <Dialog open={ending} onOpenChange={(open) => !open && !busy && closeEndingDialog()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Cerrar sesión en todos los dispositivos</DialogTitle>
@@ -191,12 +241,17 @@ export default function AccountSecuritySettings() {
             Se cerrará tu sesión aquí y en el resto de dispositivos. Un dispositivo ya conectado
             puede tardar hasta 15 minutos en notarlo. Tendrás que volver a entrar.
           </p>
+          <RemovePasskeysOption
+            checked={removePasskeys}
+            onChange={setRemovePasskeys}
+            disabled={busy}
+          />
           <DialogFooter className="mt-4 flex gap-3">
             <Button
               variant="secondary"
               className="flex-1"
               disabled={busy}
-              onClick={() => setEnding(false)}
+              onClick={closeEndingDialog}
             >
               Cancelar
             </Button>

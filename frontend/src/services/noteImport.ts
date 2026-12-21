@@ -1,4 +1,5 @@
 import { notesApi } from './api';
+import { UserError } from '../lib/errorMessage';
 import type { ImportNoteBody } from '../types';
 
 export interface ImportJob {
@@ -15,11 +16,11 @@ export function createImportJob(deckId: string, response: unknown, tags = ''): I
     try {
       generated = JSON.parse(generated.replace(/^```(?:json)?\s*|\s*```$/g, ''));
     } catch {
-      throw new Error('La respuesta no contiene tarjetas válidas. Vuelve a generar.');
+      throw new UserError('La respuesta no contiene tarjetas válidas. Vuelve a generar.');
     }
   }
   if (!Array.isArray(generated) || generated.length === 0 || generated.length > 1000)
-    throw new Error('No se han recibido tarjetas válidas.');
+    throw new UserError('No se han recibido tarjetas válidas.');
   const notes = generated.map((value: unknown): ImportNoteBody => {
     if (
       !value ||
@@ -31,9 +32,10 @@ export function createImportJob(deckId: string, response: unknown, tags = ''): I
       !value.front.trim() ||
       !value.back.trim()
     )
-      throw new Error('La respuesta contiene una tarjeta incompleta. Vuelve a generar.');
+      throw new UserError('La respuesta contiene una tarjeta incompleta. Vuelve a generar.');
     const fieldsJson = JSON.stringify({ front: value.front, back: value.back });
-    if (fieldsJson.length > 5_000_000) throw new Error('Una de las tarjetas es demasiado grande.');
+    if (fieldsJson.length > 5_000_000)
+      throw new UserError('Una de las tarjetas es demasiado grande.');
     return { noteType: 'basic', fieldsJson, tags };
   });
   return {

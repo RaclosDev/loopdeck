@@ -78,6 +78,19 @@ describe('public routes', () => {
   });
 });
 
+it.each(['/hub', '/study/7', '/add', '/add/7', '/stats', '/browser', '/settings', '/templates'])(
+  '%s asks to sign in',
+  async (path) => {
+    renderAt(path);
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+  },
+);
+
+it('an address that does not exist does not ask to sign in to go nowhere', () => {
+  renderAt('/no-existe');
+  expect(screen.getByRole('heading', { name: 'Portada' })).toBeInTheDocument();
+});
+
 describe('auth routes with a session', () => {
   const renderSignedIn = (path: string) =>
     render(

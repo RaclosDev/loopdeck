@@ -79,7 +79,7 @@ export default function ReauthDialog({
             disabled={busy}
           />
           {error && (
-            <p role="alert" className="text-sm text-[#b91c1c]">
+            <p role="alert" className="text-sm text-[var(--color-danger)]">
               {error}
             </p>
           )}
