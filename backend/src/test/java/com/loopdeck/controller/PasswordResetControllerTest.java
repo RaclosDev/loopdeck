@@ -91,6 +91,8 @@ class PasswordResetControllerTest {
         send(CONFIRM, "198.51.100.7", "{\"token\":\"abc\",\"newPassword\":\"corta\"}").andExpect(status().isBadRequest());
         send(CONFIRM, "198.51.100.7", "{\"token\":\"\",\"newPassword\":\"clave-nueva-1\"}").andExpect(status().isBadRequest());
         send(CONFIRM, "198.51.100.7", "{\"token\":\"abc\",\"newPassword\":\"" + "x".repeat(101) + "\"}").andExpect(status().isBadRequest());
+        send(CONFIRM, "198.51.100.7", "{\"token\":\"abc\",\"newPassword\":\"" + "ñ".repeat(37) + "\"}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith("La contraseña es demasiado larga")));
         verify(service, never()).confirm(any(), any());
     }
 

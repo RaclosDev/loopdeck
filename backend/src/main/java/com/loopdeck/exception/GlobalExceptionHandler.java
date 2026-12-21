@@ -17,7 +17,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        return buildErrorResponse("Revisa los campos de la solicitud", HttpStatus.BAD_REQUEST);
+        // Solo el límite de la contraseña trae un mensaje para enseñar; los demás son los de la librería, en inglés.
+        String message = ex.getBindingResult().getFieldErrors().stream()
+            .filter(error -> "NewPassword".equals(error.getCode()))
+            .map(org.springframework.validation.FieldError::getDefaultMessage)
+            .findFirst().orElse("Revisa los campos de la solicitud");
+        return buildErrorResponse(message, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(SecurityException.class)
@@ -116,10 +121,24 @@ public class GlobalExceptionHandler {
         return jsonError("Formato de respuesta no disponible", HttpStatus.NOT_ACCEPTABLE);
     }
 
-    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
-    public ResponseEntity<?> handleLockTimeout(org.springframework.dao.PessimisticLockingFailureException ex) {
-        log.warn("Lock timeout: {}", ex.getMessage());
-        return jsonError("El recurso está ocupado; inténtalo de nuevo en un momento", HttpStatus.CONFLICT);
+    /**
+     * Fallos pasajeros de la base de datos (bloqueos, interbloqueos, sin conexión): 503, que la app reintenta. El 409
+     * queda para los conflictos reales, porque ante él descarta lo que iba a guardar.
+     */
+    @ExceptionHandler({org.springframework.dao.PessimisticLockingFailureException.class,
+        org.springframework.dao.TransientDataAccessResourceException.class,
+        org.springframework.dao.QueryTimeoutException.class,
+        org.springframework.dao.DataAccessResourceFailureException.class,
+        org.springframework.transaction.CannotCreateTransactionException.class,
+        jakarta.persistence.PessimisticLockException.class,
+        jakarta.persistence.LockTimeoutException.class,
+        org.hibernate.exception.LockAcquisitionException.class})
+    public ResponseEntity<?> handleTransientDatabaseFailure(Exception ex) {
+        log.warn("Fallo pasajero de la base de datos: {}: {}", ex.getClass().getSimpleName(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .header(org.springframework.http.HttpHeaders.RETRY_AFTER, "2")
+            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+            .body(Map.of("error", "El servidor está ocupado; inténtalo de nuevo en un momento"));
     }
 
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)

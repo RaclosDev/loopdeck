@@ -14,6 +14,10 @@ class SafeErrorsTest {
         record Input(@jakarta.validation.constraints.NotBlank String name) {}
         @GetMapping("/missing") String missing() throws Exception { throw new org.springframework.web.servlet.resource.NoResourceFoundException(org.springframework.http.HttpMethod.GET, "/missing.png", "missing.png"); }
         @GetMapping("/locked") String locked() { throw new org.springframework.dao.CannotAcquireLockException("lock timeout on relation cards"); }
+        @GetMapping("/deadlock") String deadlock() { throw new jakarta.persistence.PessimisticLockException("deadlock detected"); }
+        @GetMapping("/no-connection") String noConnection() { throw new org.springframework.transaction.CannotCreateTransactionException("db-host-privado"); }
+        @GetMapping("/stale") String stale() { throw new org.springframework.dao.OptimisticLockingFailureException("version"); }
+        @GetMapping("/duplicate") String duplicate() { throw new org.springframework.dao.DuplicateKeyException("uq_cards"); }
         @GetMapping(value = "/only-get", produces = "application/json") String onlyGet() { return "{}"; }
         @PostMapping("/body") String body(@jakarta.validation.Valid @RequestBody Input input) { return input.name(); }
     }
@@ -31,7 +35,16 @@ class SafeErrorsTest {
         mvc.perform(delete("/number")).andExpect(status().isMethodNotAllowed()).andExpect(header().exists("Allow"));
         mvc.perform(post("/body").contentType("text/plain").content("x")).andExpect(status().isUnsupportedMediaType());
         mvc.perform(get("/only-get").accept("text/html")).andExpect(status().isNotAcceptable());
-        mvc.perform(get("/locked")).andExpect(status().isConflict())
+        mvc.perform(get("/locked")).andExpect(status().isServiceUnavailable()).andExpect(header().exists("Retry-After"))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("relation"))));
+    }
+
+    @Test void onlyRealConflictsAreConflictsAndPassingFailuresAskToRetry() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(new TestEndpoints()).setControllerAdvice(new GlobalExceptionHandler()).build();
+        for (String path : new String[] {"/deadlock", "/no-connection"}) {
+            mvc.perform(get(path)).andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("privado"))));
+        }
+        for (String path : new String[] {"/stale", "/duplicate"}) mvc.perform(get(path)).andExpect(status().isConflict());
     }
 }

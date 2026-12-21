@@ -28,7 +28,7 @@ public class AuthController {
     public record RegisterBody(
         @Email @NotBlank @Size(max = 255) String email,
         @NotBlank @Size(min = 2, max = 80) String name,
-        @NotBlank @Size(min = 6, max = 100) String password
+        @NotBlank @Size(min = 6) @NewPassword String password
     ) {}
 
     public record LoginBody(

@@ -9,7 +9,6 @@ import com.loopdeck.repository.CardRepository;
 import com.loopdeck.repository.DeckDocumentRepository;
 import com.loopdeck.repository.DeckRepository;
 import com.loopdeck.repository.NoteRepository;
-import com.loopdeck.repository.RefreshTokenRepository;
 import com.loopdeck.repository.ReviewRepository;
 import com.loopdeck.repository.UserRepository;
 import org.slf4j.Logger;
@@ -46,14 +45,14 @@ public class AccountService {
     private final CardRepository cardRepository;
     private final ReviewRepository reviewRepository;
     private final DeckDocumentRepository deckDocumentRepository;
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenService refreshTokenService;
     private final ObjectMapper objectMapper;
     private final PlatformTransactionManager transactionManager;
     private final EntityManager entityManager;
 
     public AccountService(UserRepository userRepository, DeckRepository deckRepository, NoteRepository noteRepository,
                           CardRepository cardRepository, ReviewRepository reviewRepository,
-                          DeckDocumentRepository deckDocumentRepository, RefreshTokenRepository refreshTokenRepository,
+                          DeckDocumentRepository deckDocumentRepository, RefreshTokenService refreshTokenService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
                           EntityManager entityManager) {
         this.userRepository = userRepository;
@@ -62,7 +61,7 @@ public class AccountService {
         this.cardRepository = cardRepository;
         this.reviewRepository = reviewRepository;
         this.deckDocumentRepository = deckDocumentRepository;
-        this.refreshTokenRepository = refreshTokenRepository;
+        this.refreshTokenService = refreshTokenService;
         this.objectMapper = objectMapper;
         this.transactionManager = transactionManager;
         this.entityManager = entityManager;
@@ -184,7 +183,7 @@ public class AccountService {
     /** Borra la cuenta y, en cascada desde la base de datos, sus mazos, notas, tarjetas, repasos y documentos. */
     @Transactional
     public void delete(String userId) {
-        refreshTokenRepository.deleteByUserId(userId);
+        refreshTokenService.deleteByUserId(userId);
         userRepository.findById(userId).ifPresent(userRepository::delete);
         log.info("Cuenta eliminada a petición del usuario");
     }
