@@ -27,7 +27,7 @@ function RatingButtons({
 
   if (compact) {
     return (
-      <div className="flex min-w-0 flex-1 items-stretch gap-1.5">
+      <div className="rating-row">
         {buttons.map((btn) => {
           return (
             <button
@@ -40,7 +40,7 @@ function RatingButtons({
               className={`rating-btn rating-btn--compact rating-btn--${btn.key}`}
             >
               <span className="rating-btn__label">{btn.label}</span>
-              <span className="rating-btn__interval">{btn.interval || '...'}</span>
+              <span className="rating-btn__interval">{btn.interval || '…'}</span>
             </button>
           );
         })}
@@ -54,7 +54,7 @@ function RatingButtons({
             }}
             aria-label="Elegir cuándo repasar esta tarjeta"
             title="Elegir otro momento"
-            className="flex h-11 w-9 shrink-0 items-center justify-center rounded-md border border-dashed sm:w-11 border-[var(--border-medium)] bg-card text-muted-foreground transition-colors hover:bg-[var(--bg-card-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="rating-later flex h-11 w-9 shrink-0 items-center justify-center rounded-md border border-dashed sm:w-11 border-[var(--border-medium)] bg-card text-muted-foreground transition-colors hover:bg-[var(--bg-card-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Pencil size={16} aria-hidden="true" />
           </button>
@@ -64,7 +64,7 @@ function RatingButtons({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 w-full mt-4">
+    <div className="rating-grid grid grid-cols-2 gap-3 sm:gap-4 w-full mt-4">
       {buttons.map((btn) => {
         return (
           <button
@@ -77,7 +77,7 @@ function RatingButtons({
             className={`rating-btn rating-btn--${btn.key}`}
           >
             <span className="rating-btn__label">{btn.label}</span>
-            <span className="rating-btn__interval">{btn.interval || '...'}</span>
+            <span className="rating-btn__interval">{btn.interval || '…'}</span>
             <kbd className="rating-btn__key" aria-hidden="true">
               {btn.rating}
             </kbd>

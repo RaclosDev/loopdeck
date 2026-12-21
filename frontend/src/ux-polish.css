@@ -122,8 +122,13 @@
 .main-content.study-mode .main-content-inner {
   padding: 16px;
 }
+/* Alto mínimo y no fijo: con la letra ampliada los botones ocupan más y la página se desplaza en
+   vez de recortarlos. */
 .study-session {
-  height: max(650px, calc(100dvh - 66px));
+  min-height: max(650px, calc(100dvh - 66px));
+}
+.study-session:not(.study-session--reading) {
+  overflow: visible;
 }
 .flashcard-text {
   /* Una palabra larga que no cabe se parte por sílaba y con guion, no por cualquier letra. */
@@ -763,6 +768,10 @@
     border-radius: 3px;
     box-shadow: 0 6px 16px #0002;
   }
+  /* Con el teclado abierto no hay barra inferior: los botones bajan hasta él. */
+  body:has(:is(input, [contenteditable='true']):focus) .add-card-actions {
+    bottom: 8px;
+  }
 }
 .add-card-page .editor-tools {
   display: flex !important;
@@ -952,7 +961,7 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
 }
 .stats-deck-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(min(100%, 9rem), 1fr) auto auto;
   align-items: center;
   gap: 6px 20px;
   padding: 12px 0;

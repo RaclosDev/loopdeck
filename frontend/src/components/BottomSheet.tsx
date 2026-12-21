@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { moveMenuFocus } from '../utils/menuKeys';
 
 interface BottomSheetProps {
   isOpen: boolean;
@@ -8,53 +9,54 @@ interface BottomSheetProps {
   children: React.ReactNode;
 }
 
+/** Píxeles que hay que arrastrar la hoja para cerrarla. */
+const CLOSE_DISTANCE = 80;
+
 const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, children }) => {
   const [dragY, setDragY] = useState(0);
   const startY = useRef<number | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isOpen) {
-      setDragY(0);
-      startY.current = null;
-    } else {
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') onClose();
-      };
-      window.addEventListener('keydown', handleKeyDown);
-      return () => window.removeEventListener('keydown', handleKeyDown);
-    }
-  }, [isOpen, onClose]);
+    if (isOpen) return;
+    setDragY(0);
+    startY.current = null;
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
+  // Arrastrar hacia abajo cierra la hoja, pero solo si el gesto empieza con ella arriba del todo: si
+  // no, volver al principio de una hoja larga la cerraría.
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      startY.current = e.touches[0].clientY;
-    }
+    const atTop = (contentRef.current?.scrollTop ?? 0) <= 0;
+    startY.current = e.touches.length === 1 && atTop ? e.touches[0].clientY : null;
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (startY.current === null) return;
-    const currentY = e.touches[0].clientY;
-    const diff = currentY - startY.current;
-
-    if (diff > 0) {
-      setDragY(diff);
-    } else {
-      setDragY(0);
+    if (e.touches.length > 1 || (contentRef.current?.scrollTop ?? 0) > 0) {
+      cancelDrag();
+      return;
     }
+    setDragY(Math.max(0, e.touches[0].clientY - startY.current));
+  };
+
+  const cancelDrag = () => {
+    startY.current = null;
+    setDragY(0);
   };
 
   const handleTouchEnd = () => {
-    if (dragY > 80) {
-      // Threshold to close
-      onClose();
-    } else {
-      setDragY(0); // Snap back
-    }
-    startY.current = null;
+    const close = startY.current !== null && dragY > CLOSE_DISTANCE;
+    cancelDrag();
+    if (close) onClose();
   };
+
+  const items = () => [
+    ...(contentRef.current?.querySelectorAll<HTMLElement>('.bottom-sheet-item:not(:disabled)') ??
+      []),
+  ];
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -63,18 +65,21 @@ const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, child
           <div
             className="bottom-sheet-overlay"
             role="presentation"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (e.target === e.currentTarget) onClose();
-            }}
+            onClick={(e) => e.stopPropagation()}
             style={{ opacity: dragY > 0 ? Math.max(0, 1 - dragY / 300) : 1 }}
           >
             <Dialog.Content
               asChild
               aria-describedby={undefined}
-              onOpenAutoFocus={() => {
+              onKeyDown={(e) => moveMenuFocus(e, items())}
+              onOpenAutoFocus={(event) => {
                 previousFocus.current =
                   document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                // La primera opción y no la × de cerrar, que es lo que enfocaría Radix.
+                const [first] = items();
+                if (!first) return;
+                event.preventDefault();
+                first.focus();
               }}
               onCloseAutoFocus={(event) => {
                 if (previousFocus.current?.isConnected) {
@@ -84,10 +89,12 @@ const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, child
               }}
             >
               <div
+                ref={contentRef}
                 className="bottom-sheet-content"
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
+                onTouchCancel={cancelDrag}
                 style={{
                   transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
                   transition: dragY > 0 ? 'none' : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)',

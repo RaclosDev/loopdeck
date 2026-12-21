@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { PRIVACY_PATH } from '../lib/authRedirect';
+import { usePageMeta, useScrollToSection } from '../utils/pageMeta';
 import PublicFooter from './landing/PublicFooter';
 import PublicHeader from './landing/PublicHeader';
 import './landing/family.css';
@@ -16,13 +17,13 @@ const UPDATED = '14 de diciembre de 2026';
  */
 export default function PrivacyPage() {
   const { token } = useAuth();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    document.title = 'Política de privacidad · LoopDeck';
-    return () => {
-      document.title = 'LoopDeck';
-    };
-  }, []);
+  useScrollToSection();
+  usePageMeta({
+    title: 'Política de privacidad · LoopDeck',
+    description:
+      'Qué datos guarda LoopDeck, para qué los usa, con quién los comparte y cómo descargarlos o borrar tu cuenta.',
+    path: PRIVACY_PATH,
+  });
 
   return (
     <div className="landing-page ld-page fam">

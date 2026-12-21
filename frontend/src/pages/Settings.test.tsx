@@ -3,9 +3,12 @@ import { IDBFactory } from 'fake-indexeddb';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Settings from './Settings';
+import { AxiosError } from 'axios';
 import { queueReview, storedReviews } from '../lib/reviewOutbox';
 
 const logout = vi.fn();
+const deleteAccount = vi.hoisted(() => vi.fn());
+vi.mock('../services/api', () => ({ accountApi: { deleteAccount } }));
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'a', email: 'a@x.test', name: 'A' }, logout }),
 }));
@@ -47,9 +50,46 @@ describe('Settings logout', () => {
     logout.mockResolvedValue(undefined);
     render(<Settings />);
     fireEvent.click(screen.getByText('Cuenta'));
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar caché Local' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar datos locales' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hay 1 repaso sin enviar');
     fireEvent.click(await screen.findByRole('button', { name: 'Limpiar' }));
     await vi.waitFor(() => expect(window.location.href).toBe('/'));
     expect(await storedReviews('a')).toEqual([]);
+  });
+
+  it('says nothing about pending reviews when there are none', async () => {
+    globalThis.indexedDB = new IDBFactory();
+    render(<Settings />);
+    fireEvent.click(screen.getByText('Cuenta'));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar datos locales' }));
+    await screen.findByRole('dialog');
+    await act(async () => void (await storedReviews('a')));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('confirms the identity before deleting the account and sends it', async () => {
+    logout.mockResolvedValue(undefined);
+    deleteAccount.mockReset();
+    deleteAccount
+      .mockRejectedValueOnce(
+        new AxiosError('no', 'ERR', undefined, undefined, { status: 403 } as never),
+      )
+      .mockResolvedValueOnce(undefined);
+    render(<Settings />);
+    fireEvent.click(screen.getByText('Cuenta'));
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
+    fireEvent.change(await screen.findByLabelText(/Escribe/), { target: { value: 'borrar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(deleteAccount).not.toHaveBeenCalled();
+    const confirm = async (password: string) => {
+      fireEvent.change(await screen.findByLabelText('Contraseña'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Borrar cuenta' }));
+    };
+    await confirm('mala');
+    expect(await screen.findByRole('alert')).toHaveTextContent('confirmar tu identidad');
+    expect(window.location.href).toBe('/ajustes');
+    await confirm('buena');
+    await vi.waitFor(() => expect(window.location.href).toBe('/'));
+    expect(deleteAccount).toHaveBeenLastCalledWith({ password: 'buena' });
   });
 });

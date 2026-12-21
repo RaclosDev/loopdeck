@@ -55,7 +55,7 @@ export const handleImagePaste = async (e: React.ClipboardEvent<HTMLDivElement> |
         try {
           const compressedDataUrl = await compressImageFromPaste(file);
           // Insert the compressed image at cursor position
-          const imgHtml = `<img src="${compressedDataUrl}" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" alt="Pasted image"/>`;
+          const imgHtml = `<img src="${compressedDataUrl}" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" alt="Imagen pegada"/>`;
           document.execCommand('insertHTML', false, imgHtml);
           
           // Callback if needed (e.g. to update react state)

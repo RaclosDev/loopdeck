@@ -550,6 +550,11 @@ html body:has(.ld-page) {
 
 /* ---------- Tarjeta de acceso ---------- */
 
+/* Un enlace a un apartado (#borrar-cuenta) lo deja debajo de la cabecera fija. */
+.fam-privacy__card [id] {
+  scroll-margin-top: 88px;
+}
+
 /* paper.css da a todos los campos un borde fino con más especificidad que .fam-input. */
 .fam-card .fam-input {
   border: 2px solid var(--fam-ink);

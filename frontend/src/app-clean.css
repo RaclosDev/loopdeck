@@ -356,21 +356,42 @@ body.dark-mode .flashcard-face {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.rating-btn--compact {
-  flex: 1 1 0;
+/* Una fila; cada botón mide lo que su nombre y, con la letra ampliada, los que no caben bajan. */
+.rating-row {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
   min-width: 0;
+}
+.rating-btn--compact {
+  flex: 1 1 auto;
+  min-width: 44px;
   min-height: 44px;
-  padding: 5px 8px;
+  padding: 5px 3px;
   gap: 3px;
   justify-items: center;
   text-align: center;
 }
 .rating-btn--compact .rating-btn__label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.8125rem;
+}
+@media (min-width: 350px) {
+  .rating-later,
+  .study-session--reading [aria-label='Deshacer'] {
+    width: 44px;
+  }
+}
+@media (min-width: 640px) {
+  .rating-row {
+    gap: 6px;
+  }
+  .rating-btn--compact {
+    flex-basis: 0;
+    padding-inline: 8px;
+  }
 }
 .rating-btn--compact .rating-btn__interval {
   font-size: 0.6875rem;
@@ -910,17 +931,24 @@ body.dark-mode .brand span:first-child {
   padding-right: 8px;
 }
 
-/* ---------- Móvil: zonas de toque de 44 px y campos de 16 px ---------- */
-@media (max-width: 768px) {
+/* ---------- Pantallas táctiles: zonas de toque de 44 px y campos de 16 px ----------
+   Un móvil en horizontal pasa de 768 px de ancho: también cuenta que se maneje con el dedo. */
+@media (max-width: 768px), (pointer: coarse) {
   /* Con menos de 16 px, Safari en iPhone hace zoom al tocar el campo y descoloca la pantalla. */
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   select,
   textarea {
     font-size: 16px;
   }
+  .form-input[contenteditable] {
+    font-size: 16px;
+  }
   .main-content .sheet-action,
   .add-card-tool,
   .select-menu-btn,
+  .btn-sm,
+  .add-card-page .add-card-preview-switch.paper-tabs button,
+  .crs__units .paper-tabs button,
   body .fam-access .fam-access__forgot,
   .stats-deck-name,
   #add-card-tags {
@@ -950,6 +978,28 @@ body.dark-mode .brand span:first-child {
     content: '';
     position: absolute;
     inset: -8px;
+  }
+  .add-card-tags {
+    gap: 8px;
+  }
+  .add-card-chip {
+    padding-block: 0;
+  }
+  .add-card-chip button {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+  }
+  .add-card-chip button::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .sidebar .theme-toggle-btn {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -1186,5 +1236,94 @@ body.dark-mode .brand span:first-child {
 @media (max-width: 768px) {
   .main-content.study-mode {
     --study-surface: var(--wall);
+  }
+}
+
+/* ---------- Repaso con poca altura (móvil en horizontal) o con la letra ampliada ---------- */
+@media (max-height: 560px) {
+  .main-content.study-mode {
+    padding-block: calc(4px + var(--safe-top)) calc(4px + var(--safe-bottom));
+  }
+  .main-content.study-mode .main-content-inner {
+    padding-block: 4px;
+  }
+  .study-bar {
+    min-height: 44px;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+  }
+  .study-container {
+    min-height: 0;
+  }
+  .study-session.study-session--reading,
+  .tutor-session {
+    height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
+    min-height: 200px;
+  }
+  .tutor-log {
+    padding-block: 8px;
+  }
+  .tutor-form {
+    padding-block: 6px;
+  }
+  .explore-stage .flashcard-frame {
+    min-height: max(180px, calc(100dvh - 110px));
+  }
+  .explore-hint {
+    margin-top: 8px;
+  }
+}
+/* En horizontal, la tarjeta a la izquierda y los botones a su derecha: todo cabe sin desplazarse.
+   Los estilos de Study.tsx van en línea; de ahí los !important. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .study-session:not(.study-session--reading) {
+    min-height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
+    padding-block: 0 !important;
+  }
+  .study-session:not(.study-session--reading) > :last-child {
+    flex-direction: row !important;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .study-session:not(.study-session--reading) > :last-child > :first-child {
+    padding: 4px 0 !important;
+  }
+  .study-session:not(.study-session--reading) > :last-child > :last-child:not(:first-child) {
+    justify-content: center;
+    width: 42%;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 4px !important;
+  }
+  .study-session .flashcard-frame {
+    min-height: 180px;
+  }
+  .rating-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+    gap: 8px;
+    margin-top: 0;
+  }
+  .rating-grid > .col-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+/* Menú lateral: con poca altura, sus seis apartados caben sin desplazarlo. */
+@media (max-height: 560px) and (min-width: 769px) {
+  .has-rail .sidebar-header {
+    padding-block: 8px;
+  }
+  .has-rail .sidebar-mono {
+    font-size: 1.5rem;
+  }
+  .has-rail .sidebar-nav {
+    padding-block: 4px;
+    gap: 0;
+  }
+  .sidebar-foot {
+    padding-block: 4px;
+    gap: 0;
+  }
+  .sidebar .nav-item {
+    min-height: 44px;
   }
 }

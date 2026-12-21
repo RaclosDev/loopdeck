@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { KeyRound, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import ReauthDialog from './ReauthDialog';
 import { passkeysApi, type PasskeySummary, type Reauth } from '../services/api';
 import { isPasskeyCancel, passkeysSupported } from '../lib/webauthn';
@@ -20,13 +21,19 @@ export default function PasskeySettings() {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  useEffect(() => {
-    if (!supported) return;
+  const [loadError, setLoadError] = useState(false);
+  const [removing, setRemoving] = useState<PasskeySummary | null>(null);
+
+  const load = useCallback(() => {
+    setLoadError(false);
     passkeysApi
       .list()
       .then(setPasskeys)
-      .catch(() => setPasskeys([]));
-  }, [supported]);
+      .catch(() => setLoadError(true));
+  }, []);
+  useEffect(() => {
+    if (supported) load();
+  }, [supported, load]);
 
   if (!supported) return null;
 
@@ -36,6 +43,7 @@ export default function PasskeySettings() {
     try {
       const saved = await passkeysApi.addOnThisDevice(proof);
       setPasskeys((list) => [...(list ?? []), saved]);
+      if (loadError) load();
       toast.success('Llave de acceso añadida. La próxima vez entra con ella.');
     } catch (err) {
       const message = reauthMessage(err);
@@ -60,6 +68,7 @@ export default function PasskeySettings() {
       toast.error('No se ha podido borrar la llave de acceso.');
     } finally {
       setBusy(false);
+      setRemoving(null);
     }
   };
 
@@ -74,6 +83,14 @@ export default function PasskeySettings() {
       <p className="text-sm text-muted-foreground mt-1 mb-4">
         Entra con tu huella, tu cara o el PIN del dispositivo, sin escribir la contraseña.
       </p>
+      {loadError && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-destructive">No se han podido cargar tus llaves de acceso.</span>
+          <Button variant="outline" size="sm" onClick={load}>
+            Reintentar
+          </Button>
+        </div>
+      )}
       {passkeys && passkeys.length > 0 && (
         <ul className="mb-4 flex list-none flex-col gap-2 p-0">
           {passkeys.map((passkey) => (
@@ -96,7 +113,7 @@ export default function PasskeySettings() {
                 aria-label={`Borrar la llave ${passkey.name}`}
                 title="Borrar"
                 disabled={busy}
-                onClick={() => void remove(passkey)}
+                onClick={() => setRemoving(passkey)}
               >
                 <Trash2 size={16} aria-hidden="true" />
               </Button>
@@ -121,6 +138,30 @@ export default function PasskeySettings() {
         onConfirm={add}
         onClose={() => setConfirming(false)}
       />
+      <Dialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Borrar llave de acceso</DialogTitle>
+          </DialogHeader>
+          <p className="text-muted-foreground text-sm my-2">
+            Ya no podrás entrar con «{removing?.name}». Seguirás entrando con tu contraseña, con
+            Google o con otra llave.
+          </p>
+          <DialogFooter className="mt-4 flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={() => setRemoving(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              className="flex-1"
+              disabled={busy}
+              onClick={() => removing && void remove(removing)}
+            >
+              Borrar llave
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

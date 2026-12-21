@@ -1,7 +1,8 @@
 {
   "name": "LoopDeck",
   "short_name": "LoopDeck",
-  "description": "Memoriza cualquier cosa con repetici\u00f3n espaciada.",
+  "description": "Memoriza cualquier cosa con repetición espaciada.",
+  "id": "/?v=3",
   "start_url": "/?v=3",
   "scope": "/",
   "display": "standalone",

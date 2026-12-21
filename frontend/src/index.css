@@ -638,7 +638,12 @@ body.light-mode .theme-toggle-btn {
   .mobile-bottom-nav {
     display: flex;
   }
-  body:has(input:focus, textarea:focus) .mobile-bottom-nav {
+  /* Al escribir sale el teclado; un interruptor o un selector de color no lo abren. */
+  body:has(
+      input:not([type='checkbox'], [type='radio'], [type='color'], [type='file']):focus,
+      textarea:focus
+    )
+    .mobile-bottom-nav {
     display: none !important;
   }
 }
@@ -955,6 +960,7 @@ body.light-mode .theme-toggle-btn {
     max(1.25rem, var(--safe-left));
   max-height: calc(100dvh - var(--safe-top) - 12px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   animation: slideUpSheet 0.3s cubic-bezier(0.32, 0.72, 0, 1);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
 }

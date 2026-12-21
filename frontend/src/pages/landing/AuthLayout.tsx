@@ -10,6 +10,7 @@ import PublicFooter from './PublicFooter';
 import PublicHeader from './PublicHeader';
 import Reveal from './Reveal';
 import { motionStyle } from './motion';
+import { usePageMeta } from '../../utils/pageMeta';
 import './family.css';
 import '../landing.css';
 import '../landing-muro.css';
@@ -30,6 +31,7 @@ export default function AuthLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+  usePageMeta(overlay ? null : { title: 'Entrar · LoopDeck' });
   // Si ya se pidió al tocar «Entrar» y la cerraron, no se vuelve a abrir sola.
   const passkeyTried = Boolean(
     (location.state as Record<string, unknown> | null)?.[PASSKEY_TRIED_STATE],

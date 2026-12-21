@@ -57,17 +57,6 @@ function DocxViewerModal({ isOpen, onClose, deckId }: DocxViewerModalProps) {
   }, [isOpen, deckId]);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   const toggleFullscreen = () => {
     setIsFullscreen(!isFullscreen);
   };
@@ -94,7 +83,7 @@ function DocxViewerModal({ isOpen, onClose, deckId }: DocxViewerModalProps) {
                   marginRight: '10px',
                 }}
               >
-                Documento Original
+                Documento original
               </h2>
             </DialogTitle>
             <div
@@ -111,7 +100,7 @@ function DocxViewerModal({ isOpen, onClose, deckId }: DocxViewerModalProps) {
                 ) : (
                   <Maximize2 className="w-4 h-4 mr-1" />
                 )}
-                {isFullscreen ? 'Contraer' : 'Pantalla Completa'}
+                {isFullscreen ? 'Contraer' : 'Pantalla completa'}
               </button>
             </div>
           </div>
@@ -119,7 +108,7 @@ function DocxViewerModal({ isOpen, onClose, deckId }: DocxViewerModalProps) {
           <div className="docx-modal-body">
             {loading && (
               <div className="docx-loading">
-                Cargando documento... <span className="spinner-sm"></span>
+                Cargando documento… <span className="spinner-sm"></span>
               </div>
             )}
             {error && <div className="docx-error">{error}</div>}

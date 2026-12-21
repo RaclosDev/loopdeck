@@ -3,7 +3,10 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
-const Dialog = DialogPrimitive.Root;
+/** Raíz de todos los diálogos de la app: se abre con `open` y todo cierre pasa por `onOpenChange`. */
+function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  return <DialogPrimitive.Root {...props} />;
+}
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -54,7 +57,7 @@ const DialogContent = React.forwardRef<
         }}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex items-center justify-center rounded-md p-2 max-md:right-1.5 max-md:top-1.5 max-md:size-11 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+        <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex items-center justify-center rounded-md p-2 max-md:right-1.5 max-md:top-1.5 max-md:size-11 pointer-coarse:size-11 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
           <X className="size-4" />
           <span className="sr-only">Cerrar</span>
         </DialogPrimitive.Close>
