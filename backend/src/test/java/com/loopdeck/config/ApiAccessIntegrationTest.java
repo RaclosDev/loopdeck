@@ -56,6 +56,7 @@ class ApiAccessIntegrationTest {
         Map.entry("GET /api/decks/{id}/document", ""),
         Map.entry("GET /api/decks/{id}/document/info", ""),
         Map.entry("POST /api/decks/{id}/document", "archivo"),
+        Map.entry("DELETE /api/decks/{id}/document", ""),
         Map.entry("GET /api/decks/{deckId}/notes", ""),
         Map.entry("GET /api/decks/{deckId}/notes/page", ""),
         Map.entry("GET /api/decks/{deckId}/notes/tags", ""),

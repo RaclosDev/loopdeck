@@ -111,8 +111,8 @@ public interface CardRepository extends JpaRepository<Card, String> {
     @Query("SELECT c.noteId as noteId, c.state as state FROM Card c WHERE c.deckId = :deckId AND c.suspended = false")
     List<CardStateProjection> findCardStatesByDeckId(@Param("deckId") String deckId);
 
-    @Query("SELECT c.noteId as noteId, c.state as state FROM Card c WHERE c.deckId = :deckId AND c.noteId IN :noteIds AND c.suspended = false")
-    List<CardStateProjection> findCardStatesForNotes(@Param("deckId") String deckId, @Param("noteIds") List<String> noteIds);
+    @Query("SELECT c.noteId as noteId, c.state as state FROM Card c WHERE c.noteId IN :noteIds AND c.suspended = false")
+    List<CardStateProjection> findCardStatesByNoteIds(@Param("noteIds") List<String> noteIds);
 
     interface DeckStatsProjection {
         String getDeckId();

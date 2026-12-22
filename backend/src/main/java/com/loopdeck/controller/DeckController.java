@@ -1,6 +1,7 @@
 package com.loopdeck.controller;
 
 import com.loopdeck.model.Deck;
+import com.loopdeck.service.ActivityService;
 import com.loopdeck.service.DeckDocumentService;
 import com.loopdeck.service.DeckService;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ public class DeckController {
 
     private final DeckService deckService;
     private final DeckDocumentService documents;
+    private final ActivityService activity;
 
     public record DocumentInfo(boolean hasDocument) {}
 
@@ -41,6 +43,12 @@ public class DeckController {
     @GetMapping("/stats")
     public ResponseEntity<java.util.Map<String, DeckService.DeckStats>> getStats(Authentication auth) {
         return ResponseEntity.ok(deckService.getDeckStats(auth.getName()));
+    }
+
+    /** Racha, aciertos y repasos de la última semana. */
+    @GetMapping("/activity")
+    public ResponseEntity<ActivityService.Activity> activity(Authentication auth) {
+        return ResponseEntity.ok(activity.of(auth.getName(), java.time.Instant.now()));
     }
 
     @PostMapping
@@ -89,6 +97,12 @@ public class DeckController {
         response.setContentType(file.getContentType() != null ? file.getContentType() : "application/octet-stream");
         response.setContentLengthLong(file.getSize());
         documents.write(id, file, response.getOutputStream());
+    }
+
+    @DeleteMapping("/{id}/document")
+    public ResponseEntity<Void> deleteDocument(Authentication auth, @PathVariable String id) {
+        documents.delete(auth.getName(), id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/document/info")

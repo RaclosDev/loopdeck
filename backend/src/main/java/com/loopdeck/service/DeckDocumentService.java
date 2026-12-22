@@ -122,6 +122,11 @@ public class DeckDocumentService {
         }
     }
 
+    public void delete(String userId, String deckId) {
+        decks.verifyOwnership(userId, deckId);
+        transactions.executeWithoutResult(status -> documents.deleteByDeckId(deckId));
+    }
+
     public boolean exists(String userId, String deckId) {
         decks.verifyOwnership(userId, deckId);
         return documents.existsById(deckId);

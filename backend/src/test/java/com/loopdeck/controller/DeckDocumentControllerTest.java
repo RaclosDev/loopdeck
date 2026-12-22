@@ -27,7 +27,7 @@ class DeckDocumentControllerTest {
     private MockMvc mvc;
 
     @BeforeEach void setUp() {
-        DeckController controller = new DeckController(decks, new DeckDocumentService(decks, documents, new org.springframework.transaction.support.TransactionTemplate(mock(org.springframework.transaction.PlatformTransactionManager.class))));
+        DeckController controller = new DeckController(decks, new DeckDocumentService(decks, documents, new org.springframework.transaction.support.TransactionTemplate(mock(org.springframework.transaction.PlatformTransactionManager.class))), mock(com.loopdeck.service.ActivityService.class));
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

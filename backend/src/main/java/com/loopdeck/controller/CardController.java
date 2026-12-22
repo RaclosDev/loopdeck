@@ -74,6 +74,18 @@ public class CardController {
         return ResponseEntity.ok(noteQueries.tags(auth.getName(), deckId));
     }
 
+    /** Buscador de todos los mazos de la cuenta. */
+    @GetMapping("/notes/page")
+    public ResponseEntity<com.loopdeck.service.NoteQueryService.NotePage> allNotesPage(Authentication auth,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size,
+            @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "") String tag) {
+        return ResponseEntity.ok(noteQueries.page(auth.getName(), null, page, size, search, tag));
+    }
+    @GetMapping("/notes/tags")
+    public ResponseEntity<List<String>> allNoteTags(Authentication auth) {
+        return ResponseEntity.ok(noteQueries.tags(auth.getName(), null));
+    }
+
     /** Las notas de un mazo para los modos de estudio, por tramos (`next` es el `offset` del siguiente). */
     @GetMapping("/decks/{deckId}/study-notes")
     public ResponseEntity<com.loopdeck.service.NoteQueryService.StudyNotes> studyNotes(Authentication auth, @PathVariable String deckId,

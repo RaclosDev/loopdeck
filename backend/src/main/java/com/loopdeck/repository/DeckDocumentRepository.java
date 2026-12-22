@@ -28,6 +28,11 @@ public interface DeckDocumentRepository extends JpaRepository<DeckDocument, Stri
         @org.springframework.data.repository.query.Param("start") int start,
         @org.springframework.data.repository.query.Param("length") int length);
 
+    /** Borra el documento sin cargar su contenido, como haría {@code deleteById}. */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("DELETE FROM DeckDocument d WHERE d.deckId = :deckId")
+    void deleteByDeckId(@org.springframework.data.repository.query.Param("deckId") String deckId);
+
     /** Bytes de documentos de la cuenta sin contar el del mazo indicado (que una subida nueva reemplaza). */
     @org.springframework.data.jpa.repository.Query(nativeQuery = true, value =
         "SELECT COALESCE(SUM(octet_length(d.file_data)), 0) FROM deck_documents d JOIN decks k ON k.id = d.deck_id "

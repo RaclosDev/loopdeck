@@ -21,6 +21,7 @@ class DataIntegrityIntegrationTest {
     @Autowired NoteRepository notes;
     @Autowired ReviewRepository reviews;
     @Autowired DeckDocumentRepository documents;
+    @Autowired DeckDocumentService deckDocuments;
     @Autowired JdbcTemplate jdbc;
     @Autowired NoteImportService imports;
     @Autowired NoteQueryService queries;
@@ -183,6 +184,23 @@ class DataIntegrityIntegrationTest {
         assertEquals(List.of("bio","biología"),queries.tags(owner,deck.getId()));
         assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> queries.page(other,deck.getId(),0,25,"",""));
     }
+    @Test void searchIgnoresVowelAccentsAndCanCoverEveryDeckOfTheAccountOnly() {
+        var first = deck(owner);
+        var second = deck(owner);
+        var foreign = deck(other);
+        cards.createNote(owner, new CardService.CreateNoteRequest(first.getId(), "basic", "{\"front\":\"point out\",\"back\":\"Señalar, LINGÜÍSTICA\"}", "ingles"));
+        cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "basic", "{\"front\":\"El año\",\"back\":\"year\"}", "tiempo"));
+        cards.createNote(other, new CardService.CreateNoteRequest(foreign.getId(), "basic", "{\"front\":\"El año\",\"back\":\"ajeno\"}", "ajena"));
+
+        assertEquals(1, queries.page(owner, first.getId(), 0, 25, "linguistica", "").total());
+        assertEquals(1, queries.page(owner, first.getId(), 0, 25, "SEÑÁLAR", "").total());
+        assertEquals(0, queries.page(owner, null, 0, 25, "ano", "").total(), "la ñ no es una n");
+        var found = queries.page(owner, null, 0, 25, "", "");
+        assertEquals(2, found.total());
+        assertTrue(found.items().stream().allMatch(item -> item.state().equals("new")));
+        assertEquals(1, queries.page(owner, null, 0, 25, "año", "tiempo").total());
+        assertEquals(List.of("ingles", "tiempo"), queries.tags(owner, null));
+    }
     @Test void studyOrdersTheWholeDeckBeforeTakingABlock() {
         var deck = deck(owner);
         var body = java.util.stream.IntStream.range(0,80).mapToObj(i -> new CardService.CreateNoteRequest(deck.getId(), "basic", "{\"front\":\"f\",\"back\":\"b\"}", "")).toList();
@@ -228,6 +246,23 @@ class DataIntegrityIntegrationTest {
         assertThrows(java.io.EOFException.class, () -> service.write(deck.getId(), info, partial));
         assertEquals(DeckDocumentService.DOWNLOAD_CHUNK_BYTES, partial.size());
         assertTrue(service.find(owner, deck(owner).getId()).isEmpty());
+    }
+    @Test void aDocumentIsReplacedOrRemovedOnlyByItsOwnerAndTheCardsStay() {
+        var deck = deck(owner); var another = deck(owner);
+        note(deck, "basic", "{\"front\":\"f\",\"back\":\"b\"}");
+        for (var d : List.of(deck, another)) {
+            deckDocuments.store(owner, d.getId(), new org.springframework.mock.web.MockMultipartFile("file", "a.docx", null, new byte[]{1}));
+            deckDocuments.store(owner, d.getId(), new org.springframework.mock.web.MockMultipartFile("file", "b.docx", null, new byte[]{1, 2}));
+        }
+        assertEquals("b.docx", deckDocuments.find(owner, deck.getId()).orElseThrow().getFileName());
+
+        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> deckDocuments.delete(other, deck.getId()));
+        assertTrue(deckDocuments.exists(owner, deck.getId()));
+        deckDocuments.delete(owner, deck.getId());
+        assertFalse(deckDocuments.exists(owner, deck.getId()));
+        assertTrue(deckDocuments.exists(owner, another.getId()));
+        assertEquals(1, cardRepository.findByDeckId(deck.getId()).size());
+        deckDocuments.delete(owner, deck.getId());
     }
     @Test void documentBytesAreCountedPerAccountExcludingTheDeckBeingReplaced() {
         var first = deck(owner); var second = deck(owner); var foreign = deck(other);
