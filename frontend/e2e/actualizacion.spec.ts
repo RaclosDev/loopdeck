@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { Page } from '@playwright/test';
 import { build } from 'vite';
 import { deck, fixture } from './collection';
 import { test, expect } from './fixtures';
@@ -62,11 +63,44 @@ test.afterAll(async () => {
   if (folder) await rm(folder, { recursive: true, force: true });
 });
 
+/**
+ * La página da paso a la versión nueva y la estrena. Se comprueba en dos pasos porque Chromium, con el
+ * depurador de Playwright conectado al service worker anterior, a veces tarda 5 minutos en retirarlo
+ * (sin depurador, un segundo): primero, que la app lo pide; después, que al abrirla de nuevo ya está.
+ */
+async function expectNewVersion(page: Page) {
+  // Lo normal es que la página se recargue enseguida, quizá a mitad de esta consulta.
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('paso-pedido')).catch(() => null), {
+      timeout: 15_000,
+    })
+    .toBe('SKIP_WAITING');
+  const url = page.url();
+  const next = await page.context().newPage();
+  await page.close();
+  await expect(async () => {
+    await next.goto(url);
+    await expect(next.locator('html')).toHaveAttribute('data-version', 'v2', { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/** Apunta cuándo la página pide al service worker nuevo que se active. */
+async function recordActivationRequest(page: Page) {
+  await page.addInitScript(() => {
+    const send = ServiceWorker.prototype.postMessage;
+    ServiceWorker.prototype.postMessage = function (this: ServiceWorker, message: unknown) {
+      sessionStorage.setItem('paso-pedido', String((message as { type?: string })?.type));
+      send.call(this, message);
+    };
+  });
+}
+
 test('una versión nueva espera a que no haya texto a medias y entonces se estrena', async ({
   page,
 }) => {
   deployed = 'v1';
   await fixture(page);
+  await recordActivationRequest(page);
   await page.goto(`${origin}/add/${deck.id}`);
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-version', 'v1');
@@ -87,9 +121,10 @@ test('una versión nueva espera a que no haya texto a medias y entonces se estre
   await expect(html).toHaveAttribute('data-version', 'v1');
   await expect(front).toHaveText('Una pregunta a medio escribir');
 
+  expect(await page.evaluate(() => sessionStorage.getItem('paso-pedido'))).toBeNull();
+
   await front.fill('');
-  await expect(html).toHaveAttribute('data-version', 'v2', { timeout: 15_000 });
-  await expect(front).toHaveText('');
+  await expectNewVersion(page);
 });
 
 test('sin nada a medias, la versión nueva se estrena sola', async ({ page }) => {
