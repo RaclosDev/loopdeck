@@ -47,6 +47,9 @@ describe('what the editor saves', () => {
     expect(body.querySelector('img, b')).toBeNull();
     expect(body.textContent).toContain('<img src=x onerror=alert(1)>');
     expect(body.querySelector('code')!.textContent).toBe('<b>');
+    const nested = dom('`&lt;scr<b>&lt;script&gt;</b>ipt&gt;x&lt;/script&gt;`<div>fin</div>');
+    expect(nested.querySelector('script')).toBeNull();
+    expect(nested.querySelector('code')!.textContent).toBe('<scr<script>ipt>x</script>');
   });
 });
 

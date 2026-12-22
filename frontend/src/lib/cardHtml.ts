@@ -29,12 +29,10 @@ function linesOf(parent: Node): string {
 
 /** Dentro del código no hay HTML: los signos vuelven a ser los que se escribieron. */
 const asCode = (code: string) =>
-  code
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
+  (new DOMParser().parseFromString(code, 'text/html').body.textContent ?? '').replace(
+    /\u00a0/g,
+    ' ',
+  );
 
 /**
  * El HTML que se enseña de una cara, que puede ser markdown (la IA, una importación), HTML ya
