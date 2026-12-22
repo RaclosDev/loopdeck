@@ -26,7 +26,7 @@ const PLAY_NAMES = {
   "study-hub-mobile": "03-centro-de-estudio",
   "quiz-mobile": "04-test",
   "tutor-mobile": "05-tutor-ia",
-  "stats-mobile": "06-estadisticas",
+  "stats-mobile": "06-progreso",
 };
 const VIEWPORT = play ? { width: 400, height: 800 } : { width: 402, height: 874 };
 
@@ -143,7 +143,7 @@ try {
 
   // 2. Centro de estudio de un mazo.
   await go(`/hub/${BIO}`);
-  await expect(page.getByText("Cómo quieres estudiar", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Repasar 11 tarjetas" })).toBeVisible();
   await capture("study-hub-mobile");
 
   // 3. Repaso espaciado con la respuesta a la vista.
@@ -154,7 +154,7 @@ try {
 
   // 4. Test de cuatro opciones con la respuesta correcta elegida.
   await go(`/hub/${HIS}/quiz`);
-  await expect(page.getByText("Test de opciones", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Test", exact: true })).toBeVisible();
   const question = (await page.locator(".card .flashcard-content").first().innerText()).trim();
   const answer = HIS_ANSWERS[question];
   if (!answer) throw new Error(`Unknown quiz question: ${question}`);
@@ -173,9 +173,9 @@ try {
   await expect(page.getByRole("button", { name: "Enviar" })).toBeEnabled();
   await capture("tutor-mobile");
 
-  // 6. Estadísticas generales y por mazo.
+  // 6. Progreso.
   await go("/stats");
-  await expect(page.getByText("Por mazo", { exact: false })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Repasos" })).toBeVisible();
   await capture("stats-mobile");
 
   if (errors.length) throw new Error(`Page errors: ${errors.join(", ")}`);

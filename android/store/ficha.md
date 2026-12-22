@@ -35,21 +35,21 @@ LoopDeck reúne tu temario y tu repaso en un solo sitio. Crea mazos de tarjetas,
 
 PREPARA EL TEMARIO
 • Tarjetas de pregunta y respuesta, reversibles o con huecos (cloze).
-• Imágenes y etiquetas en cada tarjeta, y un explorador para buscar en todo tu material.
+• Imágenes y etiquetas en cada tarjeta, y un buscador para encontrar cualquiera en todos tus mazos.
 • Vincula tus apuntes en DOCX a cada mazo para tenerlos a mano mientras estudias.
 • Plantillas listas para empezar: capitales y banderas del mundo.
 
 ESTUDIA A TU MANERA
 • Repaso espaciado: las tarjetas que tocan hoy, en el orden que más te ayuda a retenerlas.
-• Guía de estudio: lee preguntas y respuestas antes de ponerte a prueba.
-• Modo paseo: recorre las tarjetas a tu ritmo, sin calificarlas.
+• Guía: lee preguntas y respuestas antes de ponerte a prueba.
+• Paseo: recorre las tarjetas a tu ritmo, sin calificarlas.
 • Test de cuatro opciones y test por bloques para avanzar paso a paso.
 • Tutor IA: pregunta tus dudas sobre el contenido del mazo.
 
 REPASA CUANDO TOCA
 • Valora cuánto recuerdas cada tarjeta y el algoritmo FSRS-6 programa el siguiente repaso: lo que fallas vuelve pronto; lo que sabes, cada vez más tarde.
 • ¿Prefieres otra fecha? Elige tú el intervalo, y deshaz el último repaso si te equivocas.
-• Consulta cuántas tarjetas nuevas, en aprendizaje y para repasar tienes en cada mazo.
+• Mira tu racha, tus aciertos y los repasos de la semana.
 
 PREPARA MATERIAL CON IA
 • Escribe una lista de términos y la IA te propone las definiciones y crea las tarjetas.
@@ -57,7 +57,7 @@ PREPARA MATERIAL CON IA
 TU CUENTA, EN TODOS TUS DISPOSITIVOS
 • Entra con Google, con tu correo o con huella y llave de acceso.
 • La misma cuenta en el móvil y en el ordenador (loopdeck.raclos.es), con tema claro y oscuro.
-• Descarga todos tus datos o borra tu cuenta cuando quieras desde Configuración.
+• Descarga todos tus datos o borra tu cuenta cuando quieras desde Ajustes.
 
 Sin anuncios y gratis. LoopDeck es un proyecto personal en desarrollo continuo: si algo no te funciona o echas algo en falta, escribe a raclosdev@gmail.com.
 ```
@@ -68,7 +68,7 @@ Sin anuncios y gratis. LoopDeck es un proyecto personal en desarrollo continuo: 
 | -------------------------- | ------------------------------------------ | -------------------------------- |
 | Icono                      | `icon-512.png`                             | 512 × 512 PNG, ≤1 MB             |
 | Gráfico destacado          | `feature-graphic.png`                      | 1024 × 500 PNG/JPG               |
-| Capturas de teléfono (6)   | `screenshots/01-mazos.png` … `06-estadisticas.png` | 2–8, 1080 × 2160 (relación 1:2) |
+| Capturas de teléfono (6)   | `screenshots/01-mazos.png` … `06-progreso.png` | 2–8, 1080 × 2160 (relación 1:2) |
 
 Las capturas son la app real con datos de ejemplo, como la ve la app de Android; se rehacen con
 `node docs/screenshots/capture.mjs --play` (con el servidor de desarrollo abierto) y el icono y el
@@ -83,7 +83,7 @@ restringida» y añade unas instrucciones con una cuenta de prueba **creada por 
 contraseña, no la de Google):
 
 ```
-Abre la app, pulsa en el campo Email y escribe el correo de la cuenta de prueba, luego la contraseña, y pulsa «Iniciar sesión». La cuenta ya tiene mazos creados para probar el repaso, los tests y las estadísticas.
+Abre la app, pulsa en el campo Email y escribe el correo de la cuenta de prueba, luego la contraseña, y pulsa «Iniciar sesión». La cuenta ya tiene mazos creados para probar el repaso, los tests y el progreso.
 ```
 
 ### Anuncios
@@ -117,7 +117,7 @@ Preguntas generales:
 - ¿Recoge o comparte la app alguno de los tipos de datos obligatorios? **Sí**.
 - ¿Todos los datos se cifran en tránsito? **Sí** (HTTPS).
 - ¿Ofreces una forma de que los usuarios soliciten la eliminación de sus datos? **Sí**: en la app
-  (Configuración → borrar cuenta) y en https://loopdeck.raclos.es/privacidad#borrar-cuenta.
+  (Ajustes → borrar cuenta) y en https://loopdeck.raclos.es/privacidad#borrar-cuenta.
 - ¿Se puede crear una cuenta en la app? **Sí**, con correo y contraseña o con Google.
 
 Datos recogidos (ninguno se **comparte** con terceros: Google Gemini, Resend, Render, Neon y
@@ -139,7 +139,7 @@ compartir). Tiene que decir lo mismo que la política de privacidad:
 
 No se recogen: ubicación, contactos, vídeos, audio, salud, finanzas, mensajes, historial web,
 identificadores del dispositivo ni datos de publicidad. Las fotos solo llegan al servidor si se añaden
-a una tarjeta con «Galería» o pegándolas. La IP solo se usa al momento
+a una tarjeta con el botón de imagen o pegándolas. La IP solo se usa al momento
 para limitar peticiones (tratamiento efímero, no hace falta declararla).
 
 ### Otras declaraciones
