@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('installation uses one manifest and correctly sized app icons', async ({ page, request }) => {
   await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));

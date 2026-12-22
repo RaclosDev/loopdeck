@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+/** Pruebas que no entran en la imagen ni la recorren (las de e2e/imagen sí la recorren). */
+const isFrontendTest = (path) =>
+  /\.test\.tsx?$/.test(path) ||
+  path.startsWith("frontend/src/test/") ||
+  path === "frontend/playwright.config.ts" ||
+  /^frontend\/e2e\/(?!imagen\/)/.test(path);
+
 export function scopeForPaths(paths) {
+  // docker: construir la imagen y recorrerla con un navegador. Hace falta en cuanto cambia algo que va
+  // dentro de ella, no solo su receta: es la única prueba que une la interfaz y el servidor de verdad.
   const scope = { frontend: false, backend: false, docker: false };
   for (const path of paths) {
     if (
@@ -19,7 +28,7 @@ export function scopeForPaths(paths) {
       scope.frontend = scope.backend = scope.docker = true;
     } else if (path.startsWith("frontend/")) {
       scope.frontend = true;
-      if (/^frontend\/package(-lock)?\.json$/.test(path)) scope.docker = true;
+      if (!isFrontendTest(path)) scope.docker = true;
     } else if (path.startsWith("backend/")) {
       scope.backend = true;
       if (
@@ -28,7 +37,8 @@ export function scopeForPaths(paths) {
         )
       )
         scope.frontend = true;
-      if (path === "backend/pom.xml") scope.frontend = scope.docker = true;
+      if (!path.startsWith("backend/src/test/")) scope.docker = true;
+      if (path === "backend/pom.xml") scope.frontend = true;
     } else if (
       ["package.json", "package-lock.json"].includes(path) ||
       path.startsWith(".husky/")

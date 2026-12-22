@@ -17,27 +17,47 @@ for (const [name, paths, expected] of [
   [
     "frontend UI",
     ["frontend/src/pages/Study.tsx"],
+    { ...none, frontend: true, docker: true },
+  ],
+  [
+    "frontend tests",
+    [
+      "frontend/src/pages/Study.test.tsx",
+      "frontend/src/test/setup.ts",
+      "frontend/e2e/landing.spec.ts",
+      "frontend/playwright.config.ts",
+    ],
     { ...none, frontend: true },
+  ],
+  [
+    "tests against the image",
+    ["frontend/e2e/imagen/recorrido.spec.ts"],
+    { ...none, frontend: true, docker: true },
   ],
   [
     "backend service",
     ["backend/src/main/java/com/loopdeck/service/CardService.java"],
+    { ...none, backend: true, docker: true },
+  ],
+  [
+    "backend tests",
+    ["backend/src/test/java/com/loopdeck/service/CardServiceTest.java"],
     { ...none, backend: true },
   ],
   [
     "API contract",
     ["backend/src/main/java/com/loopdeck/controller/CardController.java"],
-    { ...none, frontend: true, backend: true },
+    all,
   ],
   [
     "model contract",
     ["backend/src/main/java/com/loopdeck/model/Card.java"],
-    { ...none, frontend: true, backend: true },
+    all,
   ],
   [
     "database migration",
     ["backend/src/main/resources/db/migration/V22__example.sql"],
-    { ...none, backend: true },
+    { ...none, backend: true, docker: true },
   ],
   [
     "frontend dependencies",
@@ -58,7 +78,7 @@ for (const [name, paths, expected] of [
   [
     "mixed change",
     ["frontend/src/App.tsx", "backend/src/test/java/SomeTest.java"],
-    { ...none, frontend: true, backend: true },
+    all,
   ],
 ]) {
   test(name, () => assert.deepEqual(scopeForPaths(paths), expected));
@@ -70,5 +90,5 @@ test("CLI accepts null-separated file names and emits only boolean workflow outp
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, "frontend=true\nbackend=false\ndocker=false\n");
+  assert.equal(result.stdout, "frontend=true\nbackend=false\ndocker=true\n");
 });

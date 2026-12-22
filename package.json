@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "prepare": "husky",
-    "test:workflow": "node --test scripts/ci-scope.test.mjs"
+    "test:workflow": "node --test scripts/*.test.mjs",
+    "e2e:imagen": "node scripts/e2e-imagen.mjs"
   },
   "lint-staged": {
     "frontend/**/*.{ts,tsx}": [
@@ -16,7 +17,7 @@
   },
   "devDependencies": {
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.1",
-    "prettier": "^3.10.1"
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3"
   }
 }

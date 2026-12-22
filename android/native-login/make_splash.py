@@ -14,7 +14,7 @@ OUT = HERE / 'res'
 
 PAPER = (255, 255, 255)   # blanco del icono
 INK = (0, 0, 0)        # negro del icono
-LIGHT_MARK = INK          # marca sobre el fondo claro (#E6DFCF)
+LIGHT_MARK = INK          # marca sobre el fondo claro (#F4F3F0)
 DARK_MARK = (255, 255, 255)  # blanco del icono
 
 SPLASH = {'mdpi': 300, 'hdpi': 450, 'xhdpi': 600, 'xxhdpi': 900, 'xxxhdpi': 1200}

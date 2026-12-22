@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 const deck = {
   id: 'long-deck',
@@ -64,7 +65,7 @@ async function fixture(page: Page, notes: ReturnType<typeof note>[]) {
   }));
   await page.route(/^http:\/\/[^/]+\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api', '');
-    let body: unknown = {};
+    let body: unknown;
     let status = 200;
     if (path.startsWith('/auth/')) status = 401;
     else if (path === '/version') body = { version: 'fixture' };
@@ -77,6 +78,7 @@ async function fixture(page: Page, notes: ReturnType<typeof note>[]) {
       };
     else if (path.endsWith('/study')) body = items;
     else if (path.endsWith('/notes')) body = notes;
+    else return route.fallback();
     await route.fulfill({ status, json: body });
   });
 }

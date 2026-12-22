@@ -47,7 +47,7 @@ ESTUDIA A TU MANERA
 • Tutor IA: pregunta tus dudas sobre el contenido del mazo.
 
 REPASA CUANDO TOCA
-• Valora cuánto recuerdas cada tarjeta y el algoritmo FSRS-5 programa el siguiente repaso: lo que fallas vuelve pronto; lo que sabes, cada vez más tarde.
+• Valora cuánto recuerdas cada tarjeta y el algoritmo FSRS-6 programa el siguiente repaso: lo que fallas vuelve pronto; lo que sabes, cada vez más tarde.
 • ¿Prefieres otra fecha? Elige tú el intervalo, y deshaz el último repaso si te equivocas.
 • Consulta cuántas tarjetas nuevas, en aprendizaje y para repasar tienes en cada mazo.
 
@@ -120,21 +120,26 @@ Preguntas generales:
   (Configuración → borrar cuenta) y en https://loopdeck.raclos.es/privacidad#borrar-cuenta.
 - ¿Se puede crear una cuenta en la app? **Sí**, con correo y contraseña o con Google.
 
-Datos recogidos (ninguno se **comparte** con terceros: Google Gemini, Resend y el alojamiento son
-proveedores que tratan los datos por cuenta de LoopDeck, y Play no lo cuenta como compartir):
+Datos recogidos (ninguno se **comparte** con terceros: Google Gemini, Resend, Render, Neon y
+Cloudflare son proveedores que tratan los datos por cuenta de LoopDeck, y Play no lo cuenta como
+compartir). Tiene que decir lo mismo que la política de privacidad:
 
 | Tipo de datos                                   | Recogido | Obligatorio | Tratamiento efímero | Finalidad                                  |
 | ----------------------------------------------- | -------- | ----------- | ------------------- | ------------------------------------------ |
 | Información personal → Nombre                   | Sí       | Sí          | No                  | Funciones de la app, Gestión de la cuenta  |
 | Información personal → Dirección de correo      | Sí       | Sí          | No                  | Funciones de la app, Gestión de la cuenta  |
 | Información personal → ID de usuario            | Sí       | Sí          | No                  | Funciones de la app, Gestión de la cuenta  |
+| Fotos y vídeos → Fotos                          | Sí       | No (opcional) | No                | Funciones de la app (fotos de la galería en las tarjetas) |
 | Archivos y documentos → Archivos y documentos   | Sí       | No (opcional) | No                | Funciones de la app (apuntes DOCX)         |
 | Actividad en la app → Interacciones con la app  | Sí       | Sí          | No                  | Funciones de la app (historial de repasos) |
 | Actividad en la app → Otro contenido generado por el usuario | Sí | Sí  | No                  | Funciones de la app (mazos y tarjetas)     |
+| Información y rendimiento de la app → Registros de fallos | Sí | Sí  | No                  | Estadísticas (mensaje técnico del error, sin cuenta ni contenido) |
+| Información y rendimiento de la app → Diagnóstico | Sí     | Sí          | No                  | Estadísticas (velocidad de carga por pantalla, sin cuenta) |
 | Información y rendimiento de la app → Otros datos de rendimiento | Sí | Sí | No              | Funciones de la app (versión de la app de Android) |
 
-No se recogen: ubicación, contactos, fotos o vídeos subidos, audio, salud, finanzas, mensajes,
-historial web, identificadores del dispositivo ni datos de publicidad. La IP solo se usa al momento
+No se recogen: ubicación, contactos, vídeos, audio, salud, finanzas, mensajes, historial web,
+identificadores del dispositivo ni datos de publicidad. Las fotos solo llegan al servidor si se añaden
+a una tarjeta con «Galería» o pegándolas. La IP solo se usa al momento
 para limitar peticiones (tratamiento efímero, no hace falta declararla).
 
 ### Otras declaraciones
@@ -182,7 +187,7 @@ Estudiantes de secundaria, universidad y oposiciones, y cualquier persona que qu
 **¿Qué valor aporta?**
 
 ```
-Junta en un mismo sitio el temario (tarjetas y apuntes) y la práctica (repaso espaciado con FSRS-5, tests y tutor IA), gratis y sin anuncios, con la misma cuenta en el móvil y en el ordenador.
+Junta en un mismo sitio el temario (tarjetas y apuntes) y la práctica (repaso espaciado con FSRS-6, tests y tutor IA), gratis y sin anuncios, con la misma cuenta en el móvil y en el ordenador.
 ```
 
 **¿Cuántas instalaciones esperas el primer año?** Elige el tramo más bajo que ofrezca (0–10 000).

@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 /**
  * Primera visita desde un móvil de gama media con mala cobertura: procesador cuatro veces más lento
@@ -15,7 +16,6 @@ const SLOW_4G = {
   uploadThroughput: (750 * 1024) / 8,
 };
 const CPU_SLOWDOWN = 4;
-const ORIGIN = 'http://127.0.0.1:4173';
 const GOOGLE_SIGN_IN = 'https://accounts.google.com';
 
 /** Lo que pesa hoy la primera carga de la portada, con margen para crecer un poco. */
@@ -30,7 +30,11 @@ async function throttle(page: Page) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOWDOWN });
 }
 
-test('first visit on a slow phone stays within its weight and time budgets', async ({ page }) => {
+test('first visit on a slow phone stays within its weight and time budgets', async ({
+  page,
+  baseURL,
+}) => {
+  const ORIGIN = new URL(baseURL!).origin;
   const weight: Record<string, number> = { script: 0, stylesheet: 0, font: 0 };
   const external: string[] = [];
   const vitals: unknown[] = [];
