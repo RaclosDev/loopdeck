@@ -1,6 +1,7 @@
 package com.loopdeck.service;
 
 import com.loopdeck.exception.ConflictException;
+import com.loopdeck.exception.ReauthenticationException;
 import com.loopdeck.model.Passkey;
 import com.loopdeck.model.PasskeyChallenge;
 import com.loopdeck.model.User;
@@ -38,6 +39,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -69,6 +71,7 @@ public class PasskeyService {
     private final PasskeyChallengeRepository challengeRepository;
     private final UserRepository userRepository;
     private final AuthService authService;
+    private final RefreshTokenService refreshTokenService;
 
     /**
      * Opciones para que el navegador cree una llave de la cuenta. Antes se confirma la identidad (contraseña o
@@ -76,7 +79,13 @@ public class PasskeyService {
      */
     @Transactional
     public Ceremony startRegistration(String userId, String password, String googleCredential) {
+        String hashBefore = userRepository.findPasswordHashById(userId).orElse(null);
         authService.confirmIdentity(userId, password, googleCredential);
+        refreshTokenService.lockAccount(userId);
+        if (!Objects.equals(hashBefore, userRepository.findPasswordHashById(userId).orElse(null))) {
+            // Se ha cambiado mientras se comprobaba: lo confirmado ya no vale.
+            throw new ReauthenticationException("Confirma tu identidad para continuar");
+        }
         User user = requireUser(userId);
         ensureRoomForAnother(user);
         ByteArray userHandle = passkeyRepository.findFirstByUserId(user.getId())
@@ -109,6 +118,8 @@ public class PasskeyService {
      */
     @Transactional(noRollbackFor = ConflictException.class)
     public PasskeyView finishRegistration(String userId, String requestId, String credentialJson, String name) {
+        // Primero la cuenta y después el reto, el mismo orden que al anular los accesos.
+        refreshTokenService.lockAccount(userId);
         User user = requireUser(userId);
         PasskeyChallenge challenge = consume(requestId)
                 .filter(found -> user.getId().equals(found.getUserId()))
@@ -169,7 +180,11 @@ public class PasskeyService {
             if (!result.isSuccess()) {
                 return Optional.empty();
             }
-            Optional<Passkey> passkey = passkeyRepository.findByCredentialId(result.getCredential().getCredentialId().getBytes());
+            byte[] credentialId = result.getCredential().getCredentialId().getBytes();
+            passkeyRepository.findByCredentialId(credentialId)
+                    .ifPresent(used -> refreshTokenService.lockAccount(used.getUserId()));
+            // Se vuelve a buscar con la cuenta bloqueada: puede que la estuvieran borrando.
+            Optional<Passkey> passkey = passkeyRepository.findByCredentialId(credentialId);
             passkey.ifPresent(used -> {
                 used.setSignatureCount(result.getSignatureCount());
                 used.setLastUsedAt(Instant.now());

@@ -2,6 +2,7 @@ package com.loopdeck.controller;
 
 import com.loopdeck.exception.GlobalExceptionHandler;
 import com.loopdeck.model.DeckDocument;
+import com.loopdeck.model.DeckDocumentInfo;
 import com.loopdeck.repository.DeckDocumentRepository;
 import com.loopdeck.service.DeckDocumentService;
 import com.loopdeck.service.DeckService;
@@ -66,11 +67,44 @@ class DeckDocumentControllerTest {
     }
 
     @Test void downloadRetainsBytesAndUsesAnAttachment() throws Exception {
-        var document = new DeckDocument();
-        document.setDeckId("deck"); document.setFileName("apuntes.docx"); document.setContentType("application/octet-stream"); document.setFileData(new byte[]{1,2,3});
-        when(documents.findById("deck")).thenReturn(Optional.of(document));
+        when(documents.findInfo("deck")).thenReturn(Optional.of(info("apuntes.docx", 3)));
+        when(documents.readChunk(eq("deck"), eq("v1"), eq(1), anyInt())).thenReturn(new byte[]{1, 2, 3});
         mvc.perform(get("/api/decks/deck/document").principal(user)).andExpect(status().isOk())
             .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment;")))
+            .andExpect(header().longValue("Content-Length", 3))
             .andExpect(content().bytes(new byte[]{1,2,3}));
+    }
+
+    @Test void aDeckWithoutADocumentIsNotFound() throws Exception {
+        when(documents.findInfo("deck")).thenReturn(Optional.empty());
+        mvc.perform(get("/api/decks/deck/document").principal(user)).andExpect(status().isNotFound());
+    }
+
+    @Test void onlySomeUploadsAreHeldInMemoryAtATimeAndTheRestWait() throws Exception {
+        var service = new DeckDocumentService(decks, documents);
+        var inside = new java.util.concurrent.atomic.AtomicInteger();
+        var peak = new java.util.concurrent.atomic.AtomicInteger();
+        when(documents.save(any())).thenAnswer(call -> {
+            peak.accumulateAndGet(inside.incrementAndGet(), Math::max);
+            Thread.sleep(30);
+            inside.decrementAndGet();
+            return call.getArgument(0);
+        });
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            var uploads = java.util.stream.IntStream.range(0, 8).mapToObj(i -> pool.submit(() ->
+                service.store("owner", "deck" + i, new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[]{1})))).toList();
+            for (var upload : uploads) upload.get();
+        }
+        assertEquals(DeckDocumentService.MAX_SIMULTANEOUS_UPLOADS, peak.get());
+        verify(documents, times(8)).save(any());
+    }
+
+    private static DeckDocumentInfo info(String name, long size) {
+        return new DeckDocumentInfo() {
+            @Override public String getFileName() { return name; }
+            @Override public String getContentType() { return "application/octet-stream"; }
+            @Override public long getSize() { return size; }
+            @Override public String getVersion() { return "v1"; }
+        };
     }
 }

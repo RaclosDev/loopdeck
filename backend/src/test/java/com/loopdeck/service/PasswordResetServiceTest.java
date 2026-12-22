@@ -45,6 +45,7 @@ class PasswordResetServiceTest {
     @Autowired UserRepository users;
     @Autowired PasswordResetTokenRepository tokens;
     @Autowired PasskeyRepository passkeys;
+    @Autowired com.loopdeck.repository.PasskeyChallengeRepository challenges;
     @Autowired RefreshTokenService refreshTokens;
     @Autowired PasswordEncoder encoder;
     @Autowired PlatformTransactionManager transactionManager;
@@ -57,7 +58,7 @@ class PasswordResetServiceTest {
     @BeforeEach
     void setUp() {
         sender = new RecordingSender();
-        service = new PasswordResetService(users, tokens, passkeys, refreshTokens, encoder, throttle, sender,
+        service = new PasswordResetService(users, tokens, passkeys, challenges, refreshTokens, encoder, throttle, sender,
                 transactionManager, "https://loopdeck.test/", Runnable::run);
         userId = UUID.randomUUID().toString();
         email = userId + "@example.invalid";
@@ -246,7 +247,7 @@ class PasswordResetServiceTest {
 
     @Test
     void aFailingSenderNeverLeaksAnExceptionToTheCaller() {
-        PasswordResetService failing = new PasswordResetService(users, tokens, passkeys, refreshTokens, encoder, throttle,
+        PasswordResetService failing = new PasswordResetService(users, tokens, passkeys, challenges, refreshTokens, encoder, throttle,
                 new EmailSender() {
                     @Override public boolean enabled() { return true; }
                     @Override public void send(Email e) { throw new IllegalStateException("boom"); }

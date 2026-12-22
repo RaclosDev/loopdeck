@@ -90,15 +90,14 @@ async function forgetOutdated(pathname) {
 }
 
 // Tras una escritura, la copia guardada es antigua: se borra antes de entregar la respuesta, para que
-// la lectura que hace la app a continuación no reciba lo de antes. También si la respuesta se pierde:
-// el servidor puede haberla guardado.
+// la lectura que hace la app a continuación no reciba lo de antes. Si no se ha guardado nada (sin red o
+// con un error) la copia se conserva: es lo único que permite seguir usando la app sin conexión. Si solo
+// se perdió la respuesta, la siguiente lectura va igualmente primero a la red.
 async function write({ request, url }) {
   writes += 1;
-  try {
-    return await fetch(request);
-  } finally {
-    await forgetOutdated(url.pathname).catch(() => undefined);
-  }
+  const response = await fetch(request);
+  if (response.ok) await forgetOutdated(url.pathname).catch(() => undefined);
+  return response;
 }
 for (const method of ['POST', 'PUT', 'DELETE'])
   registerRoute(({ url }) => outdatedByWrite(url.pathname).length > 0, write, method);

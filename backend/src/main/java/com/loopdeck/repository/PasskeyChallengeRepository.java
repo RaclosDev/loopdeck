@@ -18,6 +18,11 @@ public interface PasskeyChallengeRepository extends JpaRepository<PasskeyChallen
     @Query("SELECT c FROM PasskeyChallenge c WHERE c.id = :id")
     Optional<PasskeyChallenge> findByIdForUpdate(@Param("id") String id);
 
+    /** Altas de llave empezadas y sin terminar de la cuenta. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM PasskeyChallenge c WHERE c.userId = :userId")
+    int deleteByUserId(@Param("userId") String userId);
+
     @Modifying
     @Query("DELETE FROM PasskeyChallenge c WHERE c.expiresAt < :now")
     int deleteExpired(@Param("now") Instant now);

@@ -192,3 +192,29 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci-ok.mjs
+
+  # La CI de main la lanza el bot que fusiona, y GitHub solo avisa a quien la lanza: sin esto, main
+  # puede quedarse en rojo, y publicado, sin que se entere nadie. Una sola incidencia abierta a la vez.
+  avisar-main:
+    needs: ci-ok
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          TITLE: La CI de main ha fallado
+          BODY: "Commit ${{ github.sha }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          issue=$(gh issue list --state open --author app/github-actions --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\") | .number] | first // empty")
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY" --assignee "$OWNER"
+          fi

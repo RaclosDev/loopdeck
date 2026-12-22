@@ -9,6 +9,7 @@ import com.loopdeck.model.Note;
 import com.loopdeck.model.User;
 import com.loopdeck.repository.DeckRepository;
 import com.loopdeck.repository.NoteRepository;
+import com.loopdeck.repository.PasskeyChallengeRepository;
 import com.loopdeck.repository.PasskeyRepository;
 import com.loopdeck.security.LoginThrottle;
 import com.loopdeck.repository.UserRepository;
@@ -56,6 +57,7 @@ public class AuthService {
     private final PasskeyRepository passkeyRepository;
     private final LoginThrottle loginThrottle;
     private final TransactionTemplate transactions;
+    private final PasskeyChallengeRepository passkeyChallengeRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final int GOOGLE_TIMEOUT_MS = 5000;
@@ -127,10 +129,30 @@ public class AuthService {
             loginThrottle.recordFailure(email);
             throw new IllegalArgumentException("Invalid credentials");
         }
+        String checkedHash = user.getPasswordHash();
+        String userId = user.getId();
+        AuthResponse session = transactions.execute(status -> {
+            refreshTokenService.lockAccount(userId);
+            // Comprobar la contraseña tarda: si mientras tanto se ha cambiado, la antigua ya no abre sesión.
+            User current = userRepository.findById(userId)
+                    .filter(found -> checkedHash.equals(found.getPasswordHash()))
+                    .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
+            return issueSession(current);
+        });
         loginThrottle.reset(email);
+        return session;
+    }
 
-        String token = this.generateToken(user);
-        return new AuthResponse(token, refreshTokenService.createRefreshToken(user.getId()).getPlainToken(), userMapper.toDto(user));
+    /**
+     * Anula lo que permitiría volver a entrar sin la credencial actual: las sesiones y las altas de llave a medias
+     * (una pedida antes con la contraseña antigua dejaría una llave nueva). Los enlaces de recuperación siguen
+     * valiendo: van al correo del dueño, y si se anularan, un intruso que cambiara la contraseña una y otra vez
+     * le impediría recuperar la cuenta.
+     */
+    private void revokeAccess(String userId, boolean removePasskeys) {
+        refreshTokenService.deleteByUserId(userId);
+        passkeyChallengeRepository.deleteByUserId(userId);
+        if (removePasskeys) passkeyRepository.deleteByUserId(userId);
     }
 
     /** Identidad verificada por Google: id estable ({@code sub}), correo verificado y nombre. */
@@ -225,6 +247,7 @@ public class AuthService {
     public AuthResponse changePassword(String userId, String currentPassword, String newPassword, boolean removePasskeys) {
         String key = "reauth:" + userId;
         loginThrottle.check(key);
+        refreshTokenService.lockAccount(userId);
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (user.getPasswordHash() == null) {
             throw new ConflictException("Tu cuenta entra con Google y no tiene contraseña que cambiar");
@@ -236,16 +259,14 @@ public class AuthService {
         loginThrottle.reset(key);
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
-        refreshTokenService.deleteByUserId(userId);
-        if (removePasskeys) passkeyRepository.deleteByUserId(userId);
+        revokeAccess(userId, removePasskeys);
         return issueSession(user);
     }
 
     /** Cierra todas las sesiones de la cuenta: ningún token de refresco sigue sirviendo, ni las llaves si se pide. */
     @Transactional
     public void logoutAll(String userId, boolean removePasskeys) {
-        refreshTokenService.deleteByUserId(userId);
-        if (removePasskeys) passkeyRepository.deleteByUserId(userId);
+        revokeAccess(userId, removePasskeys);
     }
 
     private GoogleIdToken.Payload verifyIdToken(String credential) {
@@ -323,11 +344,11 @@ public class AuthService {
             // Cuenta creada antes con ese correo y una contraseña, sin haber verificado el correo: quien la
             // registró pudo no ser el dueño del correo. Al vincularla, la contraseña, las sesiones abiertas
             // y las claves de acceso anteriores dejan de valer; el dueño entra desde ahora con Google.
+            refreshTokenService.lockAccount(user.getId());
             user.setGoogleId(googleId);
             user.setPasswordHash(null);
             userRepository.save(user);
-            refreshTokenService.deleteByUserId(user.getId());
-            passkeyRepository.deleteByUserId(user.getId());
+            revokeAccess(user.getId(), true);
             log.info("Cuenta vinculada a Google: se revocan contraseña, sesiones y claves de acceso previas");
         } else if (!googleId.equals(user.getGoogleId())) {
             // El correo coincide pero la cuenta ya pertenece a otra identidad de Google.

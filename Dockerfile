@@ -55,7 +55,7 @@ USER app
 # (clases, código compilado, búferes e hilos). Si aun así se agota, el proceso termina en vez de
 # quedarse a medias, y la plataforma lo reinicia. Java lee esta variable al arrancar; se puede
 # cambiar desde el entorno sin reconstruir.
-ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=24m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=24m -Djdk.nio.maxCachedBufferSize=262144 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 
 # Al parar (SIGTERM), Spring deja de aceptar peticiones y termina las que tenga en curso. Debe caber
 # en el margen de la plataforma antes del SIGKILL (30 s en Render).

@@ -202,6 +202,29 @@ class DataIntegrityIntegrationTest {
     static List<String> ids(tools.jackson.databind.JsonNode array) {
         return array.valueStream().map(item -> item.get("id").asString()).toList();
     }
+    @Test void aDocumentIsReadInChunksAndNeverMixesTwoVersions() throws Exception {
+        var deck = deck(owner);
+        byte[] first = new byte[DeckDocumentService.DOWNLOAD_CHUNK_BYTES * 2 + 7];
+        new Random(1).nextBytes(first);
+        documents.save(new DeckDocument(deck.getId(), first, "a.pdf", "application/pdf"));
+        var service = new DeckDocumentService(decks, documents);
+        var info = service.find(owner, deck.getId()).orElseThrow();
+        assertEquals(first.length, info.getSize());
+        var out = new java.io.ByteArrayOutputStream();
+        service.write(deck.getId(), info, out);
+        assertArrayEquals(first, out.toByteArray());
+
+        // Otro archivo a mitad de la descarga: se corta, no se mezclan.
+        var partial = new java.io.ByteArrayOutputStream() {
+            @Override public void write(byte[] bytes) {
+                writeBytes(bytes);
+                documents.save(new DeckDocument(deck.getId(), new byte[first.length], "b.pdf", "application/pdf"));
+            }
+        };
+        assertThrows(java.io.EOFException.class, () -> service.write(deck.getId(), info, partial));
+        assertEquals(DeckDocumentService.DOWNLOAD_CHUNK_BYTES, partial.size());
+        assertTrue(service.find(owner, deck(owner).getId()).isEmpty());
+    }
     @Test void documentBytesAreCountedPerAccountExcludingTheDeckBeingReplaced() {
         var first = deck(owner); var second = deck(owner); var foreign = deck(other);
         for (var d : List.of(first, second, foreign))

@@ -60,7 +60,9 @@ test("ci-ok espera a todos los trabajos del workflow", () => {
   ).replaceAll("\r\n", "\n");
   const jobs = [...workflow.split("\njobs:\n")[1].matchAll(/^ {2}([\w-]+):$/gm)]
     .map((match) => match[1])
-    .filter((job) => job !== "ci-ok");
+    // avisar-main va después de ci-ok: solo avisa de su resultado.
+    .filter((job) => job !== "ci-ok" && job !== "avisar-main");
+  assert.match(workflow, /^ {2}avisar-main:\n {4}needs: ci-ok$/m);
   const waited = workflow
     .match(/^ {2}ci-ok:[\s\S]*?needs: \[([^\]]+)\]/m)[1]
     .split(",")

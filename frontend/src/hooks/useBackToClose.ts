@@ -51,7 +51,8 @@ function stay() {
 
 function reconcile() {
   scheduled = false;
-  if (removing || leaving) return;
+  // Sin ventana: un temporizador que salta cuando un test ya ha desmontado su página.
+  if (removing || leaving || typeof window === 'undefined') return;
   const current = added();
   for (let layer = current + 1; layer <= layers.length; layer++) {
     landed = null;
