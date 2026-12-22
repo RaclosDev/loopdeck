@@ -37,6 +37,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -102,6 +103,20 @@ class HttpContractIntegrationTest {
             mvc.perform(get(page).header("Accept-Language", "en-US")).andExpect(header().string("Content-Language", org.hamcrest.Matchers.anyOf(org.hamcrest.Matchers.nullValue(), org.hamcrest.Matchers.is("es"))));
         mvc.perform(get("/condiciones")).andExpect(content().string(containsString("https://loopdeck.raclos.es/condiciones\"")));
         mvc.perform(get("/login")).andExpect(content().string(containsString("rel=\"canonical\" href=\"https://loopdeck.raclos.es/\"")));
+    }
+
+    @Test void aNullCharacterIsABadRequestAndNotAConflict() throws Exception {
+        String deck = json(post("/api/decks"), "{\"name\":\"Nulo\"}", 200).get("id").asString();
+        json(post("/api/notes"), "{\"deckId\":\"" + deck + "\",\"fieldsJson\":\"{\\\"front\\\":\\\"a\\\\u0000\\\",\\\"back\\\":\\\"b\\\"}\"}", 400);
+        json(post("/api/notes"), "{\"deckId\":\"" + deck + "\",\"tags\":\"a\\u0000\",\"fieldsJson\":\"{\\\"front\\\":\\\"a\\\",\\\"back\\\":\\\"b\\\"}\"}", 400);
+        json(get("/api/decks/" + deck + "/notes/page").param("search", "\0"), "", 400);
+    }
+
+    @Test void theTimeZoneOfTheAccountIsSavedAndExported() throws Exception {
+        json(put("/api/users/me/time-zone"), "{\"timeZone\":\"Marte/Olimpo\"}", 400);
+        mvc.perform(signed(put("/api/users/me/time-zone")).contentType(MediaType.APPLICATION_JSON).content("{\"timeZone\":\"America/Mexico_City\"}"))
+            .andExpect(status().isNoContent());
+        assertEquals("America/Mexico_City", json(get("/api/users/me/export"), "", 200).get("account").get("timeZone").asString());
     }
 
     @Test void theVersionIsTheDeployedCommit() throws Exception {
@@ -199,14 +214,14 @@ class HttpContractIntegrationTest {
         assertEquals("Respuesta", export.get("aiReports").get(0).get("message").asString());
     }
 
-    /** Las hermanas de ayer vuelven con la primera petición del día aunque la tarea de las 4:00 no corriera. */
+    /** Las hermanas de ayer vuelven con la primera petición del día de su cuenta. */
     @Test void theFirstRequestOfTheDayBringsBackTheBuriedSiblings() throws Exception {
         String deck = json(post("/api/decks"), "{\"name\":\"Mazo\"}", 200).get("id").asString();
         String note = json(post("/api/notes"), "{\"deckId\":\"" + deck + "\",\"noteType\":\"basic\",\"fieldsJson\":\"{\\\"front\\\":\\\"f\\\",\\\"back\\\":\\\"b\\\"}\"}", 200).get("id").asString();
         for (String path : new String[] {"/api/decks/" + deck + "/study/batch", "/api/decks/stats"}) {
             jdbc.update("UPDATE cards SET buried = true, buried_at = now() - interval '3 days' WHERE note_id = ?", note);
             // Como un servidor recién arrancado.
-            org.springframework.test.util.ReflectionTestUtils.setField(context.getBean(com.loopdeck.service.SiblingBurying.class), "unburiedFor", java.time.Instant.MIN);
+            org.springframework.test.util.ReflectionTestUtils.setField(context.getBean(com.loopdeck.service.SiblingBurying.class), "returnedUntil", new java.util.concurrent.ConcurrentHashMap<>());
             mvc.perform(signed(get(path))).andExpect(status().isOk());
             assertEquals(false, jdbc.queryForObject("SELECT buried FROM cards WHERE note_id = ?", Boolean.class, note), path);
         }

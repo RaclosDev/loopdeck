@@ -27,7 +27,7 @@ class DeckDocumentControllerTest {
     private MockMvc mvc;
 
     @BeforeEach void setUp() {
-        DeckController controller = new DeckController(decks, new DeckDocumentService(decks, documents));
+        DeckController controller = new DeckController(decks, new DeckDocumentService(decks, documents, new org.springframework.transaction.support.TransactionTemplate(mock(org.springframework.transaction.PlatformTransactionManager.class))));
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -89,7 +89,7 @@ class DeckDocumentControllerTest {
     }
 
     @Test void onlySomeUploadsAreHeldInMemoryAtATimeAndTheRestWait() throws Exception {
-        var service = new DeckDocumentService(decks, documents);
+        var service = new DeckDocumentService(decks, documents, new org.springframework.transaction.support.TransactionTemplate(mock(org.springframework.transaction.PlatformTransactionManager.class)));
         var inside = new java.util.concurrent.atomic.AtomicInteger();
         var peak = new java.util.concurrent.atomic.AtomicInteger();
         when(documents.save(any())).thenAnswer(call -> {

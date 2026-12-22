@@ -1,14 +1,19 @@
 package com.loopdeck.service;
 
 import com.loopdeck.exception.InvalidInputException;
+import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.model.Note;
 import com.loopdeck.repository.CardRepository;
 import com.loopdeck.repository.DeckRepository;
+import com.loopdeck.service.NoteContents.Sized;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -16,33 +21,35 @@ public class NoteQueryService {
     private final DeckRepository decks;
     private final CardRepository cards;
     private final JdbcTemplate jdbc;
+    private final NoteContents contents;
     public record NoteItem(Note note, String state) {}
-    public record NotePage(List<NoteItem> items, long total, int page, int size) {}
+    public record NotePage(Collection<NoteItem> items, long total, int page, int size) {}
+    static final RowMapper<Sized> SIZED = (rs, row) -> new Sized(rs.getString("id"), rs.getInt("content_bytes"));
     private static final String FILTER = " FROM notes n WHERE n.deck_id = ? AND n.user_id = ? " +
         "AND (LOWER(COALESCE(n.fields_json->>'front','')) LIKE ? ESCAPE '!' " +
         "OR LOWER(COALESCE(n.fields_json->>'back','')) LIKE ? ESCAPE '!' " +
         "OR LOWER(COALESCE(n.fields_json->>'text','')) LIKE ? ESCAPE '!') " +
         "AND (? = '' OR EXISTS (SELECT 1 FROM unnest(string_to_array(COALESCE(n.tags,''),',')) tag WHERE BTRIM(tag) = ?))";
 
-    @Transactional(readOnly = true)
     public NotePage page(String user, String deck, int page, int size, String search, String tag) {
         own(user, deck);
         if (page < 0 || page > 100000 || size < 1 || size > 50 || search == null || search.length() > 500 || tag == null || tag.length() > 1000)
             throw new InvalidInputException("Filtros o tamaño de página no válidos");
         String pattern = "%" + search.toLowerCase(java.util.Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_") + "%";
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + FILTER, Long.class, deck,user,pattern,pattern,pattern,tag,tag);
-        List<Note> notes = jdbc.query("SELECT n.*" + FILTER + " ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?", (rs, row) -> {
-            Note note = new Note(); note.setId(rs.getString("id")); note.setUserId(user); note.setDeckId(deck);
-            note.setNoteType(rs.getString("note_type")); note.setFieldsJson(rs.getString("fields_json")); note.setTags(rs.getString("tags"));
-            var created = rs.getObject("created_at", java.time.LocalDateTime.class);
-            var updated = rs.getObject("updated_at", java.time.LocalDateTime.class);
-            note.setCreatedAt(created == null ? null : created.toInstant(java.time.ZoneOffset.UTC));
-            note.setUpdatedAt(updated == null ? null : updated.toInstant(java.time.ZoneOffset.UTC));
-            return note;
-        }, deck,user,pattern,pattern,pattern,tag,tag,size,page * size);
-        var states = notes.isEmpty() ? java.util.Map.<String,String>of() : NoteStates.aggregate(cards.findCardStatesForNotes(deck, notes.stream().map(Note::getId).toList()));
-        return new NotePage(notes.stream().map(note -> new NoteItem(note, states.getOrDefault(note.getId(), "new"))).toList(), total == null ? 0 : total, page, size);
+        List<Sized> notes = jdbc.query("SELECT n.id, n.content_bytes" + FILTER + " ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?",
+            SIZED, deck,user,pattern,pattern,pattern,tag,tag,size,page * size);
+        var states = notes.isEmpty() ? Map.<String,String>of() : NoteStates.aggregate(cards.findCardStatesForNotes(deck, notes.stream().map(Sized::id).toList()));
+        return new NotePage(contents.all(user, notes, note -> new NoteItem(note, states.getOrDefault(note.getId(), "new"))), total == null ? 0 : total, page, size);
     }
+
+    /** El mazo entero, de la más nueva a la más antigua. Se lee por partes a medida que se escribe la respuesta. */
+    public Collection<Note> ofDeck(String user, String deck) {
+        own(user, deck);
+        return contents.all(user, jdbc.query("SELECT id, content_bytes FROM notes WHERE deck_id = ? AND user_id = ? ORDER BY created_at DESC, id DESC",
+            SIZED, deck, user), note -> note);
+    }
+
     @Transactional(readOnly = true)
     public List<String> tags(String user, String deck) {
         own(user, deck);
@@ -59,11 +66,9 @@ public class NoteQueryService {
 
     /**
      * Un tramo de las notas del mazo para los modos de estudio: hasta 200 notas o cerca de 1 MB, siempre al menos una.
-     * El tamaño de cada nota se mira sin leer su contenido (`pg_column_size`: lo que ocupa guardada), y solo se leen las
-     * que entran. Con `seed` van barajadas, siempre igual para la misma semilla; si no, de la más nueva a la más antigua
+     * Solo se lee el contenido de las que entran. Con `seed` van barajadas, siempre igual para la misma semilla; si no, de la más nueva a la más antigua
      * o al revés (`order`).
      */
-    @Transactional(readOnly = true)
     public StudyNotes studyNotes(String user, String deck, int offset, String order, String seed) {
         own(user, deck);
         boolean oldestFirst = "oldest".equals(order);
@@ -74,17 +79,16 @@ public class NoteQueryService {
         List<Object> args = new java.util.ArrayList<>();
         if (!seed.isEmpty()) args.add(seed);
         args.addAll(List.of(deck, user, offset, STUDY_NOTES, STUDY_BYTES));
-        List<StudyNote> notes = jdbc.query(
-            "WITH ranked AS (SELECT n.id, ROW_NUMBER() OVER (ORDER BY " + by + ") AS place FROM notes n WHERE n.deck_id = ? AND n.user_id = ?), " +
-            "chunk AS (SELECT id, place FROM ranked ORDER BY place OFFSET ? LIMIT ?), " +
-            "sized AS (SELECT c.id, c.place, ROW_NUMBER() OVER (ORDER BY c.place) AS nth, " +
-            "SUM(COALESCE(pg_column_size(n.fields_json), 0)) OVER (ORDER BY c.place) AS bytes FROM chunk c JOIN notes n ON n.id = c.id) " +
-            "SELECT n.id, n.note_type, n.fields_json, n.tags FROM sized s JOIN notes n ON n.id = s.id WHERE s.nth = 1 OR s.bytes <= ? ORDER BY s.place",
-            (rs, row) -> new StudyNote(rs.getString("id"), rs.getString("note_type"), rs.getString("fields_json"), rs.getString("tags")), args.toArray());
+        List<Sized> chosen = jdbc.query(
+            "WITH ranked AS (SELECT n.id, COALESCE(n.content_bytes, 0) AS content_bytes, ROW_NUMBER() OVER (ORDER BY " + by + ") AS place FROM notes n WHERE n.deck_id = ? AND n.user_id = ?), " +
+            "chunk AS (SELECT * FROM ranked ORDER BY place OFFSET ? LIMIT ?), " +
+            "sized AS (SELECT id, content_bytes, place, ROW_NUMBER() OVER (ORDER BY place) AS nth, SUM(content_bytes) OVER (ORDER BY place) AS bytes FROM chunk) " +
+            "SELECT id, content_bytes FROM sized WHERE nth = 1 OR bytes <= ? ORDER BY place", SIZED, args.toArray());
+        List<StudyNote> notes = contents.all(user, chosen, note -> new StudyNote(note.getId(), note.getNoteType(), note.getFieldsJson(), note.getTags())).stream().toList();
         Long count = jdbc.queryForObject("SELECT COUNT(*) FROM notes WHERE deck_id = ? AND user_id = ?", Long.class, deck, user);
         long total = count == null ? 0 : count;
-        long next = (long) offset + notes.size();
-        return new StudyNotes(notes, total, !notes.isEmpty() && next < total ? next : null);
+        long next = (long) offset + chosen.size();
+        return new StudyNotes(notes, total, !chosen.isEmpty() && next < total ? next : null);
     }
-    private void own(String user, String deck) { decks.findByIdAndUserId(deck,user).orElseThrow(() -> new IllegalArgumentException("Mazo no encontrado")); }
+    private void own(String user, String deck) { decks.findByIdAndUserId(deck,user).orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe")); }
 }

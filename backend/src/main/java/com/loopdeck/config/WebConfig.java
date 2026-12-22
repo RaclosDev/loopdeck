@@ -1,5 +1,6 @@
 package com.loopdeck.config;
 
+import com.loopdeck.interceptor.ContentMemory;
 import com.loopdeck.interceptor.RateLimitInterceptor;
 import com.loopdeck.interceptor.StudyDayInterceptor;
 import org.springframework.context.annotation.Configuration;
@@ -33,8 +34,10 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final RateLimitInterceptor rateLimitInterceptor;
     private final StudyDayInterceptor studyDayInterceptor;
+    private final ContentMemory contentMemory;
 
-    public WebConfig(RateLimitInterceptor rateLimitInterceptor, StudyDayInterceptor studyDayInterceptor) {
+    public WebConfig(RateLimitInterceptor rateLimitInterceptor, StudyDayInterceptor studyDayInterceptor, ContentMemory contentMemory) {
+        this.contentMemory = contentMemory;
         this.rateLimitInterceptor = rateLimitInterceptor;
         this.studyDayInterceptor = studyDayInterceptor;
     }
@@ -45,6 +48,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/auth/**", "/api/ai/**", "/api/vitals", "/api/client-errors");
         registry.addInterceptor(studyDayInterceptor)
                 .addPathPatterns("/api/decks/**", "/api/study/**", "/api/cards/**");
+        registry.addInterceptor(contentMemory).addPathPatterns("/api/decks/*/import");
     }
 
     @Override

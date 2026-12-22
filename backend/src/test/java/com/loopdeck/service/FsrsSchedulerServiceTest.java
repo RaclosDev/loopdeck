@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class FsrsSchedulerServiceTest {
+    private static final StudyCalendar MADRID = new StudyCalendar(java.time.ZoneId.of("Europe/Madrid"));
 
     @Test
     void previewReturnsAllFourServerOwnedOptionsForANewCard() {
@@ -23,13 +24,31 @@ class FsrsSchedulerServiceTest {
         card.setState("new");
         card.setLearningStep(0);
 
-        var options = scheduler.preview(card);
+        var options = scheduler.preview(card, Instant.now(), MADRID);
 
         assertEquals(4, options.size());
         assertTrue(options.get(1).endsWith("m"));
         assertTrue(options.get(2).endsWith("m"));
         assertTrue(options.get(3).endsWith("m") || options.get(3).endsWith("h"));
         assertTrue(options.get(4).endsWith("d"));
+    }
+
+    /** Con los pesos por defecto de py-fsrs 6.3: estabilidad inicial de 8,2956 días para «Fácil». */
+    @Test
+    void anEasyNewCardStartsWithTheCurrentFsrs6WeightsAndASavedStateIsKept() {
+        FsrsSchedulerService scheduler = new FsrsSchedulerService(mock(ReviewRepository.class));
+        Card card = newCard("pesos");
+        Instant now = Instant.parse("2026-11-27T11:00:00Z");
+        scheduler.apply(card, 4, null, now, MADRID);
+        assertEquals(8.2956, fsrs(card).getStability(), 1e-9);
+        assertTrue(card.getIntervalDays() >= 7 && card.getIntervalDays() <= 9, "intervalo " + card.getIntervalDays());
+
+        // Un estado guardado con los pesos anteriores se lee tal cual y crece desde él.
+        var saved = fsrs(card);
+        saved.setStability(40.0);
+        card.setFsrsState("FSRS-5:" + saved.toJson());
+        scheduler.apply(card, 3, null, now.plus(Duration.ofDays(40)), MADRID);
+        assertTrue(fsrs(card).getStability() > 40.0);
     }
 
     @Test
@@ -43,7 +62,7 @@ class FsrsSchedulerServiceTest {
         card.setLearningStep(0);
         Instant before = Instant.now();
 
-        scheduler.apply(card, 3, null);
+        scheduler.apply(card, 3, null, Instant.now(), MADRID);
 
         assertNotNull(card.getFsrsState());
         assertTrue(card.getFsrsState().startsWith("FSRS-5:"));
@@ -62,11 +81,11 @@ class FsrsSchedulerServiceTest {
         card.setId("card-4");
         card.setState("new");
         card.setLearningStep(0);
-        scheduler.apply(card, 3, null);
-        var preview = scheduler.preview(card);
+        scheduler.apply(card, 3, null, Instant.now(), MADRID);
+        var preview = scheduler.preview(card, Instant.now(), MADRID);
         Instant before = Instant.now();
 
-        scheduler.apply(card, 3, null);
+        scheduler.apply(card, 3, null, Instant.now(), MADRID);
 
         long actualMinutes = Duration.between(before, card.getDue()).toMinutes();
         String actual = actualMinutes < 60 ? actualMinutes + "m"
@@ -86,7 +105,7 @@ class FsrsSchedulerServiceTest {
         card.setLearningStep(0);
         Instant before = Instant.now();
 
-        scheduler.apply(card, 3, 90);
+        scheduler.apply(card, 3, 90, Instant.now(), MADRID);
 
         assertNotNull(card.getFsrsState());
         long minutes = Duration.between(before, card.getDue()).toMinutes();
@@ -103,8 +122,8 @@ class FsrsSchedulerServiceTest {
         Card normal = newCard("card-5");
         Instant before = Instant.now();
 
-        scheduler.apply(custom, 3, 7 * 1440);
-        scheduler.apply(normal, 3, null);
+        scheduler.apply(custom, 3, 7 * 1440, Instant.now(), MADRID);
+        scheduler.apply(normal, 3, null, Instant.now(), MADRID);
 
         var memory = fsrs(custom);
         var reference = fsrs(normal);
@@ -127,7 +146,7 @@ class FsrsSchedulerServiceTest {
         ReviewRepository reviews = mock(ReviewRepository.class);
         FsrsSchedulerService scheduler = new FsrsSchedulerService(reviews);
         Card card = newCard("card-6");
-        scheduler.apply(card, 4, null);
+        scheduler.apply(card, 4, null, Instant.now(), MADRID);
         var start = fsrs(card);
         assertEquals(io.github.openspacedrepetition.State.REVIEW, start.getState());
         // Simula que el repaso anterior fue hace 10 días, para que el siguiente sea un repaso real a distancia.
@@ -135,7 +154,7 @@ class FsrsSchedulerServiceTest {
         start.setDue(Instant.now());
         card.setFsrsState("FSRS-5:" + start.toJson());
 
-        scheduler.apply(card, 3, 30 * 1440);
+        scheduler.apply(card, 3, 30 * 1440, Instant.now(), MADRID);
 
         var afterCustom = fsrs(card);
         // El repaso cuenta: la estabilidad se recalcula a partir de la anterior y el último repaso avanza.
@@ -146,9 +165,9 @@ class FsrsSchedulerServiceTest {
         assertEquals(2, card.getRepetitions());
 
         // El siguiente botón parte del estado guardado, no de cero.
-        var preview = scheduler.preview(card);
+        var preview = scheduler.preview(card, Instant.now(), MADRID);
         assertEquals(4, preview.size());
-        scheduler.apply(card, 3, null);
+        scheduler.apply(card, 3, null, Instant.now(), MADRID);
         assertEquals(3, card.getRepetitions());
         assertEquals("review", card.getState());
     }
@@ -206,8 +225,8 @@ class FsrsSchedulerServiceTest {
         card.setLearningStep(0);
         card.setRepetitions(7);
 
-        var preview = scheduler.preview(card);
-        scheduler.apply(card, 4, null);
+        var preview = scheduler.preview(card, Instant.now(), MADRID);
+        scheduler.apply(card, 4, null, Instant.now(), MADRID);
 
         // La previsualización y el guardado usan la misma semilla y dan el mismo intervalo
         assertEquals(preview.get(4), Math.round(Duration.between(Instant.now(), card.getDue()).toMinutes() / 1440.0) + "d");
@@ -227,7 +246,7 @@ class FsrsSchedulerServiceTest {
         card.setLearningStep(0);
         card.setCreatedAt(now.minus(Duration.ofDays(3)));
 
-        scheduler.apply(card, 3, null);
+        scheduler.apply(card, 3, null, Instant.now(), MADRID);
 
         long days = Duration.between(now, card.getDue()).toDays();
         assertTrue(days >= 2 && days <= 12, "esperaba un intervalo cercano a 3-8 días y fue " + days);
@@ -245,7 +264,7 @@ class FsrsSchedulerServiceTest {
         card.setDue(Instant.now());
         card.setLearningStep(0);
 
-        scheduler.apply(card, 1, null);
+        scheduler.apply(card, 1, null, Instant.now(), MADRID);
 
         assertEquals("relearning", card.getState());
         assertTrue(Duration.between(Instant.now(), card.getDue()).toMinutes() <= 11);
@@ -274,9 +293,9 @@ class FsrsSchedulerServiceTest {
         Card wholeDay = reviewedAt("noche", lastNight, 3.0);
         Card sameNight = reviewedAt("noche", lastNight, 3.0);
 
-        scheduler.apply(card, 3, null, morning);
-        scheduler.apply(wholeDay, 3, null, lastNight.plus(Duration.ofHours(24)));
-        scheduler.apply(sameNight, 3, null, Instant.parse("2026-11-28T01:00:00Z"));
+        scheduler.apply(card, 3, null, morning, MADRID);
+        scheduler.apply(wholeDay, 3, null, lastNight.plus(Duration.ofHours(24)), MADRID);
+        scheduler.apply(sameNight, 3, null, Instant.parse("2026-11-28T01:00:00Z"), MADRID);
 
         assertEquals(fsrs(wholeDay).getStability(), fsrs(card).getStability(), 1e-9);
         assertNotEquals(fsrs(sameNight).getStability(), fsrs(card).getStability(), 1e-6);
@@ -291,8 +310,8 @@ class FsrsSchedulerServiceTest {
         for (int rating = 2; rating <= 4; rating++) {
             for (double stability : new double[] {1, 2, 5, 40}) {
                 Card card = reviewedAt("cambio", at.minus(Duration.ofDays((long) stability)), stability);
-                String announced = scheduler.previewAll(List.of(card), at).get("cambio").get(rating);
-                scheduler.apply(card, rating, null, at);
+                String announced = scheduler.previewAll(List.of(card), at, MADRID).get("cambio").get(rating);
+                scheduler.apply(card, rating, null, at, MADRID);
                 long days = StudyDay.daysBetween(at, card.getDue(), madrid);
                 assertTrue(days >= 1);
                 assertEquals(announced, days + "d");
@@ -307,10 +326,10 @@ class FsrsSchedulerServiceTest {
         FsrsSchedulerService scheduler = new FsrsSchedulerService(mock(ReviewRepository.class));
         Instant justBefore = Instant.parse("2026-11-28T02:55:00Z"), justAfter = Instant.parse("2026-11-28T03:05:00Z");
         Card acrossTheCut = newCard("paso"), sameDay = newCard("paso");
-        scheduler.apply(acrossTheCut, 3, null, justBefore);
-        scheduler.apply(acrossTheCut, 3, null, justAfter);
-        scheduler.apply(sameDay, 3, null, justBefore.plus(Duration.ofHours(5)));
-        scheduler.apply(sameDay, 3, null, justAfter.plus(Duration.ofHours(5)));
+        scheduler.apply(acrossTheCut, 3, null, justBefore, MADRID);
+        scheduler.apply(acrossTheCut, 3, null, justAfter, MADRID);
+        scheduler.apply(sameDay, 3, null, justBefore.plus(Duration.ofHours(5)), MADRID);
+        scheduler.apply(sameDay, 3, null, justAfter.plus(Duration.ofHours(5)), MADRID);
 
         assertEquals(fsrs(sameDay).getStability(), fsrs(acrossTheCut).getStability(), 1e-9);
     }
@@ -322,9 +341,9 @@ class FsrsSchedulerServiceTest {
         card.setId("card-leech");
         card.setState("new");
         for (int lapse = 1; lapse <= 8; lapse++) {
-            while (!"review".equals(card.getState())) scheduler.apply(card, 4, null);
+            while (!"review".equals(card.getState())) scheduler.apply(card, 4, null, Instant.now(), MADRID);
             assertNotEquals(Boolean.TRUE, card.isLeech(), "con " + (lapse - 1) + " olvidos");
-            scheduler.apply(card, 1, null);
+            scheduler.apply(card, 1, null, Instant.now(), MADRID);
             assertEquals(lapse, card.getLapses());
         }
         assertEquals(Boolean.TRUE, card.isLeech());

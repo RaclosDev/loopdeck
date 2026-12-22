@@ -21,12 +21,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class StudyReviewService {
     private final CardRepository cards;
-    private final DeckRepository decks;
     private final ReviewRepository reviews;
     private final FsrsSchedulerService scheduler;
     private final ObjectMapper json;
     private final jakarta.persistence.EntityManager entityManager;
     private final SiblingBurying burying;
+    private final StudyCalendars calendars;
 
     /** Antigüedad máxima que se acepta para una respuesta dada sin conexión. */
     static final Duration MAX_REVIEW_AGE = Duration.ofDays(7);
@@ -70,6 +70,7 @@ public class StudyReviewService {
         String id = requestId == null ? UUID.randomUUID().toString() : requestId;
         try { if (!UUID.fromString(id).toString().equalsIgnoreCase(id)) throw new IllegalArgumentException(); id = UUID.fromString(id).toString(); }
         catch (IllegalArgumentException ex) { throw new InvalidInputException("Identificador de acción no válido"); }
+        StudyCalendar calendar = calendars.of(user);
         Card card = ownedLockedCard(user, cardId);
         var existing = reviews.findById(id);
         if (existing.isPresent()) {
@@ -78,7 +79,7 @@ public class StudyReviewService {
             if (!cardId.equals(review.getCardId()) || review.getRating() != rating || !Objects.equals(review.getTimeTakenMs(), timeTakenMs > 0 ? timeTakenMs : null) || !sameCustomInterval)
                 throw new ConflictException("El identificador ya corresponde a otra acción");
             if (review.isUndone()) throw new ConflictException("Esta revisión ya se ha deshecho");
-            return new ReviewResult(card, id, scheduler.preview(card));
+            return new ReviewResult(card, id, scheduler.preview(card, Instant.now(), calendar));
         }
         if (expectedReps != null && expectedReps != (card.getRepetitions() == null ? 0 : card.getRepetitions()))
             throw new ConflictException("La tarjeta ya se ha repasado en otro dispositivo; actualiza el estudio");
@@ -91,10 +92,10 @@ public class StudyReviewService {
         // El historial siempre avanza, pero la planificación nunca parte del futuro aunque el reloj haya retrocedido.
         Instant effective = timestamp.isAfter(now) ? now : timestamp;
         String previous = encode(CardSchedule.capture(card));
-        scheduler.apply(card, rating, customIntervalMinutes, effective);
+        scheduler.apply(card, rating, customIntervalMinutes, effective, calendar);
         cards.save(card);
         // Las hermanas esperan al siguiente día de estudio. Deshacer no las desentierra: siguen donde estaban.
-        burying.buryAfterReview(card.getNoteId(), card.getId(), effective);
+        burying.buryAfterReview(card.getNoteId(), card.getId(), effective, calendar);
         Review review = new Review(id, cardId, rating, card.getIntervalDays(), card.getEaseFactor(), timeTakenMs > 0 ? timeTakenMs : null, timestamp);
         review.setPreviousState(previous);
         // An assigned action ID must insert: merge could overwrite a concurrent action on another card.
@@ -104,7 +105,7 @@ public class StudyReviewService {
         } catch (jakarta.persistence.EntityExistsException | org.hibernate.exception.ConstraintViolationException ex) {
             throw new ConflictException("El identificador ya corresponde a otra acción");
         }
-        return new ReviewResult(card, id, scheduler.preview(card));
+        return new ReviewResult(card, id, scheduler.preview(card, Instant.now(), calendar));
     }
 
     private static Instant answeredAt(Instant reviewedAt, Instant now) {
@@ -140,9 +141,8 @@ public class StudyReviewService {
     }
 
     private Card ownedLockedCard(String user, String id) {
-        Card card = cards.findLockedById(id).orElseThrow(() -> new IllegalArgumentException("Tarjeta no encontrada"));
-        decks.findByIdAndUserId(card.getDeckId(), user).orElseThrow(() -> new IllegalArgumentException("Tarjeta no encontrada"));
-        return card;
+        return cards.lockNoteOfCard(id, user).flatMap(note -> cards.findLockedById(id))
+            .orElseThrow(() -> new IllegalArgumentException("Tarjeta no encontrada"));
     }
     private Review latestActive(String cardId) {
         return reviews.findFirstByCardIdAndUndoneFalseOrderByReviewedAtDescIdDesc(cardId)

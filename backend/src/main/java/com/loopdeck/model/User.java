@@ -43,4 +43,8 @@ public class User {
     /** Cuándo abrió la cuenta por última vez desde la app de Android. */
     @Column(name = "android_app_seen_at")
     private Instant androidAppSeenAt;
+
+    /** Zona horaria (nombre IANA) en la que se cuenta su día de estudio; null, la del servidor. */
+    @Column(name = "time_zone")
+    private String timeZone;
 }

@@ -58,6 +58,10 @@ export default function PrivacyPage() {
               repasos (cuándo y cómo respondiste) para calcular el siguiente.
             </li>
             <li>
+              <strong>Zona horaria:</strong> la de tu dispositivo (por ejemplo, «Europe/Madrid»),
+              para saber cuándo empieza tu día de estudio. No es tu ubicación.
+            </li>
+            <li>
               <strong>Sesión:</strong> una cookie de sesión segura, imprescindible para no pedirte
               la contraseña cada vez.
             </li>

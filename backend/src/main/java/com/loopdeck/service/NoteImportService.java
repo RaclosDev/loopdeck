@@ -4,12 +4,14 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.loopdeck.exception.ConflictException;
 import com.loopdeck.exception.InvalidInputException;
+import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.exception.TooManyRequestsException;
 import com.loopdeck.repository.DeckRepository;
 import com.loopdeck.repository.NoteRepository;
 import com.loopdeck.security.SlidingWindowLimiter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
@@ -41,7 +43,7 @@ public class NoteImportService {
 
     @Transactional
     public ImportResult importNotes(String user, String deck, List<CardService.CreateNoteRequest> requests, String requestId) {
-        decks.findByIdAndUserId(deck, user).orElseThrow(() -> new IllegalArgumentException("Mazo no encontrado"));
+        decks.findByIdAndUserId(deck, user).orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
         if (requests == null || requests.isEmpty() || requests.size() > 500) throw new InvalidInputException("El lote debe contener entre 1 y 500 notas");
         List<NoteContent> contents = requests.stream().map(req -> {
             if (req == null) throw new InvalidInputException("El lote contiene una nota vacía");
@@ -55,6 +57,7 @@ public class NoteImportService {
         }
         if (!pace.tryAcquire(user, 1 + (int) (size / IMPORT_UNIT_BYTES), IMPORT_UNITS_PER_HOUR, System.currentTimeMillis()))
             throw new TooManyRequestsException("Has importado mucho en poco tiempo. Inténtalo de nuevo más tarde");
+        decks.lockAccountContent(user);
         if (requestId != null) {
             String id;
             try {
@@ -73,6 +76,7 @@ public class NoteImportService {
         // transacción se deshace entera, también la marca del lote, y puede reintentarse tras borrar notas.
         UsageLimits.checkNotes(notes.countByUserId(user), contents.size());
         UsageLimits.checkNoteBytes(notes.sumContentBytesByUserId(user), size);
+        UsageLimits.checkCards(notes.countCardsByUserId(user), contents.stream().mapToLong(content -> content.ordinals().size()).sum());
         // Cada nota, un microsegundo después de la anterior: así el explorador (las últimas primero) y la cola de
         // nuevas (las primeras primero) siguen el orden del lote, como si se hubieran creado a mano una tras otra.
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
@@ -89,6 +93,14 @@ public class NoteImportService {
         });
         return new ImportResult(prepared.size(), false);
     }
+
+    /** Los lotes ya aplicados solo se recuerdan por si la app los reenvía al no llegarle la respuesta. */
+    @Scheduled(cron = "0 1 4 * * *", zone = "Europe/Madrid")
+    @Transactional
+    public int purgeOld() {
+        return jdbc.update("DELETE FROM note_imports WHERE created_at < (now() AT TIME ZONE 'UTC') - make_interval(days => ?)", IdempotencyKeys.RETENTION_DAYS);
+    }
+
     private String digest(List<NoteContent> contents) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(contents))); }
         catch (NoSuchAlgorithmException | JacksonException ex) { throw new IllegalStateException("Unable to identify import batch", ex); }

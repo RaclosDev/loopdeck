@@ -57,6 +57,7 @@ public class TemplateService {
     public Deck importTemplate(String userId, String templateId, String requestKey) {
         TemplateFile template = templates.get(templateId);
         if (template == null) throw new InvalidInputException("Unknown template");
+        decks.lockAccountContent(userId);
         if (requestKey != null) {
             var imported = idempotency.claim(userId, requestKey, "template", templateId);
             if (imported.isPresent()) {

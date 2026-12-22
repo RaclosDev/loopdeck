@@ -5,6 +5,7 @@ import com.loopdeck.model.DeckDocument;
 import com.loopdeck.model.DeckDocumentInfo;
 import com.loopdeck.repository.DeckDocumentRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -38,7 +39,10 @@ public class DeckDocumentService {
     private final DeckDocumentRepository documents;
     private final Semaphore uploadSlots = new Semaphore(MAX_SIMULTANEOUS_UPLOADS, true);
 
-    public DeckDocumentService(DeckService decks, DeckDocumentRepository documents) {
+    private final TransactionTemplate transactions;
+
+    public DeckDocumentService(DeckService decks, DeckDocumentRepository documents, TransactionTemplate transactions) {
+        this.transactions = transactions;
         this.decks = decks;
         this.documents = documents;
     }
@@ -61,11 +65,14 @@ public class DeckDocumentService {
         String contentType = DOCUMENT_TYPES.get(extension);
         if (contentType == null) throw new IllegalArgumentException("Formato de archivo no permitido");
 
-        UsageLimits.checkDocumentBytes(documents.sumBytesByUserExcludingDeck(userId, deckId), file.getSize());
-
         takeUploadSlot();
         try {
-            documents.save(new DeckDocument(deckId, read(file), fileName, contentType));
+            var document = new DeckDocument(deckId, read(file), fileName, contentType);
+            transactions.executeWithoutResult(status -> {
+                decks.lockAccountContent(userId);
+                UsageLimits.checkDocumentBytes(documents.sumBytesByUserExcludingDeck(userId, deckId), file.getSize());
+                documents.save(document);
+            });
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo leer el documento subido", e);
         } finally {

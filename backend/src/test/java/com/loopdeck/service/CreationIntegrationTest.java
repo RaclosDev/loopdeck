@@ -139,7 +139,7 @@ class CreationIntegrationTest {
         var listed = new ArrayList<String>();
         for (int page = 0; page < 2; page++) queries.page(owner, deck.getId(), page, 40, "", "").items().forEach(item -> listed.add(frontOf(item.note())));
         assertEquals(expected.reversed(), listed);
-        assertEquals(expected.reversed(), cards.getNotesByDeck(owner, deck.getId()).stream().map(CreationIntegrationTest::frontOf).toList());
+        assertEquals(expected.reversed(), queries.ofDeck(owner, deck.getId()).stream().map(CreationIntegrationTest::frontOf).toList());
     }
     static String frontOf(Note note) { return new tools.jackson.databind.ObjectMapper().readTree(note.getFieldsJson()).get("front").asString(); }
 

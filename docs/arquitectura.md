@@ -32,7 +32,7 @@ flowchart LR
 
 Una **nota** almacena el contenido y el tipo de ejercicio. Una **tarjeta** representa una dirección o un hueco concreto que se repasa y planifica de forma independiente. Así, una nota reversible puede generar dos tarjetas sin duplicar su contenido. Los **mazos** agrupan el material y las **revisiones** conservan el historial de cada tarjeta.
 
-La integración de [FSRS-6](../backend/src/main/java/com/loopdeck/service/FsrsSchedulerService.java) calcula intervalos y mantiene el estado de memoria de cada tarjeta. La API proporciona también los intervalos que muestra la interfaz. Los plazos de un día o más cuentan días de estudio, que empiezan a las 4:00: lo programado para mañana está disponible desde primera hora. El proyecto integra una librería de FSRS; no implementa un algoritmo propio de repetición espaciada.
+La integración de [FSRS-6](../backend/src/main/java/com/loopdeck/service/FsrsSchedulerService.java) calcula intervalos y mantiene el estado de memoria de cada tarjeta. La API proporciona también los intervalos que muestra la interfaz. Los plazos de un día o más cuentan días de estudio, que empiezan a las 4:00 de la zona horaria de la cuenta (la que manda su dispositivo; si no, la de Madrid): lo programado para mañana está disponible desde primera hora. El proyecto integra una librería de FSRS; no implementa un algoritmo propio de repetición espaciada.
 
 ## Decisiones técnicas
 

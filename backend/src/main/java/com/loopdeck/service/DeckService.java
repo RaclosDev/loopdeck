@@ -19,7 +19,7 @@ public class DeckService {
     private final DeckRepository deckRepository;
     private final CardRepository cardRepository;
     private final com.loopdeck.mapper.DeckMapper deckMapper;
-    private final StudyCalendar calendar;
+    private final StudyCalendars calendars;
     private final IdempotencyKeys idempotency;
 
     public record CreateDeckRequest(@NotBlank String name, String description, String parentId) {}
@@ -27,6 +27,12 @@ public class DeckService {
 
     public void verifyOwnership(String userId, String deckId) {
         deckRepository.findByIdAndUserId(deckId, userId).orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
+    }
+
+    /** Ver {@link DeckRepository#lockAccountContent}. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockAccountContent(String userId) {
+        deckRepository.lockAccountContent(userId);
     }
 
     @Transactional(readOnly = true)
@@ -42,6 +48,7 @@ public class DeckService {
     /** Con {@code requestKey}, repetir la misma petición devuelve el mazo ya creado en vez de otro igual. */
     @Transactional
     public Deck createDeck(String userId, CreateDeckRequest req, String requestKey) {
+        deckRepository.lockAccountContent(userId);
         if (requestKey != null) {
             var created = idempotency.claim(userId, requestKey, "deck", req.name(), req.description(), req.parentId());
             if (created.isPresent()) {
@@ -84,7 +91,7 @@ public class DeckService {
 
         List<String> deckIds = decks.stream().map(Deck::getId).toList();
         java.time.Instant now = java.time.Instant.now();
-        List<CardRepository.DeckStatsProjection> statsList = cardRepository.getStatsForDecks(deckIds, now, calendar.dayEnd(now));
+        List<CardRepository.DeckStatsProjection> statsList = cardRepository.getStatsForDecks(deckIds, now, calendars.of(userId).dayEnd(now));
 
         java.util.Map<String, DeckStats> result = new java.util.HashMap<>();
         for (Deck d : decks) {

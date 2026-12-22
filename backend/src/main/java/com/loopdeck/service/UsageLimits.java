@@ -7,8 +7,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Topes de uso por cuenta, para que una sola no pueda llenar la base de datos. Son holgados: ninguna persona
- * que estudia de verdad los toca. Se comprueban justo antes de crear, así que ante peticiones simultáneas
- * pueden pasarse por unas pocas filas, lo que no importa para este fin.
+ * que estudia de verdad los toca. Se comprueban justo antes de crear y con la cuenta bloqueada
+ * ({@code DeckRepository.lockAccountContent}), para que varias peticiones a la vez no se pasen.
  *
  * <p>Tamaños: la app reduce cada foto a 800 px y calidad 0,7, unos 100-200 KB ya en base64. Una nota admite así
  * entre 7 y 15 fotos y una cuenta más de 500, y 20.000 notas de solo texto ocupan unos 10 MB. Quien ya supere un
@@ -20,12 +20,16 @@ final class UsageLimits {
     static final int MAX_DECKS = 1_000;
     static final int MAX_NOTES = 100_000;
     static final long MAX_DOCUMENT_BYTES_TOTAL = 100L * MB;
-    /** Contenido de todas las notas de la cuenta, según lo que ocupa en la base de datos. */
+    /** Tarjetas de todas las notas: cada una puede dar hasta 100, y sin tope unas pocas importaciones llenarían la base. */
+    static final int MAX_CARDS = 200_000;
+    /** Contenido de todas las notas de la cuenta, sin comprimir. */
     static final long MAX_NOTE_BYTES_TOTAL = 100L * MB;
     /** Contenido de una nota. Cabe en el cuerpo máximo de una petición (2 MB), para que siempre se pueda volver a editar. */
     static final int MAX_NOTE_BYTES = 3 * MB / 2;
-    /** Con la cuenta llena, una nota puede seguir creciendo hasta este tamaño: corregir texto no se rechaza nunca. */
-    static final int ALWAYS_EDITABLE_BYTES = 20_000;
+    /** Con la cuenta llena, una nota de texto puede seguir creciendo hasta este tamaño, para poder corregirla… */
+    static final int EDITABLE_NOTE_BYTES = 20_000;
+    /** …mientras entre todas no pasen del tope en más de esto. */
+    static final long EDITING_MARGIN_BYTES = 10L * MB;
     static final int MAX_DESCRIPTION_CHARS = 5_000;
 
     private UsageLimits() {}
@@ -57,6 +61,17 @@ final class UsageLimits {
         if (current + adding > MAX_NOTE_BYTES_TOTAL) {
             throw new ConflictException("Tus notas ocupan el máximo de " + MAX_NOTE_BYTES_TOTAL / MB
                     + " MB. Borra alguna imagen o nota para añadir más");
+        }
+    }
+
+    /** {@code size} es lo que pasa a ocupar la nota y {@code growth}, lo que crece. */
+    static void checkEditedBytes(long current, long growth, int size) {
+        checkNoteBytes(size <= EDITABLE_NOTE_BYTES ? current - EDITING_MARGIN_BYTES : current, growth);
+    }
+
+    static void checkCards(long current, long adding) {
+        if (current + adding > MAX_CARDS) {
+            throw new ConflictException("Has alcanzado el máximo de " + MAX_CARDS + " tarjetas. Borra alguna nota para añadir más");
         }
     }
 

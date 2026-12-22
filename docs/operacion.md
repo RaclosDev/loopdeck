@@ -44,7 +44,7 @@ Las obligatorias no tienen valor por defecto en producción: sin ellas el servid
 | `GEMINI_API_KEY` | Funciones de IA. | Sin IA |
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS`, `GEMINI_DEFINITION_MODEL`, `GEMINI_THINKING_LEVEL` | Modelos y nivel de razonamiento. | Ver [`application.yml`](../backend/src/main/resources/application.yml) |
 | `AI_DAILY_BUDGET`, `AI_DAILY_BUDGET_PER_USER` | Unidades de IA al día, en total y por cuenta: una definición gasta 1, el tutor 2 y una lista de términos 8. | 2000 y 500 |
-| `STUDY_ZONE` | Zona horaria del día de estudio, que empieza a las 4:00. | `Europe/Madrid` |
+| `STUDY_ZONE` | Zona horaria del día de estudio, que empieza a las 4:00, para las cuentas cuyo dispositivo no ha mandado la suya. | `Europe/Madrid` |
 | `APP_VERSION` | Lo que responde `/api/version`. En Render no hace falta: usa `RENDER_GIT_COMMIT`. | Commit de Render o Railway |
 | `RATE_LIMIT_TRUSTED_PROXY_HOPS` | Saltos de proxy de confianza para saber la IP real. | 1 |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CAPACITY`, `RATE_LIMIT_TOKENS` | Límite de peticiones por IP. | Activo, 100 y 10 |
@@ -58,7 +58,7 @@ El tutor permite denunciar una respuesta. Se guarda en la tabla `ai_reports` 180
 
 ## Memoria y apagado
 
-La imagen está ajustada a un contenedor de 512 MB: la mitad para los datos de la aplicación y el resto acotado. Recién arrancada ocupa unos 300 MB y, con cinco exportaciones simultáneas de 20.000 notas, llegó a 463 MB. Si aun así se agota la memoria, el proceso termina (código 3) y la plataforma lo reinicia, en vez de quedarse a medias.
+La imagen está ajustada a un contenedor de 512 MB: la mitad para los datos de la aplicación y el resto acotado. Recién arrancada ocupa unos 300 MB y se queda entre 400 y 460 bajo carga. El contenido de las notas se lee por partes y con un tope común (24 MB a la vez, 8 por cuenta; `ContentMemory`): quien no cabe espera unos segundos y, si sigue sin haber sitio, recibe un 429. Las descargas de datos se preparan de una en una. Probado con una cuenta de 92 MB en fotos y con notas de 1,4 MB. Si contratas más memoria, esos topes se pueden subir a la par. Si aun así se agota la memoria, el proceso termina (código 3) y la plataforma lo reinicia, en vez de quedarse a medias.
 
 Al parar, el servidor deja de aceptar peticiones y termina las que tenga en curso, hasta 20 segundos.
 

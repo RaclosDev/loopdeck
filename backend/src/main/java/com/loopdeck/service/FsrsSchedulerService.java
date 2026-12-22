@@ -6,7 +6,6 @@ import com.loopdeck.repository.ReviewRepository;
 import io.github.openspacedrepetition.Rating;
 import io.github.openspacedrepetition.Scheduler;
 import io.github.openspacedrepetition.State;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -31,21 +30,22 @@ import java.util.stream.Collectors;
 public class FsrsSchedulerService {
     /** Marca de versión de lo ya guardado: se conserva aunque el algoritmo sea FSRS-6, porque cambiarla lo dejaría ilegible. */
     private static final String FSRS_STATE_PREFIX = "FSRS-5:";
+    /**
+     * Pesos por defecto actuales de FSRS-6, los de py-fsrs 6.3 y fsrs-rs. La librería trae los de la primera versión,
+     * que daban 16 días a una tarjeta nueva marcada «Fácil» en vez de 8. El estado guardado (estabilidad en días y
+     * dificultad) no depende de ellos: las tarjetas que ya existen siguen desde donde estaban.
+     */
+    private static final double[] FSRS_6_PARAMETERS = {
+        0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796,
+        1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542};
     private static final int MINUTES_PER_DAY = 1440;
     private static final double LEGACY_DIFFICULTY = 5.0;
     private static final int MAXIMUM_INTERVAL_DAYS = 36500;
 
     private final ReviewRepository reviews;
-    private final StudyCalendar calendar;
 
-    @Autowired
-    public FsrsSchedulerService(ReviewRepository reviews, StudyCalendar calendar) {
+    public FsrsSchedulerService(ReviewRepository reviews) {
         this.reviews = reviews;
-        this.calendar = calendar;
-    }
-
-    FsrsSchedulerService(ReviewRepository reviews) {
-        this(reviews, new StudyCalendar(StudyCalendar.DEFAULT_ZONE));
     }
 
     /**
@@ -55,6 +55,7 @@ public class FsrsSchedulerService {
      */
     private Scheduler schedulerFor() {
         return Scheduler.builder()
+                .parameters(FSRS_6_PARAMETERS)
                 .desiredRetention(0.90)
                 .learningSteps(new Duration[]{Duration.ofMinutes(1), Duration.ofMinutes(10)})
                 .relearningSteps(new Duration[]{Duration.ofMinutes(10)})
@@ -95,7 +96,7 @@ public class FsrsSchedulerService {
      * pasado: lo de anoche cuenta como un día y no como el mismo día.
      */
     private io.github.openspacedrepetition.Card answer(Scheduler scheduler, io.github.openspacedrepetition.Card current,
-            int rating, Instant at) {
+            int rating, Instant at, StudyCalendar calendar) {
         if (current.getState() == State.REVIEW && current.getLastReview() != null) {
             current = new io.github.openspacedrepetition.Card(current);
             current.setLastReview(at.minus(Duration.ofDays(calendar.daysBetween(current.getLastReview(), at))));
@@ -108,8 +109,8 @@ public class FsrsSchedulerService {
      * previsualización como al guardar, con la misma semilla, para que ambas coincidan.
      */
     private io.github.openspacedrepetition.Card reviewWithFuzz(Card card, Scheduler scheduler,
-            io.github.openspacedrepetition.Card current, int rating, Instant now) {
-        io.github.openspacedrepetition.Card next = answer(scheduler, current, rating, now);
+            io.github.openspacedrepetition.Card current, int rating, Instant now, StudyCalendar calendar) {
+        io.github.openspacedrepetition.Card next = answer(scheduler, current, rating, now, calendar);
         if (next.getState() == State.REVIEW) {
             int days = (int) Duration.between(now, next.getDue()).toDays();
             if (days >= 3) {
@@ -121,7 +122,7 @@ public class FsrsSchedulerService {
         return next;
     }
 
-    private io.github.openspacedrepetition.Card stateFor(Card card, Scheduler scheduler, List<Review> loadedHistory) {
+    private io.github.openspacedrepetition.Card stateFor(Card card, Scheduler scheduler, List<Review> loadedHistory, StudyCalendar calendar) {
         if (card.getFsrsState() != null && !card.getFsrsState().isBlank()) {
             if (!card.getFsrsState().startsWith(FSRS_STATE_PREFIX)) {
                 throw new IllegalStateException("Unsupported FSRS card-state version for card " + card.getId());
@@ -141,7 +142,7 @@ public class FsrsSchedulerService {
 
         if (!history.isEmpty()) {
             for (Review review : history) {
-                fsrs = answer(scheduler, fsrs, review.getRating(), review.getReviewedAt());
+                fsrs = answer(scheduler, fsrs, review.getRating(), review.getReviewedAt(), calendar);
             }
             return fsrs;
         }
@@ -168,15 +169,12 @@ public class FsrsSchedulerService {
         return fsrs;
     }
 
-    public Map<Integer, String> preview(Card card) {
-        return previewAll(List.of(card)).get(card.getId());
+    /** Los plazos que anuncia cada botón si se responde en {@code now}. */
+    Map<Integer, String> preview(Card card, Instant now, StudyCalendar calendar) {
+        return previewAll(List.of(card), now, calendar).get(card.getId());
     }
 
-    public Map<String, Map<Integer, String>> previewAll(Collection<Card> cards) {
-        return previewAll(cards, Instant.now());
-    }
-
-    Map<String, Map<Integer, String>> previewAll(Collection<Card> cards, Instant now) {
+    Map<String, Map<Integer, String>> previewAll(Collection<Card> cards, Instant now, StudyCalendar calendar) {
         List<Card> legacyCards = cards.stream()
                 .filter(card -> card.getFsrsState() == null || card.getFsrsState().isBlank())
                 .toList();
@@ -195,8 +193,8 @@ public class FsrsSchedulerService {
                 // A fresh scheduler per option makes preview fuzzing identical to the subsequent
                 // persisted answer, regardless of which other buttons were calculated first.
                 Scheduler scheduler = schedulerFor();
-                io.github.openspacedrepetition.Card current = stateFor(card, scheduler, history);
-                io.github.openspacedrepetition.Card next = reviewWithFuzz(card, scheduler, current, value, now);
+                io.github.openspacedrepetition.Card current = stateFor(card, scheduler, history, calendar);
+                io.github.openspacedrepetition.Card next = reviewWithFuzz(card, scheduler, current, value, now, calendar);
                 options.put(value, next.getState() == State.REVIEW
                         ? calendar.daysBetween(now, next.getDue()) + "d"
                         : format(Duration.between(now, next.getDue())));
@@ -206,17 +204,13 @@ public class FsrsSchedulerService {
         return Map.copyOf(result);
     }
 
-    public void apply(Card card, int rating, Integer customIntervalMinutes) {
-        apply(card, rating, customIntervalMinutes, Instant.now());
-    }
-
     /** Aplica la respuesta dada en {@code now}, que puede ser anterior a este momento (repasos hechos sin conexión). */
-    public void apply(Card card, int rating, Integer customIntervalMinutes, Instant now) {
+    void apply(Card card, int rating, Integer customIntervalMinutes, Instant now, StudyCalendar calendar) {
         Scheduler scheduler = schedulerFor();
         List<Review> history = card.getFsrsState() == null || card.getFsrsState().isBlank()
                 ? reviews.findByCardIdOrderByReviewedAtDesc(card.getId()) : List.of();
-        io.github.openspacedrepetition.Card current = stateFor(card, scheduler, history);
-        io.github.openspacedrepetition.Card next = reviewWithFuzz(card, scheduler, current, rating, now);
+        io.github.openspacedrepetition.Card current = stateFor(card, scheduler, history, calendar);
+        io.github.openspacedrepetition.Card next = reviewWithFuzz(card, scheduler, current, rating, now, calendar);
 
         // Intervalo a mano: el repaso cuenta como uno normal (estabilidad, dificultad, último repaso e
         // historial se actualizan con la calificación recibida) y solo la fecha pasa a ser la elegida, como
