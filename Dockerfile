@@ -19,8 +19,8 @@ FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eb
 WORKDIR /app
 
 # Maven Central limita las descargas (429) a las direcciones compartidas de la CI: se insiste más, y esperando más
-# cada vez, que los 3 intentos de serie.
-ENV MAVEN_ARGS="-Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.intervalMax=60000"
+# cada vez, que los 3 intentos de serie. También con los 502 y 504, que de serie no se reintentan.
+ENV MAVEN_ARGS="-Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.intervalMax=60000 -Daether.transport.http.retryHandler.serviceUnavailable=429,502,503,504"
 
 # Copiamos el pom.xml y descargamos dependencias (caché)
 COPY backend/pom.xml .
