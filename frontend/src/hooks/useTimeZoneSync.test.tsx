@@ -13,27 +13,20 @@ const open = async (account?: string) => {
 };
 
 beforeEach(() => {
-  localStorage.clear();
   send.mockReset().mockResolvedValue();
 });
 
-it('sends the zone once per account, and nothing without a session', async () => {
+it('sends the zone every time the app opens with a session, whatever another device sent', async () => {
   await open();
   expect(send).not.toHaveBeenCalled();
   await open('ana');
   await open('ana');
-  expect(send).toHaveBeenCalledTimes(1);
-  expect(send).toHaveBeenCalledWith(zone);
-  await open('luis');
   expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenCalledWith(zone);
 });
 
-it('tries again the next time after a failure, or when the zone changes', async () => {
+it('a failure does not reach the person', async () => {
   send.mockRejectedValueOnce(new Error('sin red'));
   await open('ana');
-  await open('ana');
-  expect(send).toHaveBeenCalledTimes(2);
-  localStorage.setItem('loopdeck_time_zone:ana', 'America/Mexico_City');
-  await open('ana');
-  expect(send).toHaveBeenCalledTimes(3);
+  expect(send).toHaveBeenCalledTimes(1);
 });

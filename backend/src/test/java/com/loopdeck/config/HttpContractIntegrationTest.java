@@ -202,7 +202,7 @@ class HttpContractIntegrationTest {
         String longName = "{\"name\":\"" + "x".repeat(300) + "\"}";
         assertEquals("El nombre es demasiado largo: como máximo 255 caracteres", json(post("/api/decks"), longName, 400).get("error").asString());
         assertEquals("Revisa los campos de la solicitud", json(post("/api/decks"), "{\"name\":\"\"}", 400).get("error").asString());
-        assertEquals("Esa tarjeta ya no existe", json(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/notes/borrada"), "{\"fieldsJson\":\"{}\"}", 400).get("error").asString());
+        assertEquals("Esa tarjeta ya no existe", json(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/notes/borrada"), "{\"fieldsJson\":\"{}\"}", 404).get("error").asString());
         assertEquals("Ese mazo ya no existe", json(get("/api/decks/borrado/study/batch"), "", 400).get("error").asString());
     }
 

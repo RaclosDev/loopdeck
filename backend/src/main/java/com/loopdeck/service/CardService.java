@@ -1,5 +1,6 @@
 package com.loopdeck.service;
 
+import com.loopdeck.exception.MissingContentException;
 import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.model.Card;
 import com.loopdeck.model.Note;
@@ -78,7 +79,7 @@ public class CardService {
     public Note updateNote(String userId, String noteId, UpdateNoteRequest req) {
         deckRepository.lockAccountContent(userId);
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
-                .orElseThrow(() -> new RejectedInputException("Esa tarjeta ya no existe"));
+                .orElseThrow(() -> new MissingContentException("Esa tarjeta ya no existe"));
         NoteContent content = NoteContent.validate(note.getNoteType(), req.fieldsJson(), req.tags() == null ? note.getTags() : req.tags());
         int size = UsageLimits.bytes(content.fieldsJson()), previousSize = UsageLimits.bytes(note.getFieldsJson());
         UsageLimits.checkNoteSize(size, previousSize);
@@ -122,7 +123,7 @@ public class CardService {
     @Transactional
     public void deleteNote(String userId, String noteId) {
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
-                .orElseThrow(() -> new RejectedInputException("Esa tarjeta ya no existe"));
+                .orElseThrow(() -> new MissingContentException("Esa tarjeta ya no existe"));
         // Cards are deleted via cascade
         noteRepository.delete(note);
     }

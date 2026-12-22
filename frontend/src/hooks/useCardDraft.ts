@@ -9,8 +9,9 @@ const TOO_BIG =
   'Lo que llevas escrito ocupa demasiado para guardarlo como borrador. Añádelo antes de salir.';
 
 /** Lo que ha escrito la persona, sin lo que la pantalla elige sola (el mazo, el modo…). */
-const written = ({ front, back, tags, tagInput, massInput, importJob }: CardDraft) =>
-  JSON.stringify([front, back, tags, tagInput, massInput, importJob?.saved]);
+const written = ({ front, back, tags, tagInput, massInput, importJob, attempt }: CardDraft) =>
+  // También el intento de guardar: sin su clave, repetirlo tras perder la respuesta duplicaría la tarjeta.
+  JSON.stringify([front, back, tags, tagInput, massInput, importJob?.saved, attempt?.key]);
 
 /** El borrador que dejó esta cuenta en Añadir. En la demo no hay: comparte navegador con la app real. */
 export function useSavedDraft(account: string | undefined): CardDraft | null {

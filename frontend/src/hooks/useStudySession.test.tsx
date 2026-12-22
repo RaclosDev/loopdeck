@@ -537,7 +537,7 @@ it('shows on a returning card the intervals it has now, never the ones from befo
 it('waits for the learning step to be due and then requeues the failed card, even with nothing else left', async () => {
   vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
   vi.mocked(studyApi.reviewCard).mockResolvedValue({
-    card: failed(new Date(Date.now() + 150)),
+    card: failed(new Date(Date.now() + 1_500)),
     reviewId: 'action',
   });
   const { result } = session();

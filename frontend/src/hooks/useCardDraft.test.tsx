@@ -47,6 +47,17 @@ it('a tab where nothing was written does not delete the draft of another', () =>
   expect(loadDraft('ana')?.front).toBe('en la otra');
 });
 
+it('a recovered draft that is sent without touching it keeps the key that avoids a duplicate', () => {
+  const recovered = draft('recuperado');
+  saveDraft('ana', recovered);
+  const { rerender, unmount } = renderHook((props: CardDraft) => useDraftSaving('ana', props), {
+    initialProps: recovered,
+  });
+  rerender({ ...recovered, attempt: { content: 'recuperado', key: 'clave' } });
+  unmount();
+  expect(loadDraft('ana')?.attempt?.key).toBe('clave');
+});
+
 it('says once that it does not fit, and does not keep the old one as if it were the last', () => {
   saveDraft('ana', draft('antiguo'));
   const { rerender } = tab('antiguo');

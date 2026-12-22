@@ -55,6 +55,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse("La solicitud contiene datos no válidos", HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(MissingContentException.class)
+    public ResponseEntity<?> handleMissingContent(MissingContentException ex) {
+        return buildErrorResponse(ex.getMessage(), HttpStatus.NOT_FOUND);
+    }
+
     @ExceptionHandler(RejectedInputException.class)
     public ResponseEntity<?> handleRejectedInput(RejectedInputException ex) {
         return buildErrorResponse(ex.getMessage(), HttpStatus.BAD_REQUEST);
