@@ -69,7 +69,7 @@ beforeEach(() => {
 describe('quiz options', () => {
   const texts = (notes: Note[]) =>
     createQuizOptions(notes, 0).map((option) => [
-      option.html.replace(/<[^>]+>/g, '').trim(),
+      new DOMParser().parseFromString(option.html, 'text/html').body.textContent!.trim(),
       option.isCorrect,
     ]);
 
