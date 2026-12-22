@@ -250,4 +250,68 @@ class FsrsSchedulerServiceTest {
         assertEquals("relearning", card.getState());
         assertTrue(Duration.between(Instant.now(), card.getDue()).toMinutes() <= 11);
     }
+
+    /** Tarjeta en repaso, contestada por última vez en {@code last} y con {@code stability} días de memoria. */
+    private static Card reviewedAt(String id, Instant last, double stability) {
+        var memory = io.github.openspacedrepetition.Card.builder().cardId(1).due(last.plus(Duration.ofDays((long) stability))).build();
+        memory.setState(io.github.openspacedrepetition.State.REVIEW);
+        memory.setStep(null);
+        memory.setStability(stability);
+        memory.setDifficulty(5.0);
+        memory.setLastReview(last);
+        Card card = newCard(id);
+        card.setState("review");
+        card.setFsrsState("FSRS-5:" + memory.toJson());
+        return card;
+    }
+
+    @Test
+    void reviewingInTheMorningWhatWasStudiedLastNightCountsAsOneDayAndNotAsTheSameDay() {
+        FsrsSchedulerService scheduler = new FsrsSchedulerService(mock(ReviewRepository.class));
+        Instant lastNight = Instant.parse("2026-11-27T21:00:00Z"); // 22:00 en Madrid
+        Instant morning = Instant.parse("2026-11-28T07:00:00Z");   // 08:00, solo 10 horas después
+        Card card = reviewedAt("noche", lastNight, 3.0);
+        Card wholeDay = reviewedAt("noche", lastNight, 3.0);
+        Card sameNight = reviewedAt("noche", lastNight, 3.0);
+
+        scheduler.apply(card, 3, null, morning);
+        scheduler.apply(wholeDay, 3, null, lastNight.plus(Duration.ofHours(24)));
+        scheduler.apply(sameNight, 3, null, Instant.parse("2026-11-28T01:00:00Z"));
+
+        assertEquals(fsrs(wholeDay).getStability(), fsrs(card).getStability(), 1e-9);
+        assertNotEquals(fsrs(sameNight).getStability(), fsrs(card).getStability(), 1e-6);
+        assertEquals(morning, fsrs(card).getLastReview());
+    }
+
+    @Test
+    void reviewIntervalsAreWholeStudyDaysInTheButtonAndInTheCardAlsoAcrossAClockChange() {
+        FsrsSchedulerService scheduler = new FsrsSchedulerService(mock(ReviewRepository.class));
+        var madrid = java.time.ZoneId.of("Europe/Madrid");
+        Instant at = Instant.parse("2026-10-24T02:30:00Z"); // 04:30, la víspera del cambio de hora
+        for (int rating = 2; rating <= 4; rating++) {
+            for (double stability : new double[] {1, 2, 5, 40}) {
+                Card card = reviewedAt("cambio", at.minus(Duration.ofDays((long) stability)), stability);
+                String announced = scheduler.previewAll(List.of(card), at).get("cambio").get(rating);
+                scheduler.apply(card, rating, null, at);
+                long days = StudyDay.daysBetween(at, card.getDue(), madrid);
+                assertTrue(days >= 1);
+                assertEquals(announced, days + "d");
+                assertEquals(days, card.getIntervalDays());
+                assertEquals(java.time.LocalTime.of(4, 30), card.getDue().atZone(madrid).toLocalTime());
+            }
+        }
+    }
+
+    @Test
+    void learningStepsKeepCountingMinutesEvenWhenTheStudyDayChanges() {
+        FsrsSchedulerService scheduler = new FsrsSchedulerService(mock(ReviewRepository.class));
+        Instant justBefore = Instant.parse("2026-11-28T02:55:00Z"), justAfter = Instant.parse("2026-11-28T03:05:00Z");
+        Card acrossTheCut = newCard("paso"), sameDay = newCard("paso");
+        scheduler.apply(acrossTheCut, 3, null, justBefore);
+        scheduler.apply(acrossTheCut, 3, null, justAfter);
+        scheduler.apply(sameDay, 3, null, justBefore.plus(Duration.ofHours(5)));
+        scheduler.apply(sameDay, 3, null, justAfter.plus(Duration.ofHours(5)));
+
+        assertEquals(fsrs(sameDay).getStability(), fsrs(acrossTheCut).getStability(), 1e-9);
+    }
 }

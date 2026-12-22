@@ -43,4 +43,33 @@ class StudyDayTest {
         // Día del cambio de primavera (29 de marzo): 4:00 locales en CEST son las 02:00 UTC.
         assertEquals(Instant.parse("2026-03-29T02:00:00Z"), StudyDay.startOf(Instant.parse("2026-03-29T12:00:00Z"), MADRID));
     }
+
+    @Test
+    void daysAreCountedByStudyDayAndNotByTwentyFourHours() {
+        Instant lastNight = Instant.parse("2026-11-27T21:00:00Z"); // 22:00 locales
+        assertEquals(0, StudyDay.daysBetween(lastNight, Instant.parse("2026-11-28T02:59:00Z"), MADRID));
+        assertEquals(1, StudyDay.daysBetween(lastNight, Instant.parse("2026-11-28T03:00:00Z"), MADRID));
+        assertEquals(1, StudyDay.daysBetween(lastNight, Instant.parse("2026-11-28T22:00:00Z"), MADRID));
+        assertEquals(0, StudyDay.daysBetween(Instant.parse("2026-11-28T22:00:00Z"), lastNight, MADRID));
+    }
+
+    @Test
+    void addingDaysLandsExactlyThatManyStudyDaysLaterAcrossBothClockChanges() {
+        // 04:30 del 24 de octubre: sumar 24 horas daría las 03:30 del 25, que aún es el mismo día de estudio.
+        Instant beforeAutumn = Instant.parse("2026-10-24T02:30:00Z");
+        assertEquals(0, StudyDay.daysBetween(beforeAutumn, beforeAutumn.plusSeconds(86_400), MADRID));
+        assertEquals(Instant.parse("2026-10-25T03:30:00Z"), StudyDay.plusDays(beforeAutumn, 1, MADRID));
+        // Víspera del cambio de primavera, a cualquier hora, también las 02:30 que ese día no existen.
+        for (String start : new String[] {"2026-03-28T01:30:00Z", "2026-03-28T02:30:00Z", "2026-03-28T03:00:00Z", "2026-03-28T22:59:00Z", "2026-10-24T01:30:00Z"}) {
+            Instant from = Instant.parse(start);
+            for (int days = 0; days < 400; days++) assertEquals(days, StudyDay.daysBetween(from, StudyDay.plusDays(from, days, MADRID), MADRID), start);
+        }
+    }
+
+    @Test
+    void theDayEndsWhenTheNextOneStartsEvenIfItLastsTwentyFiveHours() {
+        Instant noon = Instant.parse("2026-10-24T12:00:00Z");
+        assertEquals(Instant.parse("2026-10-24T02:00:00Z"), StudyDay.startOf(noon, MADRID));
+        assertEquals(Instant.parse("2026-10-25T03:00:00Z"), StudyDay.endOf(noon, MADRID));
+    }
 }

@@ -1,7 +1,9 @@
 package com.loopdeck.controller;
 
+import com.loopdeck.service.AiBudget;
 import com.loopdeck.service.AiService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 
@@ -10,14 +12,14 @@ import org.springframework.web.bind.annotation.*;
 public class AiController {
 
     private final AiService aiService;
+    private final AiBudget budget;
 
-    public AiController(AiService aiService) {
+    public AiController(AiService aiService, AiBudget budget) {
         this.aiService = aiService;
+        this.budget = budget;
     }
 
     public record DefinitionResponse(String definition) {}
-
-    public record ImageResponse(String imageUrl) {}
 
     public record ChatRequest(String prompt, String context) {}
 
@@ -26,29 +28,16 @@ public class AiController {
     public record MassDefineRequest(String words) {}
 
     @GetMapping("/definition")
-    public ResponseEntity<DefinitionResponse> getDefinition(@RequestParam String word) {
+    public ResponseEntity<DefinitionResponse> getDefinition(Authentication auth, @RequestParam String word) {
         if (word == null || word.trim().isEmpty() || word.length() > 50) {
             throw new IllegalArgumentException("Palabra inválida o demasiado larga");
         }
+        budget.spend(auth.getName(), AiBudget.DEFINITION);
         return ResponseEntity.ok(new DefinitionResponse(aiService.getDefinition(word)));
     }
 
-    @GetMapping("/image")
-    public ResponseEntity<ImageResponse> getImage(@RequestParam String word) {
-        if (word == null || word.trim().isEmpty() || word.length() > 50) {
-            throw new IllegalArgumentException("Palabra inválida o demasiado larga");
-        }
-        String imageUrl = aiService.getImageUrl(word);
-        
-        if (imageUrl != null) {
-            return ResponseEntity.ok(new ImageResponse(imageUrl));
-        }
-        
-        return ResponseEntity.notFound().build();
-    }
-
     @PostMapping("/chat")
-    public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest payload) {
+    public ResponseEntity<ChatResponse> chat(Authentication auth, @RequestBody ChatRequest payload) {
         String prompt = payload.prompt();
         String context = payload.context();
         
@@ -58,16 +47,18 @@ public class AiController {
         if (context != null && context.length() > 50000) {
             throw new IllegalArgumentException("El contexto excede el límite permitido");
         }
-        
+
+        budget.spend(auth.getName(), AiBudget.CHAT);
         return ResponseEntity.ok(new ChatResponse(aiService.getChatResponse(prompt, context)));
     }
 
     @PostMapping("/mass-define")
-    public ResponseEntity<String> massDefine(@RequestBody MassDefineRequest payload) {
+    public ResponseEntity<String> massDefine(Authentication auth, @RequestBody MassDefineRequest payload) {
         String words = payload.words();
         if (words == null || words.trim().isEmpty() || words.length() > 5000) {
             throw new IllegalArgumentException("La lista de palabras es inválida o excede los 5000 caracteres");
         }
+        budget.spend(auth.getName(), AiBudget.MASS_DEFINITIONS);
         String jsonArray = aiService.generateMassDefinitions(words);
         return ResponseEntity.ok(jsonArray);
     }

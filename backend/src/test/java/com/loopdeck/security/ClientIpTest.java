@@ -33,6 +33,18 @@ class ClientIpTest {
     }
 
     @Test
+    void skipsTheCloudflareAndInternalHopsUntilTheVisitor() {
+        ClientIp ip = new ClientIp(1);
+        assertEquals("203.0.113.7", ip.resolve(request("10.0.0.2", "203.0.113.7, 172.68.10.4")));
+        assertEquals("203.0.113.7", ip.resolve(request("10.0.0.2", "203.0.113.7, 172.68.10.4, 10.20.3.4")));
+        assertEquals("2001:db8::7", ip.resolve(request("10.0.0.2", "2001:db8::7, 2606:4700:10::1")));
+        // Lo que se invente el visitante queda a la izquierda de su dirección real y no cuenta.
+        assertEquals("203.0.113.7", ip.resolve(request("10.0.0.2", "1.2.3.4, 162.158.1.1, 203.0.113.7, 172.68.10.4")));
+        assertEquals("172.68.10.4", ip.resolve(request("10.0.0.2", "172.68.10.4")));
+        assertEquals("172.68.10.4", ip.resolve(request("10.0.0.2", "<script>, 172.68.10.4")));
+    }
+
+    @Test
     void visitorsBehindTheSameEdgeGetSeparateBuckets() throws Exception {
         RateLimitInterceptor limiter = new RateLimitInterceptor(new ClientIp(1));
         for (int i = 0; i < 60; i++) {

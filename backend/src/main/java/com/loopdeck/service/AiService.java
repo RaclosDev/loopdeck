@@ -5,7 +5,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -70,8 +69,6 @@ public class AiService {
             "required", List.of("front", "back")));
 
     private final RestClient restClient;
-    /** Wikipedia responde en décimas de segundo: no hereda los 90 s que necesita la IA. */
-    private final RestClient imageClient;
     private final String apiKey;
     private final String model;
     private final String thinkingLevel;
@@ -87,7 +84,7 @@ public class AiService {
         @Value("${gemini.api.thinking-level:medium}") String thinkingLevel,
         @Value("${gemini.api.fallback-models:gemini-3.5-flash-lite,gemini-3.6-flash}") String fallbackModels,
         @Value("${gemini.api.definition-model:gemini-3.5-flash-lite}") String definitionModel) {
-        this(defaultClient(), client(8000), apiKey, model, thinkingLevel, parseModels(fallbackModels), definitionModel);
+        this(defaultClient(), apiKey, model, thinkingLevel, parseModels(fallbackModels), definitionModel);
     }
 
     AiService(RestClient restClient, String apiKey, String model, String thinkingLevel) {
@@ -100,12 +97,6 @@ public class AiService {
 
     AiService(RestClient restClient, String apiKey, String model, String thinkingLevel, List<String> fallbackModels,
               String definitionModel) {
-        this(restClient, restClient, apiKey, model, thinkingLevel, fallbackModels, definitionModel);
-    }
-
-    private AiService(RestClient restClient, RestClient imageClient, String apiKey, String model, String thinkingLevel,
-                      List<String> fallbackModels, String definitionModel) {
-        this.imageClient = imageClient;
         this.definitionModel = definitionModel == null || definitionModel.isBlank() ? model : definitionModel.trim();
         this.restClient = restClient;
         this.apiKey = apiKey;
@@ -124,13 +115,9 @@ public class AiService {
     }
 
     private static RestClient defaultClient() {
-        return client(90000);
-    }
-
-    private static RestClient client(int readTimeoutMs) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
-        factory.setReadTimeout(readTimeoutMs);
+        factory.setReadTimeout(90_000);
         return RestClient.builder().requestFactory(factory).build();
     }
 
@@ -305,44 +292,5 @@ public class AiService {
         String line = raw.trim().lines().filter(l -> !l.isBlank()).findFirst().orElse("").trim();
         line = line.replaceFirst("(?i)^(definición|término)\\s*:\\s*", "");
         return line.replaceAll("^[\"«“']+|[\"»”']+$", "").trim();
-    }
-
-    /**
-     * Fetch the main image of a Wikipedia article for a given word.
-     * Uses the Wikipedia API directly (pageimages), guaranteed to return real, valid URLs.
-     */
-    @SuppressWarnings("unchecked")
-    public String getImageUrl(String word) {
-        if (word == null || word.trim().isEmpty()) return null;
-
-        try {
-            String wikiUrl = "https://es.wikipedia.org/w/api.php?action=query"
-                    + "&generator=search&gsrsearch=" + java.net.URLEncoder.encode(word.trim(), java.nio.charset.StandardCharsets.UTF_8)
-                    + "&gsrlimit=1&prop=pageimages&pithumbsize=600&format=json";
-
-            ResponseEntity<Map> response = imageClient.get().uri(wikiUrl)
-                .header(HttpHeaders.USER_AGENT, "LoopDeck/1.0 (flashcard app)")
-                .retrieve().toEntity(Map.class);
-
-            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
-                Map<String, Object> query = (Map<String, Object>) response.getBody().get("query");
-                if (query != null) {
-                    Map<String, Map<String, Object>> pages = (Map<String, Map<String, Object>>) query.get("pages");
-                    if (pages != null && !pages.isEmpty()) {
-                        Map<String, Object> page = pages.values().iterator().next();
-                        Map<String, Object> thumbnail = (Map<String, Object>) page.get("thumbnail");
-                        if (thumbnail != null) {
-                            String source = (String) thumbnail.get("source");
-                            if (source != null && !source.isEmpty()) {
-                                return source;
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (RestClientException e) {
-            log.error("Error buscando imagen en Wikipedia: {}", e.getMessage(), e);
-        }
-        return null;
     }
 }

@@ -104,20 +104,21 @@ class RefreshTokenServiceTest {
     void reusingARotatedTokenAfterTheGraceRevokesTheWholeFamily() {
         RefreshToken first = service.createRefreshToken(user);
         RefreshToken second = service.rotate(first.getPlainToken());
+        RefreshToken third = service.rotate(second.getPlainToken()); // el sucesor se usa: su respuesta llegó
         rotatedSecondsAgo(first.getPlainToken(), 120);
 
         assertThrows(TokenRefreshException.class, () -> service.rotate(first.getPlainToken()));
 
         // La revocación se confirma pese a la excepción: el sucesor legítimo tampoco sirve ya.
         assertEquals(0, familyCount(first.getFamilyId()));
-        assertThrows(TokenRefreshException.class, () -> service.rotate(second.getPlainToken()));
+        assertThrows(TokenRefreshException.class, () -> service.rotate(third.getPlainToken()));
     }
 
     @Test
     void reuseOnlyRevokesThatFamilyNotOtherSessionsOfTheSameUser() {
         RefreshToken phone = service.createRefreshToken(user);
         RefreshToken laptop = service.createRefreshToken(user);
-        service.rotate(phone.getPlainToken());
+        service.rotate(service.rotate(phone.getPlainToken()).getPlainToken());
         rotatedSecondsAgo(phone.getPlainToken(), 120);
 
         assertThrows(TokenRefreshException.class, () -> service.rotate(phone.getPlainToken()));
@@ -141,16 +142,148 @@ class RefreshTokenServiceTest {
         assertDoesNotThrow(() -> service.rotate(fromTabTwo.getPlainToken()));
     }
 
+    /** Tokens de la familia con los que aún se puede renovar la sesión. */
+    private int usable(String familyId) {
+        return jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE family_id = ? AND rotated_at IS NULL AND superseded_at IS NULL", Integer.class, familyId);
+    }
+
     @Test
-    void graceAcceptsAtMostThreeSuccessorsAndTheNextAttemptRevokesTheFamily() {
+    void graceAcceptsAtMostThreeSuccessorsAndTheNextAttemptRevokesTheFamilyIfAnyWasUsed() {
         RefreshToken first = service.createRefreshToken(user);
-        service.rotate(first.getPlainToken()); // rotación normal
+        RefreshToken second = service.rotate(first.getPlainToken()); // rotación normal
         for (int i = 0; i < RefreshTokenService.MAX_GRACE_SUCCESSORS; i++) {
             assertDoesNotThrow(() -> service.rotate(first.getPlainToken()));
         }
+        service.rotate(second.getPlainToken());
 
         assertThrows(TokenRefreshException.class, () -> service.rotate(first.getPlainToken()));
         assertEquals(0, familyCount(first.getFamilyId()));
+    }
+
+    @Test
+    void beyondTheGraceLimitWithoutAnyUseOnlyTheLastSuccessorStaysUsable() {
+        RefreshToken first = service.createRefreshToken(user);
+        for (int i = 0; i < 1 + RefreshTokenService.MAX_GRACE_SUCCESSORS; i++) service.rotate(first.getPlainToken());
+        assertEquals(4, usable(first.getFamilyId()));
+
+        RefreshToken last = service.rotate(first.getPlainToken());
+
+        assertEquals(1, usable(first.getFamilyId()));
+        assertDoesNotThrow(() -> service.rotate(last.getPlainToken()));
+    }
+
+    @Test
+    void aLostResponseGetsAnotherTokenAsManyTimesAsItIsLostAndTheSessionGoesOn() {
+        RefreshToken first = service.createRefreshToken(user);
+        service.rotate(first.getPlainToken()); // la respuesta no llega
+        for (int i = 0; i < 6; i++) {
+            rotatedSecondsAgo(first.getPlainToken(), 3_600);
+            service.rotate(first.getPlainToken()); // ni estas
+            assertEquals(1, usable(first.getFamilyId()));
+        }
+        rotatedSecondsAgo(first.getPlainToken(), 33);
+        RefreshToken arrived = service.rotate(first.getPlainToken());
+
+        assertEquals(first.getFamilyId(), arrived.getFamilyId());
+        assertDoesNotThrow(() -> service.rotate(arrived.getPlainToken()));
+    }
+
+    @Test
+    void aThiefWithAnOldTokenLosesTheSessionAsSoonAsTheOwnerComesBack() {
+        RefreshToken stolen = service.createRefreshToken(user);
+        RefreshToken owners = service.rotate(stolen.getPlainToken()); // el dueño sí lo recibió, pero aún no lo ha usado
+        rotatedSecondsAgo(stolen.getPlainToken(), 3_600);
+
+        RefreshToken thiefs = service.rotate(stolen.getPlainToken());
+        RefreshToken thiefsNext = service.rotate(thiefs.getPlainToken());
+
+        // El dueño presenta el token que se dio por perdido: la respuesta había llegado, así que hay dos copias.
+        assertThrows(TokenRefreshException.class, () -> service.rotate(owners.getPlainToken()));
+        assertEquals(0, familyCount(stolen.getFamilyId()));
+        assertThrows(TokenRefreshException.class, () -> service.rotate(thiefsNext.getPlainToken()));
+    }
+
+    @Test
+    void theOwnerWhoseResponseWasReallyLostIsNotLockedOutSilentlyByAThief() {
+        RefreshToken shared = service.createRefreshToken(user);
+        service.rotate(shared.getPlainToken()); // respuesta perdida: el dueño se queda con el antiguo
+        rotatedSecondsAgo(shared.getPlainToken(), 3_600);
+        RefreshToken thiefs = service.rotate(shared.getPlainToken());
+        RefreshToken thiefsNext = service.rotate(thiefs.getPlainToken());
+        rotatedSecondsAgo(shared.getPlainToken(), 3_600);
+
+        assertThrows(TokenRefreshException.class, () -> service.rotate(shared.getPlainToken()));
+        assertThrows(TokenRefreshException.class, () -> service.rotate(thiefsNext.getPlainToken()));
+    }
+
+    @Test
+    void aTokenRotatedByThePreviousVersionKeepsTheOldRule() {
+        RefreshToken first = service.createRefreshToken(user);
+        service.rotate(first.getPlainToken());
+        jdbc.update("UPDATE refresh_tokens SET parent_id = NULL WHERE family_id = ?", first.getFamilyId());
+        rotatedSecondsAgo(first.getPlainToken(), 120);
+
+        assertThrows(TokenRefreshException.class, () -> service.rotate(first.getPlainToken()));
+        assertEquals(0, familyCount(first.getFamilyId()));
+    }
+
+    private static java.util.concurrent.Callable<RefreshToken> attempt(java.util.concurrent.CyclicBarrier start, java.util.function.Supplier<RefreshToken> action) {
+        return () -> {
+            start.await();
+            try { return action.get(); } catch (TokenRefreshException rejected) { return null; }
+        };
+    }
+
+    @Test
+    void twoTabsRecoveringTheSameLostResponseAtTheSameTimeBothKeepTheSession() throws Exception {
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 10; round++) {
+                RefreshToken first = service.createRefreshToken(user);
+                service.rotate(first.getPlainToken());
+                rotatedSecondsAgo(first.getPlainToken(), 3_600);
+                var start = new java.util.concurrent.CyclicBarrier(2);
+                var tab = attempt(start, () -> service.rotate(first.getPlainToken()));
+                // La cookie que quede guardada puede ser la de cualquiera de las dos.
+                for (var result : pool.invokeAll(java.util.List.of(tab, tab))) {
+                    RefreshToken next = result.get();
+                    assertNotNull(next);
+                    assertDoesNotThrow(() -> service.rotate(next.getPlainToken()));
+                }
+            }
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test
+    void usingTheSuccessorWhileTheOldTokenIsPresentedNeverLeavesTwoSessionsAlive() throws Exception {
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 20; round++) {
+                RefreshToken first = service.createRefreshToken(user);
+                RefreshToken second = service.rotate(first.getPlainToken());
+                rotatedSecondsAgo(first.getPlainToken(), 3_600);
+                var start = new java.util.concurrent.CyclicBarrier(2);
+                pool.invokeAll(java.util.List.of(
+                        attempt(start, () -> service.rotate(first.getPlainToken())),
+                        attempt(start, () -> service.rotate(second.getPlainToken())))).forEach(done -> assertDoesNotThrow(() -> done.get()));
+                assertEquals(0, familyCount(first.getFamilyId()));
+            }
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test
+    void closingEverySessionWhileOneIsBeingRefreshedLeavesNoneOpen() throws Exception {
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 30; round++) {
+                RefreshToken first = service.createRefreshToken(user);
+                var start = new java.util.concurrent.CyclicBarrier(2);
+                pool.invokeAll(java.util.List.of(
+                        attempt(start, () -> service.rotate(first.getPlainToken())),
+                        attempt(start, () -> { service.deleteByUserId(user); return null; }))).forEach(done -> assertDoesNotThrow(() -> done.get()));
+                assertEquals(0, tokensOf(user), "ronda " + round);
+            }
+        } finally { pool.shutdownNow(); }
     }
 
     @Test

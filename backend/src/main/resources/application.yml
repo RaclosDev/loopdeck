@@ -24,6 +24,9 @@ spring:
         reWriteBatchedInserts: true
 
   jpa:
+    # La conexión se suelta al acabar cada transacción, no al acabar de enviar la respuesta. No hay relaciones
+    # perezosas entre entidades, así que nada se carga después.
+    open-in-view: false
     hibernate:
       ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
     show-sql: ${SPRING_JPA_SHOW_SQL:false}
@@ -67,6 +70,17 @@ jwt:
 # URL pública del frontend: se usa en los enlaces de los correos (recuperar contraseña).
 app:
   public-url: ${APP_PUBLIC_URL:http://localhost:5173}
+  # Commit desplegado, para /api/version. Render y Railway lo dan en su propia variable.
+  version: ${APP_VERSION:${RENDER_GIT_COMMIT:${RAILWAY_GIT_COMMIT_SHA:}}}
+
+# Dirección que recibe un aviso cuando se acumulan fallos del servidor o de la IA. Vacía, no se avisa.
+alert:
+  email: ${ALERT_EMAIL:}
+
+# Gasto diario de IA, en unidades (definición 1, tutor 2, lista de términos 8): en total y por cuenta.
+ai:
+  daily-budget: ${AI_DAILY_BUDGET:2000}
+  daily-budget-per-user: ${AI_DAILY_BUDGET_PER_USER:500}
 
 # Correo con Resend. Sin RESEND_API_KEY no se envía nada (solo se registra, sin datos personales).
 resend:
@@ -89,6 +103,11 @@ gemini:
 
 google:
   client-id: ${GOOGLE_CLIENT_ID:498045926443-f4bjit64ge5b2uqcfbismjkuf61uob13.apps.googleusercontent.com}
+
+loopdeck:
+  study:
+    # Zona horaria del día de estudio, que empieza a las 4:00.
+    zone: ${STUDY_ZONE:Europe/Madrid}
 
 rate-limit:
   enabled: ${RATE_LIMIT_ENABLED:true}

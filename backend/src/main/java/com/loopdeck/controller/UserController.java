@@ -17,7 +17,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 
 @RestController
@@ -34,16 +38,26 @@ public class UserController {
     }
 
     /**
-     * Todos los datos del usuario en un JSON descargable. Se escribe por partes directamente en la respuesta,
-     * sin cargar la cuenta entera en memoria.
+     * Todos los datos del usuario en un JSON descargable. Se prepara entero en un archivo temporal y después se
+     * envía: una descarga lenta no retiene la base de datos y, si algo falla al prepararla, responde un error en vez
+     * de un archivo a medias que parezca completo.
      */
     @GetMapping("/me/export")
     public void export(Authentication auth, HttpServletResponse response) throws IOException {
         accountService.requireAccount(auth.getName());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"loopdeck-datos.json\"");
-        accountService.exportTo(auth.getName(), response.getOutputStream());
+        Path file = Files.createTempFile("loopdeck-datos", ".json");
+        try {
+            try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(file), 64 * 1024)) {
+                accountService.exportTo(auth.getName(), out);
+            }
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding("UTF-8");
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"loopdeck-datos.json\"");
+            response.setContentLengthLong(Files.size(file));
+            Files.copy(file, response.getOutputStream());
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 
     /** Versión (versionCode) de la app de Android de Google Play con la que se está usando la cuenta. */
@@ -59,7 +73,9 @@ public class UserController {
 
     public record ChangePasswordBody(
             @NotBlank @Size(max = 100) String currentPassword,
-            @NotBlank @Size(min = 6, max = 100) String newPassword) {
+            @NotBlank @Size(min = 6) @NewPassword String newPassword,
+            /** Borrar también las llaves de acceso de la cuenta. Opcional; por defecto se conservan. */
+            Boolean removePasskeys) {
     }
 
     /**
@@ -69,7 +85,8 @@ public class UserController {
     @PutMapping("/me/password")
     public ResponseEntity<AuthController.AuthResponseDto> changePassword(
             Authentication auth, @Valid @RequestBody ChangePasswordBody body) {
-        AuthService.AuthResponse res = authService.changePassword(auth.getName(), body.currentPassword(), body.newPassword());
+        AuthService.AuthResponse res = authService.changePassword(auth.getName(), body.currentPassword(), body.newPassword(),
+                Boolean.TRUE.equals(body.removePasskeys()));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, RefreshCookies.issue(res.refreshToken()).toString())
                 .header(HttpHeaders.SET_COOKIE, RefreshCookies.clearLegacy().toString())
@@ -78,20 +95,25 @@ public class UserController {
 
     /**
      * Cierra todas las sesiones de la cuenta, también este dispositivo. Los JWT ya emitidos caducan solos en
-     * 15 minutos como máximo; después ninguna cookie de refresco sirve.
+     * 15 minutos como máximo; después ninguna cookie de refresco sirve. Con {@code removePasskeys} borra además las
+     * llaves de acceso, que si no permiten volver a entrar a quien tenga una.
      */
     @DeleteMapping("/me/sessions")
-    public ResponseEntity<Void> logoutEverywhere(Authentication auth) {
-        authService.logoutAll(auth.getName());
+    public ResponseEntity<Void> logoutEverywhere(Authentication auth, @RequestParam(defaultValue = "false") boolean removePasskeys) {
+        authService.logoutAll(auth.getName(), removePasskeys);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, RefreshCookies.clear().toString())
                 .header(HttpHeaders.SET_COOKIE, RefreshCookies.clearLegacy().toString())
                 .build();
     }
 
-    /** Borra la cuenta y todos sus datos, y cierra la sesión en este dispositivo. */
+    /**
+     * Borra la cuenta y todos sus datos, y cierra la sesión en este dispositivo. Pide la misma confirmación de
+     * identidad que añadir una llave: con solo una sesión abierta no se puede borrar la cuenta de otra persona.
+     */
     @DeleteMapping("/me")
-    public ResponseEntity<Void> delete(Authentication auth) {
+    public ResponseEntity<Void> delete(Authentication auth, @Valid @RequestBody(required = false) PasskeyController.Reauth body) {
+        authService.confirmIdentity(auth.getName(), body == null ? null : body.password(), body == null ? null : body.googleCredential());
         accountService.delete(auth.getName());
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, RefreshCookies.clear().toString())

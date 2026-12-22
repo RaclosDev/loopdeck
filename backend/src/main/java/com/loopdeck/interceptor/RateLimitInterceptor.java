@@ -13,12 +13,12 @@ import org.springframework.web.util.UrlPathHelper;
 import java.security.Principal;
 
 /**
- * Ventana deslizante de un minuto por IP y ruta en autenticación, IA y métricas de carga. La IP del visitante sale
+ * Ventana deslizante de un minuto por IP y ruta en autenticación, IA y avisos del navegador (métricas y errores). La IP del visitante sale
  * del proxy de confianza; como quien llama sin proxy puede inventarse esa cabecera, la dirección
  * real de la conexión tiene además su propio cubo, mayor, que pone tope a las falsificaciones.
  * La ruta se normaliza (decodificada, sin parámetros de ruta ni barras repetidas) para que escribirla
  * de otra forma, como {@code /api/%61uth/login}, no esquive el límite. En IA hay además un tope por
- * usuario y otro diario, porque cada llamada cuesta dinero y la IP es fácil de rotar.
+ * usuario, porque la IP es fácil de rotar; el gasto diario lo limita {@code AiBudget}.
  */
 @Component
 public class RateLimitInterceptor implements HandlerInterceptor {
@@ -26,9 +26,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     static final int MAX_REQUESTS_PER_MINUTE = 60;
     static final int PROXY_HOP_MULTIPLIER = 20;
     static final int AI_REQUESTS_PER_USER_PER_MINUTE = 30;
-    static final int AI_REQUESTS_PER_USER_PER_DAY = 500;
+    static final int CLIENT_ERRORS_PER_MINUTE = 20;
     private static final long MINUTE_MS = 60_000;
-    private static final long DAY_MS = 24 * 60 * 60_000L;
     private static final long HOUR_MS = 60 * 60_000L;
     /** Recuperar contraseña manda un correo y prueba enlaces: tope por hora y visitante, además del de por minuto. */
     static final int PASSWORD_RESET_REQUESTS_PER_HOUR = 10;
@@ -37,7 +36,6 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     static final String PASSWORD_RESET_CONFIRM_PATH = "/api/auth/password-reset/confirm";
 
     private final SlidingWindowLimiter perMinute = new SlidingWindowLimiter(MINUTE_MS);
-    private final SlidingWindowLimiter perDay = new SlidingWindowLimiter(DAY_MS);
     private final SlidingWindowLimiter perHour = new SlidingWindowLimiter(HOUR_MS);
     private final ClientIp clientIp;
 
@@ -50,18 +48,20 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         String path = normalizedPath(request);
         boolean auth = isUnder(path, "/api/auth");
         boolean ai = isUnder(path, "/api/ai");
-        // Las métricas de carga llegan sin sesión: sin tope, cualquiera podría llenar el registro.
+        // Las métricas y los errores del navegador llegan sin sesión: sin tope, cualquiera podría llenar el registro.
         boolean vitals = isUnder(path, "/api/vitals");
-        if (!auth && !ai && !vitals) {
+        boolean clientErrors = isUnder(path, "/api/client-errors");
+        if (!auth && !ai && !vitals && !clientErrors) {
             return true;
         }
 
         long now = System.currentTimeMillis();
         String visitor = clientIp.resolve(request);
         String connection = request.getRemoteAddr();
-        boolean allowed = perMinute.tryAcquire(visitor + ":" + path, MAX_REQUESTS_PER_MINUTE, now);
+        int perVisitor = clientErrors ? CLIENT_ERRORS_PER_MINUTE : MAX_REQUESTS_PER_MINUTE;
+        boolean allowed = perMinute.tryAcquire(visitor + ":" + path, perVisitor, now);
         if (allowed && connection != null && !connection.equals(visitor)) {
-            allowed = perMinute.tryAcquire("hop:" + connection + ":" + path, MAX_REQUESTS_PER_MINUTE * PROXY_HOP_MULTIPLIER, now);
+            allowed = perMinute.tryAcquire("hop:" + connection + ":" + path, perVisitor * PROXY_HOP_MULTIPLIER, now);
         }
         if (allowed && auth) {
             allowed = passwordResetAllowed(path, visitor, connection, now);
@@ -69,8 +69,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (allowed && ai) {
             Principal user = request.getUserPrincipal();
             if (user != null && user.getName() != null) {
-                allowed = perMinute.tryAcquire("ai-user:" + user.getName(), AI_REQUESTS_PER_USER_PER_MINUTE, now)
-                    && perDay.tryAcquire("ai-user:" + user.getName(), AI_REQUESTS_PER_USER_PER_DAY, now);
+                allowed = perMinute.tryAcquire("ai-user:" + user.getName(), AI_REQUESTS_PER_USER_PER_MINUTE, now);
             }
         }
         if (!allowed) {
