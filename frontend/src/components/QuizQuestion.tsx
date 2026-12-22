@@ -1,0 +1,112 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { Check, X } from 'lucide-react';
+import { noteSides } from '../lib/noteFields';
+import { readableText, renderSide, type QuizOption } from '../utils/quizOptions';
+import type { Note } from '../types';
+
+interface QuizQuestionProps {
+  note: Note;
+  options: QuizOption[];
+  selected: QuizOption | null;
+  onSelect: (option: QuizOption) => void;
+  nextLabel: string;
+  onNext: () => void;
+}
+
+/**
+ * Pregunta de los dos tests: la tarjeta, las opciones y, al responder, el resultado con icono y
+ * texto (no solo color) y el botón de seguir, siempre a la vista. El foco acompaña: pasa al botón
+ * al responder y a la pregunta nueva al avanzar.
+ */
+export default function QuizQuestion({
+  note,
+  options,
+  selected,
+  onSelect,
+  nextLabel,
+  onNext,
+}: QuizQuestionProps) {
+  const questionRef = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const shownOptions = useRef(options);
+  const questionHtml = useMemo(() => renderSide(noteSides(note).front), [note]);
+  const answered = selected !== null;
+
+  useEffect(() => {
+    if (answered) nextRef.current?.focus({ preventScroll: true });
+  }, [answered]);
+
+  useEffect(() => {
+    // Las opciones se crean con cada pregunta, también al repetir un bloque de una sola.
+    if (shownOptions.current === options) return;
+    shownOptions.current = options;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    questionRef.current?.focus({ preventScroll: true });
+  }, [options]);
+
+  let result = '';
+  if (selected?.isCorrect) result = 'Respuesta correcta.';
+  else if (selected) {
+    const correct = readableText(options.find((option) => option.isCorrect)?.html ?? '');
+    result = `Respuesta incorrecta.${correct && ` La correcta es: ${correct}`}`;
+  }
+
+  return (
+    <div className="quiz">
+      <div ref={questionRef} tabIndex={-1} className="card quiz-question">
+        <p className="quiz-question__label">Pregunta</p>
+        <div className="flashcard-content" dangerouslySetInnerHTML={{ __html: questionHtml }} />
+      </div>
+
+      <div className="quiz-options" role="group" aria-label="Opciones">
+        {options.map((option, index) => {
+          const verdict = !answered
+            ? null
+            : option.isCorrect
+              ? 'correct'
+              : option === selected
+                ? 'wrong'
+                : 'other';
+          return (
+            <button
+              key={index}
+              type="button"
+              className={`quiz-option-btn${verdict ? ` is-${verdict}` : ''}`}
+              // No `disabled`: quitaría el foco a quien responde con el teclado.
+              aria-disabled={answered}
+              onClick={() => !answered && onSelect(option)}
+            >
+              <span
+                className="flashcard-content"
+                dangerouslySetInnerHTML={{ __html: option.html }}
+              />
+              {verdict === 'correct' && (
+                <span className="quiz-option__verdict">
+                  <Check size={16} strokeWidth={3} aria-hidden="true" />
+                  {selected?.isCorrect ? 'Has acertado' : 'Respuesta correcta'}
+                </span>
+              )}
+              {verdict === 'wrong' && (
+                <span className="quiz-option__verdict">
+                  <X size={16} strokeWidth={3} aria-hidden="true" />
+                  Tu respuesta, incorrecta
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="sr-only" role="status">
+        {result}
+      </p>
+      {answered && (
+        <div className="quiz-next">
+          <button ref={nextRef} type="button" className="btn btn-primary" onClick={onNext}>
+            {nextLabel}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

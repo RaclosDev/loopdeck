@@ -7,9 +7,17 @@
   --rate-again: #dc2626;
   --rate-hard: #ea580c;
   --rate-good: #ca8a04;
-  /* El amarillo es claro: al pulsar «Bien», el texto va oscuro. */
-  --rate-good-on: #111827;
   --rate-easy: #15803d;
+  /* El naranja y el amarillo son claros: al pulsar «Difícil» o «Bien», el texto va oscuro. */
+  --rate-hard-on: #111827;
+  --rate-good-on: #111827;
+  /* El nombre de la nota, en un tono más oscuro que su borde: el del borde no llega a leerse. */
+  --rate-again-ink: #c81e1e;
+  --rate-hard-ink: #c2410c;
+  --rate-good-ink: #8a5a00;
+  --rate-easy-ink: #166534;
+  /* Bordes de campos e interruptor apagado: 3:1 con su fondo. */
+  --border-field: #7f8590;
   --paper: #ffffff;
   --bg-primary: #ffffff;
   --bg-secondary: #f4f3f0;
@@ -28,7 +36,6 @@
   --app-sheet: #ffffff;
   --app-rule: rgba(17, 24, 39, 0.16);
   --app-lift: 0 2px 6px rgba(17, 24, 39, 0.05), 0 24px 50px -28px rgba(17, 24, 39, 0.4);
-  --app-shadow: none;
   --app-hi: rgba(11, 95, 116, 0.2);
   --tape: rgba(17, 24, 39, 0.07);
   /* Los tres estados, en tonos de la casa en vez de azul, naranja y verde */
@@ -48,8 +55,14 @@ body.dark-mode {
   --rate-again: #f87171;
   --rate-hard: #fb923c;
   --rate-good: #facc15;
-  --rate-good-on: var(--app-sheet);
   --rate-easy: #4ade80;
+  --rate-hard-on: var(--app-sheet);
+  --rate-good-on: var(--app-sheet);
+  --rate-again-ink: var(--rate-again);
+  --rate-hard-ink: var(--rate-hard);
+  --rate-good-ink: var(--rate-good);
+  --rate-easy-ink: var(--rate-easy);
+  --border-field: #757c88;
   --wall: #0e1014;
   --paper: #181b21;
   --ink: #eceef2;
@@ -63,17 +76,17 @@ body.dark-mode {
   --border-subtle: rgba(236, 238, 242, 0.1);
   --border-medium: rgba(236, 238, 242, 0.3);
   --border-color: rgba(236, 238, 242, 0.14);
-  --border-accent: #4fb0c6;
+  --border-accent: var(--accent-primary);
   --text-primary: #eceef2;
   --text-main: #eceef2;
   --text-secondary: #c3c8d0;
   --text-muted: #8e95a0;
-  --text-accent: #4fb0c6;
-  --accent-primary: #4fb0c6;
-  --accent-primary-light: #4fb0c6;
-  --accent-primary-dark: #7cc6d7;
-  --accent-primary-rgb: 79, 176, 198;
-  --accent-glow: rgba(79, 176, 198, 0.12);
+  /* El color principal elegido en Configuración llega aclarado para este tema (colorHelper.ts). */
+  --accent-primary: var(--accent-on-dark, #4fb0c6);
+  --accent-primary-light: var(--accent-primary);
+  --accent-primary-dark: var(--accent-on-dark-strong, #7cc6d7);
+  --accent-primary-rgb: var(--accent-on-dark-rgb, 79, 176, 198);
+  --accent-glow: rgba(var(--accent-primary-rgb), 0.12);
   --app-sheet: #181b21;
   --app-rule: rgba(236, 238, 242, 0.14);
   --app-lift: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 50px -24px rgba(0, 0, 0, 0.8);
@@ -104,10 +117,6 @@ body.dark-mode {
   --color-accent: var(--bg-card-hover);
   --color-info: var(--accent-primary);
   --color-info-bg: var(--accent-glow);
-  --bg-base: var(--bg-primary);
-  --accent-hover: var(--accent-primary-dark);
-  --gradient-primary: linear-gradient(var(--accent-primary), var(--accent-primary));
-  --gradient-card: linear-gradient(var(--bg-card), var(--bg-card));
   --shadow-border: 0 0 0 1px var(--border-medium);
   --shadow-border-hover: 0 0 0 1px var(--border-accent);
   --color-red-400: #ff8a8a;
@@ -169,10 +178,6 @@ body.light-mode .page-canvas .kpi-card {
   border-radius: 12px;
   box-shadow: none;
 }
-.page-heading,
-.dashboard-heading {
-  border-bottom: 1px solid var(--app-rule);
-}
 
 /* ---------- Navegación ---------- */
 
@@ -220,7 +225,6 @@ body.light-mode .demo-banner {
 }
 .canvas-heading .canvas-create,
 .sheet-action--primary {
-  border: 1px solid var(--app-ink);
   box-shadow: none;
 }
 .canvas-heading .canvas-create:hover,
@@ -269,22 +273,27 @@ body.dark-mode .flashcard-face {
 /* Cada nota lleva su color en el borde, el nombre y al pulsarla; el resto del botón, sobrio. */
 .rating-btn--again {
   --rate: var(--rate-again);
+  --rate-ink: var(--rate-again-ink);
 }
 .rating-btn--hard {
   --rate: var(--rate-hard);
+  --rate-ink: var(--rate-hard-ink);
+  --rate-on: var(--rate-hard-on);
 }
 .rating-btn--good {
   --rate: var(--rate-good);
+  --rate-ink: var(--rate-good-ink);
   --rate-on: var(--rate-good-on);
 }
 .rating-btn--easy {
   --rate: var(--rate-easy);
+  --rate-ink: var(--rate-easy-ink);
 }
 .rating-btn[class*='rating-btn--'] {
   border-color: var(--rate, var(--app-ink));
 }
 .rating-btn .rating-btn__label {
-  color: var(--rate, inherit);
+  color: var(--rate-ink, inherit);
 }
 .rating-btn__label {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
@@ -336,21 +345,42 @@ body.dark-mode .flashcard-face {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.rating-btn--compact {
-  flex: 1 1 0;
+/* Una fila; cada botón mide lo que su nombre y, con la letra ampliada, los que no caben bajan. */
+.rating-row {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
   min-width: 0;
+}
+.rating-btn--compact {
+  flex: 1 1 auto;
+  min-width: 44px;
   min-height: 44px;
-  padding: 5px 8px;
+  padding: 5px 3px;
   gap: 3px;
   justify-items: center;
   text-align: center;
 }
 .rating-btn--compact .rating-btn__label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.8125rem;
+}
+@media (min-width: 350px) {
+  .rating-later,
+  .study-session--reading [aria-label='Deshacer'] {
+    width: 44px;
+  }
+}
+@media (min-width: 640px) {
+  .rating-row {
+    gap: 6px;
+  }
+  .rating-btn--compact {
+    flex-basis: 0;
+    padding-inline: 8px;
+  }
 }
 .rating-btn--compact .rating-btn__interval {
   font-size: 0.6875rem;
@@ -454,10 +484,10 @@ select {
   color: inherit;
 }
 body.dark-mode .brand span:last-child {
-  color: #4fb0c6;
+  color: var(--accent-primary);
 }
 .sidebar :focus-visible {
-  outline-color: #4fb0c6;
+  outline-color: var(--accent-primary);
 }
 
 /* ---------- Oscuro: dentro de las hojas la tinta sigue siendo clara ---------- */
@@ -567,7 +597,7 @@ body.dark-mode .brand span:first-child {
   grid-template-columns: 44px 72px 44px;
   align-items: stretch;
   height: 48px;
-  border: 1px solid var(--border-medium);
+  border: 1px solid var(--border-field);
   border-radius: 12px;
   background: var(--app-sheet);
   overflow: hidden;
@@ -609,7 +639,7 @@ body.dark-mode .brand span:first-child {
   outline: none;
 }
 .crs .crs__amount[aria-invalid='true'] {
-  color: var(--rate-again);
+  color: var(--color-danger);
 }
 .crs__units {
   flex: 1 1 220px;
@@ -890,17 +920,23 @@ body.dark-mode .brand span:first-child {
   padding-right: 8px;
 }
 
-/* ---------- Móvil: zonas de toque de 44 px y campos de 16 px ---------- */
-@media (max-width: 768px) {
+/* ---------- Pantallas táctiles: zonas de toque de 44 px y campos de 16 px ----------
+   Un móvil en horizontal pasa de 768 px de ancho: también cuenta que se maneje con el dedo. */
+@media (max-width: 768px), (pointer: coarse) {
   /* Con menos de 16 px, Safari en iPhone hace zoom al tocar el campo y descoloca la pantalla. */
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   select,
   textarea {
     font-size: 16px;
   }
+  .form-input[contenteditable] {
+    font-size: 16px;
+  }
   .main-content .sheet-action,
   .add-card-tool,
   .select-menu-btn,
+  .add-card-page .add-card-preview-switch.paper-tabs button,
+  .crs__units .paper-tabs button,
   body .fam-access .fam-access__forgot,
   .stats-deck-name,
   #add-card-tags {
@@ -931,6 +967,28 @@ body.dark-mode .brand span:first-child {
     position: absolute;
     inset: -8px;
   }
+  .add-card-tags {
+    gap: 8px;
+  }
+  .add-card-chip {
+    padding-block: 0;
+  }
+  .add-card-chip button {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+  }
+  .add-card-chip button::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .sidebar .theme-toggle-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* Interruptor (ajustes de sí/no). */
@@ -954,7 +1012,7 @@ body.dark-mode .brand span:first-child {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: var(--border-medium);
+  background: var(--border-field);
   transition: background-color 0.15s;
   pointer-events: none;
 }
@@ -974,6 +1032,7 @@ body.dark-mode .brand span:first-child {
   background: var(--accent-primary);
 }
 .ld-switch input:checked + span::after {
+  background: var(--color-primary-foreground);
   transform: translateX(20px);
 }
 .ld-switch input:focus-visible + span {
@@ -1039,5 +1098,220 @@ body.dark-mode .brand span:first-child {
 @media (prefers-reduced-motion: reduce) {
   .study-skeleton {
     animation: none;
+  }
+}
+
+/* ---------- Test de opciones y test por bloques ---------- */
+.quiz {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 12px 0 0;
+}
+.quiz-question {
+  margin-bottom: 20px;
+  padding: 1.5rem;
+  text-align: center;
+  font-size: 1.2rem;
+}
+.quiz-question:focus,
+.quiz-finished h1:focus {
+  outline: none;
+}
+.quiz-question__label {
+  margin-bottom: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.quiz-options {
+  display: grid;
+  gap: 12px;
+}
+.quiz-option-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 1rem;
+  border: 1px solid var(--border-field);
+  border-radius: var(--radius-lg);
+  background: var(--bg-glass-strong);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.quiz-option-btn .flashcard-content {
+  display: block;
+}
+.quiz-option-btn[aria-disabled='true'] {
+  cursor: default;
+}
+.quiz-option-btn.is-correct {
+  border-color: var(--color-success);
+  background: var(--color-success-bg);
+}
+.quiz-option-btn.is-wrong {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+.quiz-option-btn.is-other {
+  opacity: 0.65;
+}
+.quiz-option__verdict {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--color-success);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.is-wrong .quiz-option__verdict {
+  color: var(--color-danger);
+}
+/* «Siguiente» queda a la vista aunque las opciones ocupen más que la pantalla. */
+.quiz-next {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+  padding: 12px 0 calc(12px + var(--safe-bottom));
+  background: var(--study-surface, var(--app-sheet));
+}
+.quiz-next .btn {
+  min-height: 48px;
+  padding-inline: 3rem;
+  font-size: 1.1rem;
+}
+.quiz-finished {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.quiz-finished__icon {
+  margin-bottom: 16px;
+  color: var(--color-success);
+}
+.quiz-finished h1 {
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+.quiz-finished p {
+  margin-bottom: 2rem;
+  color: var(--text-muted);
+  font-size: 1.2rem;
+}
+.quiz-finished p strong {
+  color: var(--accent-primary);
+}
+.quiz-finished__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+.quiz-finished__actions .btn {
+  min-height: 52px;
+  padding-inline: 2rem;
+  font-size: 1.1rem;
+}
+/* En el móvil las pantallas de estudio van sobre la pared, sin folio. */
+@media (max-width: 768px) {
+  .main-content.study-mode {
+    --study-surface: var(--wall);
+  }
+}
+
+/* ---------- Repaso con poca altura (móvil en horizontal) o con la letra ampliada ---------- */
+@media (max-height: 560px) {
+  .main-content.study-mode {
+    padding-block: calc(4px + var(--safe-top)) calc(4px + var(--safe-bottom));
+  }
+  .main-content.study-mode .main-content-inner {
+    padding-block: 4px;
+  }
+  .study-bar {
+    min-height: 44px;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+  }
+  .study-container {
+    min-height: 0;
+  }
+  .study-session.study-session--reading,
+  .tutor-session {
+    height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
+    min-height: 200px;
+  }
+  .tutor-log {
+    padding-block: 8px;
+  }
+  .tutor-form {
+    padding-block: 6px;
+  }
+  .explore-stage .flashcard-frame {
+    min-height: max(180px, calc(100dvh - 110px));
+  }
+  .explore-hint {
+    margin-top: 8px;
+  }
+}
+/* En horizontal, la tarjeta a la izquierda y los botones a su derecha: todo cabe sin desplazarse.
+   Los estilos de Study.tsx van en línea; de ahí los !important. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .study-session:not(.study-session--reading) {
+    min-height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
+    padding-block: 0 !important;
+  }
+  .study-session:not(.study-session--reading) > :last-child {
+    flex-direction: row !important;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .study-session:not(.study-session--reading) > :last-child > :first-child {
+    padding: 4px 0 !important;
+  }
+  .study-session:not(.study-session--reading) > :last-child > :last-child:not(:first-child) {
+    justify-content: center;
+    width: 42%;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 4px !important;
+  }
+  .study-session .flashcard-frame {
+    min-height: 180px;
+  }
+  .rating-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+    gap: 8px;
+    margin-top: 0;
+  }
+  .rating-grid > .col-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+/* Menú lateral: con poca altura, sus seis apartados caben sin desplazarlo. */
+@media (max-height: 560px) and (min-width: 769px) {
+  .has-rail .sidebar-header {
+    padding-block: 8px;
+  }
+  .has-rail .sidebar-mono {
+    font-size: 1.5rem;
+  }
+  .has-rail .sidebar-nav {
+    padding-block: 4px;
+    gap: 0;
+  }
+  .sidebar-foot {
+    padding-block: 4px;
+    gap: 0;
+  }
+  .sidebar .nav-item {
+    min-height: 44px;
   }
 }

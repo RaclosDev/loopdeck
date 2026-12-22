@@ -18,6 +18,7 @@ vi.mock('../pages/LandingPage', async () => {
     },
   };
 });
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ token: null, login: vi.fn() }) }));
 vi.mock('../pages/LoginPage', () => ({
   default: ({ overlay }: { overlay?: boolean }) => <h2>{overlay ? 'Acceso encima' : 'Entrar'}</h2>,
 }));
@@ -76,6 +77,20 @@ describe('public routes', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('/login?next=%2Fhub%2F7%3Ftab%3Dquiz');
   });
+});
+
+it.each(['/hub', '/study/7', '/add', '/add/7', '/stats', '/browser', '/settings', '/templates'])(
+  '%s asks to sign in',
+  async (path) => {
+    renderAt(path);
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+  },
+);
+
+it('an address that does not exist does not ask to sign in to go nowhere', () => {
+  renderAt('/no-existe');
+  expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
+  expect(screen.getByTestId('where')).toHaveTextContent('/no-existe');
 });
 
 describe('auth routes with a session', () => {

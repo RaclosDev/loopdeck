@@ -1,11 +1,16 @@
+import { useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { decksApi } from '../services/api';
+import { createRequestKey } from '../lib/requestKey';
 import { Deck } from '../types';
+
+// `isError` de las dos consultas solo es cierto si no hay nada que enseñar: que falle una
+// actualización (sin cobertura, por ejemplo) no debe cambiar los mazos ya cargados por un error.
 
 export function useDecks() {
   const { user } = useAuth();
-  return useQuery<Deck[], Error>({
+  const query = useQuery<Deck[], Error>({
     queryKey: ['decks', user?.id],
     queryFn: async () => {
       const data = await decksApi.getAll();
@@ -13,13 +18,14 @@ export function useDecks() {
     },
     staleTime: 5 * 60 * 1000,
   });
+  return { ...query, isError: query.isLoadingError };
 }
 
 export function useDeckStats() {
   const { user } = useAuth();
   // Una sola petición trae los recuentos de todos los mazos y no depende de la lista de mazos:
   // sale a la vez que ella, no después.
-  return useQuery({
+  const query = useQuery({
     queryKey: ['deckStats', user?.id],
     queryFn: async () => {
       const data = await decksApi.getStats();
@@ -27,33 +33,45 @@ export function useDeckStats() {
     },
     staleTime: 60 * 1000,
   });
+  return { ...query, isError: query.isLoadingError };
 }
 
 export function useCreateDeck() {
   const { user } = useAuth();
   const decksKey = ['decks', user?.id];
   const queryClient = useQueryClient();
+  const requestKey = useRef(createRequestKey());
   return useMutation({
-    mutationFn: (newDeck: { name: string; description?: string }) => decksApi.create(newDeck),
+    mutationFn: (newDeck: { name: string; description?: string }) =>
+      decksApi.create(newDeck, requestKey.current.for(JSON.stringify(newDeck))),
     onMutate: async (newDeck) => {
       await queryClient.cancelQueries({ queryKey: decksKey });
       const previousDecks = queryClient.getQueryData<Deck[]>(decksKey);
 
+      const temporaryId = 'temp-' + Date.now();
       if (previousDecks) {
         queryClient.setQueryData<Deck[]>(decksKey, [
           ...previousDecks,
           {
             ...newDeck,
-            id: 'temp-' + Date.now(),
+            id: temporaryId,
             userId: 'temp',
             createdAt: new Date().toISOString(),
           } as Deck,
         ]);
       }
 
-      return { previousDecks };
+      return { previousDecks, temporaryId };
     },
-    onError: (err, newDeck, context) => {
+    onSuccess: (created, _newDeck, context) => {
+      requestKey.current.done();
+      // El provisional pasa a ser el de verdad sin esperar a que la lista vuelva a cargar.
+      queryClient.setQueryData<Deck[]>(decksKey, (decks) =>
+        decks?.map((deck) => (deck.id === context.temporaryId ? created : deck)),
+      );
+    },
+    onError: (err, _newDeck, context) => {
+      requestKey.current.failed(err);
       if (context?.previousDecks) {
         queryClient.setQueryData(decksKey, context.previousDecks);
       }

@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { PRIVACY_PATH } from '../lib/authRedirect';
+import { PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
+import { usePageMeta, useScrollToSection } from '../utils/pageMeta';
 import PublicFooter from './landing/PublicFooter';
 import PublicHeader from './landing/PublicHeader';
 import './landing/family.css';
@@ -16,13 +16,12 @@ const UPDATED = '13 de diciembre de 2026';
  */
 export default function TermsPage() {
   const { token } = useAuth();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    document.title = 'Condiciones de uso · LoopDeck';
-    return () => {
-      document.title = 'LoopDeck';
-    };
-  }, []);
+  useScrollToSection();
+  usePageMeta({
+    description:
+      'Condiciones de uso de LoopDeck, la app gratuita de tarjetas de estudio con repetición espaciada.',
+    path: TERMS_PATH,
+  });
 
   return (
     <div className="landing-page ld-page fam">

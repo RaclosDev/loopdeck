@@ -1,8 +1,10 @@
 import { getTheme } from './utils/theme';
 import { loadStudy } from './lib/studyQuery';
-import { useEffect, useState, lazy, Suspense, Component } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppToaster from './components/AppToaster';
+import OfflineNotice from './components/OfflineNotice';
+import ScreenChange from './components/ScreenChange';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { GoogleClientIdContext } from './context/GoogleClientIdContext';
 
@@ -10,10 +12,11 @@ import { PublicRoutes, RedirectFromAuth } from './routes/authRoutes';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
-import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from './lib/authRedirect';
+import NotFoundPage from './pages/NotFoundPage';
+import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH, isPublicPath } from './lib/authRedirect';
 import { DEMO } from './demo/mode';
 import { useReviewOutbox } from './hooks/useReviewOutbox';
-import { requestReload } from './lib/reloadGuard';
+import { useVersionCheck } from './hooks/useVersionCheck';
 import Dashboard from './pages/Dashboard';
 
 const Layout = lazy(() => import('./components/Layout'));
@@ -29,46 +32,13 @@ const Stats = lazy(() => import('./pages/Stats'));
 const Browser = lazy(() => import('./pages/Browser'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Templates = lazy(() => import('./pages/Templates'));
-import api from './api/client';
 import useStore, { BeforeInstallPromptEvent } from './store/useStore';
 
-let currentAppVersion: string | null = null;
-
-class GlobalErrorBoundary extends Component<{ children: React.ReactNode }, { hasError: boolean }> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error) {
-    if (error.name === 'ChunkLoadError' || error.message?.includes('fetch')) {
-      window.location.reload();
-    }
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <main className="auth-stage">
-          <section className="auth-paper paper-panel" role="alert">
-            <h2 style={{ marginBottom: '10px' }}>Nueva versión disponible</h2>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '20px' }}>
-              Estamos actualizando la app. Por favor, recarga.
-            </p>
-            <button className="btn btn-primary" onClick={() => window.location.reload()}>
-              Recargar
-            </button>
-          </section>
-        </main>
-      );
-    }
-    return this.props.children;
-  }
-}
+const Loading = () => (
+  <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center' }}>
+    <div className="spinner" />
+  </div>
+);
 
 function AppContent({
   googleClientId,
@@ -77,40 +47,13 @@ function AppContent({
   googleClientId: string | null;
   configLoaded: boolean;
 }) {
-  const { token, user, isLoading } = useAuth();
+  const { token, user, isLoading, recovering } = useAuth();
   const setDeferredPrompt = useStore((s) => s.setDeferredPrompt);
   const basename = DEMO ? '/demo' : undefined;
   // Repasos guardados sin enviar (recarga o sin conexión): se mandan al arrancar y al volver la red.
   useReviewOutbox(token && !isLoading && !DEMO ? user?.id : undefined);
 
-  useEffect(() => {
-    if (token && !isLoading) {
-      api
-        .get<{ version: string }>('/version')
-        .then((res) => {
-          currentAppVersion = res.data.version;
-        })
-        .catch((err) => console.error('Error fetching app version', err));
-
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === 'visible') {
-          api
-            .get<{ version: string }>('/version')
-            .then((res) => {
-              if (currentAppVersion && res.data.version !== currentAppVersion) {
-                requestReload(() => window.location.reload());
-              }
-            })
-            .catch((err) => console.error('Error fetching app version', err));
-        }
-      };
-
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-      return () => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      };
-    }
-  }, [token, isLoading]);
+  useVersionCheck(!!token && !isLoading);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -121,39 +64,20 @@ function AppContent({
     return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
   }, [setDeferredPrompt]);
 
-  // Si está refrescando el token proactivamente, mostramos loader nativo del CSS
-  if (isLoading) {
-    return (
-      <div
-        style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center' }}
-      >
-        <div className="spinner" />
-      </div>
-    );
-  }
+  if (isLoading) return <Loading />;
 
   // Si no hay token, el usuario necesita hacer login
   if (!token) {
-    // Si aún no ha cargado la config de google, esperamos en login
-    if (!configLoaded) {
-      return (
-        <div
-          style={{
-            display: 'flex',
-            height: '100vh',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <div className="spinner" />
-        </div>
-      );
-    }
+    // La portada y el acceso se ven ya. Una pantalla privada espera a saber si la cookie recupera la
+    // sesión, para no enseñar el acceso a quien va a entrar solo.
+    const path = window.location.pathname;
+    if (!configLoaded || (recovering && !isPublicPath(path))) return <Loading />;
     const publicRoutes = <PublicRoutes googleEnabled={!!googleClientId} />;
     return (
       <BrowserRouter basename={basename}>
         {/* El script de Google lo carga el propio botón de acceso, no la portada. */}
         <GoogleClientIdContext.Provider value={googleClientId}>
+          <ScreenChange />
           {publicRoutes}
         </GoogleClientIdContext.Provider>
       </BrowserRouter>
@@ -165,6 +89,8 @@ function AppContent({
     <GoogleClientIdContext.Provider value={googleClientId}>
       <BrowserRouter basename={basename}>
         <AppToaster />
+        {!DEMO && <OfflineNotice />}
+        <ScreenChange home="Mis mazos" />
         <Routes key={user?.id || 'anonymous'}>
           <Route path={AUTH_PATHS.login} element={<RedirectFromAuth />} />
           <Route path={AUTH_PATHS.register} element={<RedirectFromAuth />} />
@@ -202,8 +128,8 @@ function AppContent({
             <Route path="browser" element={<Browser />} />
             <Route path="settings" element={<Settings />} />
             <Route path="templates" element={<Templates />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </GoogleClientIdContext.Provider>
@@ -276,10 +202,8 @@ export default function App() {
   }, [configLoaded]);
 
   return (
-    <GlobalErrorBoundary>
-      <AuthProvider>
-        <AppContent googleClientId={googleClientId} configLoaded={configLoaded} />
-      </AuthProvider>
-    </GlobalErrorBoundary>
+    <AuthProvider>
+      <AppContent googleClientId={googleClientId} configLoaded={configLoaded} />
+    </AuthProvider>
   );
 }

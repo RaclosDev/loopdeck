@@ -5,6 +5,7 @@ import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
 import PrivacyPage from '../pages/PrivacyPage';
 import TermsPage from '../pages/TermsPage';
+import NotFoundPage from '../pages/NotFoundPage';
 import { authBackground } from '../pages/landing/authOverlay';
 import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH, loginPathFor, safeNext } from '../lib/authRedirect';
 
@@ -17,6 +18,17 @@ function RedirectToLogin() {
   return <Navigate to={loginPathFor(pathname + search)} replace />;
 }
 
+/** Pantallas de la app: sin sesión llevan al acceso. Las demás direcciones no existen. */
+const PRIVATE_PATHS = [
+  '/hub/*',
+  '/study/:deckId',
+  '/add/:deckId?',
+  '/stats',
+  '/browser',
+  '/settings',
+  '/templates',
+];
+
 /** Con sesión, /login y /registro llevan a la app (al ?next= validado o al inicio). */
 export function RedirectFromAuth() {
   const [params] = useSearchParams();
@@ -24,8 +36,8 @@ export function RedirectFromAuth() {
 }
 
 /**
- * Rutas públicas: portada, acceso, recuperar la contraseña, privacidad y condiciones de uso. Todo lo demás pide iniciar
- * sesión. La portada es la entrada en todos los sitios (web, app instalada y app de Google Play);
+ * Rutas públicas: portada, acceso, recuperar la contraseña, privacidad y condiciones de uso. Las pantallas de la app
+ * piden iniciar sesión. La portada es la entrada en todos los sitios (web, app instalada y app de Google Play);
  * /login y /registro son la misma puerta y, abiertas desde la portada, van encima de ella.
  */
 export function PublicRoutes({ googleEnabled }: { googleEnabled: boolean }) {
@@ -46,7 +58,10 @@ export function PublicRoutes({ googleEnabled }: { googleEnabled: boolean }) {
         <Route path={AUTH_PATHS.register} element={login(false)} />
         <Route path={AUTH_PATHS.forgot} element={<ForgotPasswordPage />} />
         <Route path={AUTH_PATHS.reset} element={<ResetPasswordPage />} />
-        <Route path="*" element={<RedirectToLogin />} />
+        {PRIVATE_PATHS.map((path) => (
+          <Route key={path} path={path} element={<RedirectToLogin />} />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       {background && login(true)}
     </>

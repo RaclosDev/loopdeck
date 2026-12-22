@@ -8,6 +8,9 @@ import ThemeToggle from './ThemeToggle';
 import { syncThemeColor, useTheme } from '../utils/theme';
 import { DEMO, EMBED } from '../demo/mode';
 import AndroidUpdatePrompt from './AndroidUpdatePrompt';
+import { useBackToClose } from '../hooks/useBackToClose';
+import { moveMenuFocus } from '../utils/menuKeys';
+import { useScrollMemory } from '../utils/scrollMemory';
 import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
 import { accountApi } from '../services/api';
 import {
@@ -34,7 +37,7 @@ const navItems = [
     path: '/stats',
     icon: <BarChart2 className="w-5 h-5" />,
     label: 'Estadísticas',
-    shortLabel: 'Stats',
+    shortLabel: 'Estadísticas',
   },
   {
     path: '/templates',
@@ -65,7 +68,6 @@ export default function Layout() {
   const location = useLocation();
   const theme = useTheme();
   useEffect(() => syncThemeColor(theme), [theme]);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
@@ -90,10 +92,10 @@ export default function Layout() {
   const isOpenPage = !isStudyPage && !isSheetOverview;
 
   useEffect(() => {
-    setSidebarOpen(false);
     setAccountMenuOpen(false);
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [location.pathname]);
+  useScrollMemory();
+  useBackToClose(accountMenuOpen, () => setAccountMenuOpen(false));
 
   // Interceptar PWA
   useEffect(() => {
@@ -114,15 +116,23 @@ export default function Layout() {
     return () => document.removeEventListener('click', handleGlobalClick);
   }, [navigate]);
 
-  // El menú de cuenta se cierra al pulsar fuera o con Escape.
+  const accountMenuItems = () => [
+    ...(accountMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
+  ];
+
+  // El menú de cuenta se abre con el foco en su primera opción y se cierra al pulsar fuera, al
+  // salir con el tabulador o con Escape, que devuelve el foco al avatar.
   useEffect(() => {
     if (!accountMenuOpen) return;
     const handlePointer = (e: PointerEvent) => {
       if (!accountMenuRef.current?.contains(e.target as Node)) setAccountMenuOpen(false);
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAccountMenuOpen(false);
+      if (e.key !== 'Escape') return;
+      setAccountMenuOpen(false);
+      accountMenuRef.current?.querySelector('button')?.focus();
     };
+    accountMenuItems()[0]?.focus();
     document.addEventListener('pointerdown', handlePointer);
     document.addEventListener('keydown', handleKey);
     return () => {
@@ -131,7 +141,6 @@ export default function Layout() {
     };
   }, [accountMenuOpen]);
 
-  const closeSidebar = () => setSidebarOpen(false);
   const renderNavItem = (item: (typeof navItems)[number]) => {
     const isActive =
       item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path);
@@ -144,7 +153,6 @@ export default function Layout() {
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          closeSidebar();
           if (location.pathname !== item.path) navigate(item.path);
         }}
       >
@@ -204,14 +212,8 @@ export default function Layout() {
       {(location.pathname === '/' ||
         location.pathname === '/hub' ||
         /^\/hub\/[^/]+$/.test(location.pathname)) && <StudyPreparation />}
-      <div
-        className={`mobile-overlay ${sidebarOpen ? 'active' : ''}`}
-        role="presentation"
-        onClick={closeSidebar}
-      />
-
       <div className="app-container has-rail">
-        <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <aside className="sidebar">
           <div className="sidebar-header">
             <p className="sidebar-mono brand text-3xl" aria-hidden="true">
               <span className="text-[var(--accent-primary)]">L</span>
@@ -277,7 +279,16 @@ export default function Layout() {
                   )}
                 </button>
                 {accountMenuOpen && (
-                  <div className="account-menu" role="menu" aria-label="Cuenta">
+                  <div
+                    className="account-menu"
+                    role="menu"
+                    aria-label="Cuenta"
+                    tabIndex={-1}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Tab') setAccountMenuOpen(false);
+                      else moveMenuFocus(e, accountMenuItems());
+                    }}
+                  >
                     <button
                       type="button"
                       role="menuitem"
@@ -396,6 +407,11 @@ export default function Layout() {
                   e.preventDefault();
                   e.stopPropagation();
                   if (location.pathname !== item.path) navigate(item.path);
+                  // Tocar la pestaña en la que ya se está sube al principio de la lista.
+                  else {
+                    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    window.scrollTo({ top: 0, behavior: still ? 'instant' : 'smooth' });
+                  }
                 }}
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}

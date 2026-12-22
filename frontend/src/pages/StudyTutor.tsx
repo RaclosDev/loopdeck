@@ -12,6 +12,8 @@ import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
 import { marked } from 'marked';
 import { Deck } from '../types';
 import { htmlToText, sanitizeHtml } from '../lib/utils';
+import { useUnsavedWork } from '../lib/reloadGuard';
+import { useReturnToDeck } from '../utils/returnToDeck';
 
 interface Message {
   role: 'user' | 'ai';
@@ -21,6 +23,7 @@ interface Message {
 function StudyTutor() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const returnToDeck = useReturnToDeck(deckId);
   const loadStudyData = useDeckStudyLoader();
 
   const [, setDeck] = useState<Deck | null>(null);
@@ -37,6 +40,8 @@ function StudyTutor() {
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  // La conversación solo vive aquí: una recarga por versión nueva espera a que se salga.
+  useUnsavedWork(messages.length > 1);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pendingChat = useRef<AbortController | null>(null);
 
@@ -51,15 +56,14 @@ function StudyTutor() {
         const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         setDeck(d);
 
         // Build the context string
         let context = `Mazo: ${d.name}\n\n`;
-        const reversedNotes = [...allNotes].reverse();
-        reversedNotes.forEach((n) => {
+        [...allNotes].reverse().forEach((n) => {
           const sides = noteSides(n);
           const front = htmlToText(sides.front);
           const back = htmlToText(sides.back);
@@ -125,74 +129,28 @@ function StudyTutor() {
   }
 
   return (
-    <div
-      className="study-container tutor-session"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        padding: 0,
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden',
-      }}
-    >
-      <StudyBar deckId={deckId} title="Tutor IA" onBack={() => navigate(`/hub/${deckId}`)} />
+    <div className="study-container tutor-session">
+      <StudyBar deckId={deckId} title="Tutor IA" onBack={returnToDeck} />
 
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '15px',
-        }}
-      >
+      {/* Un registro: el lector de pantalla lee cada mensaje nuevo sin interrumpir. */}
+      <div className="tutor-log" role="log" aria-label="Conversación con el tutor">
         {messages.map((msg, idx) => (
-          <div
-            key={idx}
-            style={{
-              alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '90%',
-              background: msg.role === 'user' ? 'var(--accent-primary)' : 'var(--bg-card)',
-              border: msg.role === 'ai' ? '1px solid var(--border-subtle)' : 'none',
-              color: msg.role === 'user' ? '#fff' : 'var(--text-primary)',
-              padding: '12px 16px',
-              borderRadius: '16px',
-              borderBottomRightRadius: msg.role === 'user' ? '4px' : '16px',
-              borderBottomLeftRadius: msg.role === 'ai' ? '4px' : '16px',
-              lineHeight: 1.5,
-              wordBreak: 'break-word',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-            }}
-          >
+          <div key={idx} className={`tutor-message tutor-message--${msg.role}`}>
+            <span className="sr-only">{msg.role === 'ai' ? 'Tutor: ' : 'Tú: '}</span>
             {msg.role === 'ai' ? (
               <div
                 className="flashcard-content"
-                style={{ fontSize: '0.95rem' }}
                 dangerouslySetInnerHTML={{ __html: sanitizeHtml(marked.parse(msg.text) as string) }}
               />
             ) : (
-              <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.95rem' }}>{msg.text}</div>
+              msg.text
             )}
           </div>
         ))}
         {isTyping && (
-          <div
-            style={{
-              alignSelf: 'flex-start',
-              color: 'var(--text-muted)',
-              padding: '12px 16px',
-              fontStyle: 'italic',
-              fontSize: '0.9rem',
-            }}
-          >
-            La IA está escribiendo...
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ marginLeft: '12px', padding: '2px 10px', fontSize: '0.8rem' }}
-              onClick={handleCancel}
-            >
+          <div className="tutor-typing">
+            La IA está escribiendo…
+            <button type="button" className="btn btn-secondary" onClick={handleCancel}>
               Cancelar
             </button>
           </div>
@@ -200,32 +158,18 @@ function StudyTutor() {
         <div ref={messagesEndRef} />
       </div>
 
-      <div style={{ padding: '15px 20px', flexShrink: 0 }}>
-        <form onSubmit={handleSend} style={{ display: 'flex', gap: '10px' }}>
+      <div className="tutor-form">
+        <form onSubmit={handleSend}>
           <input
             type="text"
             className="input-field"
-            style={{
-              flex: 1,
-              margin: 0,
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-input)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-subtle)',
-            }}
+            autoComplete="off"
             aria-label="Pregunta al tutor IA"
             placeholder="Pregunta a la IA sobre este mazo…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={isTyping}
           />
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ borderRadius: 'var(--radius-md)', padding: '0 20px' }}
-            disabled={!input.trim() || isTyping}
-          >
+          <button type="submit" className="btn btn-primary" disabled={!input.trim() || isTyping}>
             Enviar
           </button>
         </form>

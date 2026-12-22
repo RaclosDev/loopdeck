@@ -39,7 +39,7 @@ const fill = (email: string, password: string) => {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   localStorage.clear();
 });
 
@@ -74,12 +74,36 @@ describe('acceso único con email', () => {
     });
   });
 
-  it('si no entra, crea la cuenta con los mismos datos y un nombre sacado del email', async () => {
+  it('si no entra, no crea nada: enseña el email y ofrece crear la cuenta', async () => {
+    post.mockRejectedValueOnce(httpError(400));
+    render(withRouter(<AuthForm />));
+    fill('ana@exmaple.com', 'secreta');
+    expect(await screen.findByRole('button', { name: 'Crear cuenta nueva' })).toBeInTheDocument();
+    expect(screen.getByText('ana@exmaple.com')).toBeInTheDocument();
+    // Lo mismo tanto si el email existe como si no.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^No se ha podido entrar\. Revisa el email y la contraseña\.$/,
+    );
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('al corregir los datos retira la oferta de crear la cuenta', async () => {
+    post.mockRejectedValueOnce(httpError(400));
+    render(withRouter(<AuthForm />));
+    fill('ana@exmaple.com', 'secreta');
+    await screen.findByRole('button', { name: 'Crear cuenta nueva' });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ana@example.com' } });
+    expect(screen.queryByRole('button', { name: 'Crear cuenta nueva' })).toBeNull();
+  });
+
+  it('si se confirma, crea la cuenta con los mismos datos y un nombre sacado del email', async () => {
     post
       .mockRejectedValueOnce(httpError(400))
       .mockResolvedValueOnce({ data: { token: 'cuenta-nueva' } });
     render(withRouter(<AuthForm />));
     fill('ana.garcia@example.com', 'secreta');
+    fireEvent.click(await screen.findByRole('button', { name: 'Crear cuenta nueva' }));
     await waitFor(() => expect(login).toHaveBeenCalledWith('cuenta-nueva'));
     expect(post).toHaveBeenLastCalledWith('/auth/register', {
       email: 'ana.garcia@example.com',
@@ -101,10 +125,20 @@ describe('acceso único con email', () => {
     post.mockRejectedValueOnce(httpError(400)).mockRejectedValueOnce(httpError(400));
     render(withRouter(<AuthForm />));
     fill('ana@example.com', 'equivocada');
+    fireEvent.click(await screen.findByRole('button', { name: 'Crear cuenta nueva' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se ha podido entrar. Revisa el email y la contraseña.',
     );
     expect(login).not.toHaveBeenCalled();
+  });
+
+  it('no ofrece crear una cuenta con una contraseña de más de 72 bytes', async () => {
+    post.mockRejectedValueOnce(httpError(400));
+    render(withRouter(<AuthForm />));
+    fill('ana@example.com', 'ñ'.repeat(40));
+    expect(await screen.findByRole('alert')).toHaveTextContent('demasiado larga');
+    expect(screen.queryByRole('button', { name: 'Crear cuenta nueva' })).toBeNull();
   });
 
   it('con demasiados intentos no prueba a crear la cuenta', async () => {

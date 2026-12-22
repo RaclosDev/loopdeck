@@ -1,4 +1,3 @@
-import { noteSides } from '../lib/noteFields';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
@@ -6,31 +5,18 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
-import { marked } from 'marked';
-
 import { Note } from '../types';
-import { CheckCircle2 } from 'lucide-react';
+import QuizFinished from '../components/QuizFinished';
+import QuizQuestion from '../components/QuizQuestion';
 import { SelectMenu } from '@/components/ui/select-menu';
-import { sanitizeHtml } from '../lib/utils';
-
-function shuffleArray<T>(array: T[]): T[] {
-  const newArr = [...array];
-  for (let i = newArr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
-  }
-  return newArr;
-}
-
-interface QuizOption {
-  text: string;
-  html: string;
-  isCorrect: boolean;
-}
+import { createQuizOptions, type QuizOption } from '../utils/quizOptions';
+import { useUnsavedWork } from '../lib/reloadGuard';
+import { useReturnToDeck } from '../utils/returnToDeck';
 
 function StudyChunkedQuiz() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const returnToDeck = useReturnToDeck(deckId);
   const loadStudyData = useDeckStudyLoader();
 
   const [notes, setNotes] = useState<Note[]>([]);
@@ -43,12 +29,9 @@ function StudyChunkedQuiz() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [options, setOptions] = useState<QuizOption[]>([]);
   const [selectedOption, setSelectedOption] = useState<QuizOption | null>(null);
-
-  // Track scores for the current chunk
-  const [chunkScore, setChunkScore] = useState(0);
-
+  /** Acierto o fallo de cada pregunta por su posición: el bloque puede cambiar de tamaño a mitad. */
+  const [answers, setAnswers] = useState<Record<number, boolean>>({});
   const [isChunkFinished, setIsChunkFinished] = useState(false);
-  const [isFinished, setIsFinished] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -58,18 +41,23 @@ function StudyChunkedQuiz() {
         const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
         if (!d) {
           toast.error('Mazo no encontrado');
-          navigate('/');
+          navigate('/', { replace: true });
           return;
         }
         if (allNotes.length < 2) {
-          toast('Necesitas al menos 2 tarjetas para el modo Test');
-          navigate(`/hub/${deckId}`);
+          toast('Necesitas al menos 2 tarjetas para hacer un test');
+          navigate(`/hub/${deckId}`, { replace: true });
           return;
         }
 
-        // Progressive, so we DO NOT shuffle the main notes array. We keep it in order.
+        // Los bloques siguen el orden del mazo: aquí las notas no se barajan.
         setNotes(allNotes);
-        generateOptions(allNotes, 0);
+        setCurrentChunkStart(0);
+        setCurrentIndex(0);
+        setAnswers({});
+        setIsChunkFinished(false);
+        setOptions(createQuizOptions(allNotes, 0));
+        setSelectedOption(null);
       } catch {
         setLoadError(true);
       } finally {
@@ -79,73 +67,43 @@ function StudyChunkedQuiz() {
     loadData();
   }, [deckId, navigate, reloadKey, loadStudyData]);
 
-  const generateOptions = (allNotes: Note[], targetIndex: number) => {
-    const targetNote = allNotes[targetIndex];
-    if (!targetNote) return;
+  const chunkEnd = Math.min(currentChunkStart + chunkSize, notes.length);
+  const currentChunkLength = chunkEnd - currentChunkStart;
+  const isLastOfChunk = currentIndex + 1 >= chunkEnd;
+  const isLastChunk = chunkEnd >= notes.length;
+  // Entre bloques también: al recargar se volvería al primero.
+  useUnsavedWork(Object.keys(answers).length > 0 && !(isChunkFinished && isLastChunk));
 
-    const correctBack = noteSides(targetNote).back;
-
-    // Pick 3 random wrong answers
-    const otherNotes = allNotes.filter((_, idx) => idx !== targetIndex);
-    const shuffledOthers = shuffleArray(otherNotes);
-
-    // Take up to 3 wrong answers
-    const wrongAnswers = shuffledOthers.slice(0, 3).map((n) => noteSides(n).back);
-
-    // Combine and shuffle
-    const correctHtml = sanitizeHtml(marked.parse(correctBack) as string);
-    const wrongOptions = wrongAnswers.map((text) => ({
-      text,
-      html: sanitizeHtml(marked.parse(text) as string),
-      isCorrect: false,
-    }));
-    const allOptions = shuffleArray([
-      { text: correctBack, html: correctHtml, isCorrect: true },
-      ...wrongOptions,
-    ]);
-
-    setOptions(allOptions);
+  const showQuestion = (index: number) => {
+    setCurrentIndex(index);
+    setOptions(createQuizOptions(notes, index));
     setSelectedOption(null);
   };
 
   const handleOptionClick = (option: QuizOption) => {
     if (selectedOption !== null) return; // already answered
     setSelectedOption(option);
-
-    if (option.isCorrect) {
-      setChunkScore((prev) => prev + 1);
-    }
+    setAnswers((prev) => ({ ...prev, [currentIndex]: option.isCorrect }));
   };
 
   const handleNext = () => {
-    const nextIndex = currentIndex + 1;
-
-    if (nextIndex >= notes.length || nextIndex >= currentChunkStart + chunkSize) {
-      // Reached the end of the chunk OR end of the deck
-      setIsChunkFinished(true);
-      if (nextIndex >= notes.length) {
-        setIsFinished(true);
-      }
-    } else {
-      setCurrentIndex(nextIndex);
-      generateOptions(notes, nextIndex);
-    }
+    if (isLastOfChunk) setIsChunkFinished(true);
+    else showQuestion(currentIndex + 1);
   };
 
-  const handleRepeatChunk = () => {
-    setCurrentIndex(currentChunkStart);
-    setChunkScore(0);
+  const startChunk = (start: number) => {
+    setCurrentChunkStart(start);
+    setAnswers((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([index]) => Number(index) < start)),
+    );
     setIsChunkFinished(false);
-    generateOptions(notes, currentChunkStart);
+    showQuestion(start);
   };
 
-  const handleNextChunk = () => {
-    const nextStart = currentChunkStart + chunkSize;
-    setCurrentChunkStart(nextStart);
-    setCurrentIndex(nextStart);
-    setChunkScore(0);
-    setIsChunkFinished(false);
-    generateOptions(notes, nextStart);
+  /** Con un bloque más corto, la pregunta actual puede caer en un bloque posterior. */
+  const changeChunkSize = (size: number) => {
+    setChunkSize(size);
+    setCurrentChunkStart((start) => start + Math.floor((currentIndex - start) / size) * size);
   };
 
   if (loadError)
@@ -155,83 +113,41 @@ function StudyChunkedQuiz() {
     return <StudyLoading deckId={deckId} title="Test por bloques" />;
   }
 
-  // Current Chunk Length Calculation (in case it's the last chunk and it's smaller than chunkSize)
-  const currentChunkLength = Math.min(chunkSize, notes.length - currentChunkStart);
-
   if (isChunkFinished) {
+    const chunkScore = Object.entries(answers).filter(
+      ([index, right]) => right && Number(index) >= currentChunkStart && Number(index) < chunkEnd,
+    ).length;
     return (
-      <div
-        className="study-container"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '20px',
-        }}
+      <QuizFinished
+        title={isLastChunk ? '¡Mazo completado!' : '¡Bloque completado!'}
+        actions={
+          <>
+            <button className="btn btn-secondary" onClick={() => startChunk(currentChunkStart)}>
+              {currentChunkLength === 1 ? 'Repetir esta' : `Repetir estas ${currentChunkLength}`}
+            </button>
+            {isLastChunk ? (
+              <button className="btn btn-primary" onClick={returnToDeck}>
+                Volver al mazo
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={() => startChunk(chunkEnd)}>
+                Siguiente bloque
+              </button>
+            )}
+          </>
+        }
       >
-        <div className="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500 mb-4">
-          <CheckCircle2 className="w-8 h-8" />
-        </div>
-        <h2 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem', textAlign: 'center' }}>
-          {isFinished ? '¡Mazo completado!' : '¡Bloque completado!'}
-        </h2>
-
-        <p
-          style={{
-            color: 'var(--text-muted)',
-            fontSize: '1.2rem',
-            marginBottom: '2rem',
-            textAlign: 'center',
-          }}
-        >
-          Aciertos en este bloque:{' '}
-          <strong style={{ color: 'var(--accent-primary)' }}>{chunkScore}</strong> de{' '}
-          {currentChunkLength}
-        </p>
-
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button
-            className="icon-btn"
-            onClick={handleRepeatChunk}
-            style={{ padding: '1rem 2rem', fontSize: '1.1rem' }}
-          >
-            Repetir estas {currentChunkLength}
-          </button>
-
-          {isFinished ? (
-            <button
-              className="btn btn-primary"
-              onClick={() => navigate(`/hub/${deckId}`)}
-              style={{ padding: '1rem 2rem', fontSize: '1.1rem' }}
-            >
-              Volver al centro
-            </button>
-          ) : (
-            <button
-              className="btn btn-primary"
-              onClick={handleNextChunk}
-              style={{ padding: '1rem 2rem', fontSize: '1.1rem' }}
-            >
-              Siguiente Bloque
-            </button>
-          )}
-        </div>
-      </div>
+        Aciertos en este bloque: <strong>{chunkScore}</strong> de {currentChunkLength}
+      </QuizFinished>
     );
   }
-
-  const currentNote = notes[currentIndex];
-  const questionHtml = sanitizeHtml(
-    marked.parse(currentNote ? noteSides(currentNote).front : '') as string,
-  );
 
   return (
     <div className="study-container">
       <StudyBar
         deckId={deckId}
         title="Test por bloques"
-        onBack={() => navigate(`/hub/${deckId}`)}
+        onBack={returnToDeck}
         end={
           <StudyCount
             current={currentIndex - currentChunkStart + 1}
@@ -248,7 +164,7 @@ function StudyChunkedQuiz() {
               variant="pill"
               aria-label="Tamaño del bloque"
               value={String(chunkSize)}
-              onChange={(value) => setChunkSize(parseInt(value, 10))}
+              onChange={(value) => changeChunkSize(parseInt(value, 10))}
               options={['5', '10', '20', '50'].map((size) => ({ value: size, label: size }))}
             />
           </div>
@@ -258,106 +174,16 @@ function StudyChunkedQuiz() {
           </span>
         </div>
       </div>
-
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          width: '100%',
-          maxWidth: '800px',
-          margin: '0 auto',
-          padding: '0 20px',
-          paddingTop: '20px',
-        }}
-      >
-        {/* Question Card */}
-        <div
-          className="card"
-          style={{ width: '100%', padding: '2rem', marginBottom: '2rem', textAlign: 'center' }}
-        >
-          <div
-            style={{
-              fontSize: '0.8rem',
-              color: 'var(--text-muted)',
-              marginBottom: '1rem',
-              fontWeight: 600,
-              letterSpacing: '1px',
-            }}
-          >
-            PREGUNTA
-          </div>
-          <div
-            className="flashcard-content"
-            style={{ fontSize: '1.2rem' }}
-            dangerouslySetInnerHTML={{ __html: questionHtml }}
-          />
-        </div>
-
-        {/* Options Grid */}
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {options.map((option, idx) => {
-            let bgColor = 'var(--bg-glass-strong)';
-            let borderColor = 'var(--border-subtle)';
-            let textColor = 'var(--text-primary)';
-
-            if (selectedOption !== null) {
-              if (option.isCorrect) {
-                bgColor = 'var(--color-success-bg)';
-                borderColor = 'var(--color-success)';
-              } else if (selectedOption === option && !option.isCorrect) {
-                bgColor = 'var(--color-danger-bg)';
-                borderColor = 'var(--color-danger)';
-              }
-            }
-
-            return (
-              <button
-                key={idx}
-                className="quiz-option-btn"
-                style={{
-                  background: bgColor,
-                  border: `1px solid ${borderColor}`,
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '1.2rem',
-                  textAlign: 'left',
-                  color: textColor,
-                  cursor: selectedOption === null ? 'pointer' : 'default',
-                  transition: 'all 0.2s',
-                  opacity:
-                    selectedOption !== null && !option.isCorrect && selectedOption !== option
-                      ? 0.4
-                      : 1,
-                }}
-                onClick={() => handleOptionClick(option)}
-                disabled={selectedOption !== null}
-              >
-                <div
-                  className="flashcard-content"
-                  style={{ fontSize: '1rem', margin: 0 }}
-                  dangerouslySetInnerHTML={{ __html: option.html }}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Next Button */}
-        {selectedOption !== null && (
-          <div style={{ marginTop: '2rem', animation: 'fadeIn 0.3s' }}>
-            <button
-              className="btn btn-primary"
-              onClick={handleNext}
-              style={{ padding: '0.8rem 3rem', fontSize: '1.1rem' }}
-            >
-              {currentIndex + 1 >= currentChunkStart + chunkSize || currentIndex + 1 >= notes.length
-                ? 'Finalizar Bloque'
-                : 'Siguiente'}
-            </button>
-          </div>
-        )}
-      </div>
+      {notes[currentIndex] && (
+        <QuizQuestion
+          note={notes[currentIndex]}
+          options={options}
+          selected={selectedOption}
+          onSelect={handleOptionClick}
+          nextLabel={isLastOfChunk ? 'Finalizar bloque' : 'Siguiente'}
+          onNext={handleNext}
+        />
+      )}
     </div>
   );
 }

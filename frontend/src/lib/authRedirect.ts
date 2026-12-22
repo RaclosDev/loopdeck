@@ -10,6 +10,10 @@ export const AUTH_PATHS = {
   reset: '/reset-password',
 } as const;
 
+/** Pantallas que se ven sin sesión: la portada, el acceso y los textos legales. */
+export const isPublicPath = (path: string) =>
+  ['/', PRIVACY_PATH, TERMS_PATH, ...Object.values(AUTH_PATHS)].includes(path);
+
 const isAuthPath = (path: string) =>
   Object.values(AUTH_PATHS).some((p) => path === p || path.startsWith(`${p}?`));
 

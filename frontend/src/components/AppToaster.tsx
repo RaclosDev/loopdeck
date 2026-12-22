@@ -16,43 +16,48 @@ const ICONS: Record<ToastType, LucideIcon> = {
  */
 export default function AppToaster() {
   return (
-    <Toaster
-      position="top-center"
-      gutter={8}
-      containerStyle={{ top: 70, left: 12, right: 12 }}
-      toastOptions={{
-        duration: 3000,
-        className: 'app-toast',
-        // ToastBar pone sus estilos en línea: solo así se sustituyen.
-        style: {
-          background: 'var(--toast-bg)',
-          color: 'var(--toast-ink)',
-          border: '1px solid var(--toast-rule)',
-          borderRadius: '12px',
-          padding: '12px 16px',
-          maxWidth: 'min(400px, 100%)',
-          boxShadow: 'var(--toast-shadow)',
-          fontSize: '14px',
-          fontWeight: 500,
-          lineHeight: 1.45,
-        },
-      }}
-    >
-      {(t) => (
-        <ToastBar toast={t}>
-          {({ message }) => {
-            const Icon = ICONS[t.type];
-            return (
-              <>
-                <span className={`app-toast-icon is-${t.type}`} aria-hidden="true">
-                  {typeof t.icon === 'string' ? t.icon : <Icon size={18} strokeWidth={2} />}
-                </span>
-                {message}
-              </>
-            );
-          }}
-        </ToastBar>
-      )}
-    </Toaster>
+    // `aria-live="off"`: Radix oculta a los lectores todo lo que queda fuera de un diálogo menos lo
+    // que lleva aria-live. Así los avisos se siguen anunciando con un diálogo abierto.
+    <div aria-live="off">
+      <Toaster
+        position="top-center"
+        gutter={8}
+        // Por encima de los diálogos (z-index 99999 en ui/dialog.tsx).
+        containerStyle={{ top: 70, left: 12, right: 12, zIndex: 100000 }}
+        toastOptions={{
+          duration: 3000,
+          className: 'app-toast',
+          // ToastBar pone sus estilos en línea: solo así se sustituyen.
+          style: {
+            background: 'var(--toast-bg)',
+            color: 'var(--toast-ink)',
+            border: '1px solid var(--toast-rule)',
+            borderRadius: '12px',
+            padding: '12px 16px',
+            maxWidth: 'min(400px, 100%)',
+            boxShadow: 'var(--toast-shadow)',
+            fontSize: '14px',
+            fontWeight: 500,
+            lineHeight: 1.45,
+          },
+        }}
+      >
+        {(t) => (
+          <ToastBar toast={t}>
+            {({ message }) => {
+              const Icon = ICONS[t.type];
+              return (
+                <>
+                  <span className={`app-toast-icon is-${t.type}`} aria-hidden="true">
+                    {typeof t.icon === 'string' ? t.icon : <Icon size={18} strokeWidth={2} />}
+                  </span>
+                  {message}
+                </>
+              );
+            }}
+          </ToastBar>
+        )}
+      </Toaster>
+    </div>
   );
 }

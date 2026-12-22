@@ -11,6 +11,7 @@ import ReviewTrip from './landing/ReviewTrip';
 import ScrollArrow from './landing/ScrollArrow';
 import TypedTerm from './landing/TypedTerm';
 import { motionStyle } from './landing/motion';
+import { usePageMeta } from '../utils/pageMeta';
 import './landing/family.css';
 import './landing.css';
 import './landing-muro.css';
@@ -80,6 +81,7 @@ function Tiles({ items, mini = false }: { items: string[][]; mini?: boolean }) {
 export default function LandingPage() {
   // Los enlaces al acceso lo abren encima de la portada, que sigue montada debajo.
   const authState = useAuthLinkState();
+  usePageMeta({ path: '/' });
   return (
     <div className="landing-page ld-page ld-muro fam">
       <PublicHeader />

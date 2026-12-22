@@ -1,6 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import FlashCard from './FlashCard';
+import useStore from '../store/useStore';
 
 describe('FlashCard Component', () => {
   it('exposes only the visible side to assistive technology', () => {
@@ -120,5 +121,64 @@ describe('FlashCard Component', () => {
     fireEvent.click(button);
     expect(onFlip).not.toHaveBeenCalled();
     expect(screen.getByText('Answer').closest('[aria-hidden="true"]')).toBeNull();
+  });
+});
+
+describe('changing cards', () => {
+  const card = (front: string, back: string, isFlipped: boolean) => (
+    <FlashCard front={front} back={back} isFlipped={isFlipped} onFlip={() => {}} cardState="new" />
+  );
+  const faceOf = (text: string) => screen.getByText(text).closest<HTMLElement>('.flashcard-face')!;
+
+  it('never reuses the faces that are still turning for the next card', () => {
+    const { rerender } = render(card('Uno', 'Respuesta uno', true));
+    const turning = [faceOf('Uno'), faceOf('Respuesta uno')];
+    rerender(card('Dos', 'Respuesta dos', false));
+    // Un elemento recién creado no hace la transición: aparece ya del derecho.
+    expect(turning).not.toContain(faceOf('Dos'));
+    expect(turning).not.toContain(faceOf('Respuesta dos'));
+    expect(faceOf('Respuesta dos').style.visibility).toBe('hidden');
+  });
+
+  it('keeps the same faces while one card turns, so the flip is animated', () => {
+    const { rerender } = render(card('Uno', 'Respuesta uno', false));
+    const front = faceOf('Uno');
+    rerender(card('Uno', 'Respuesta uno', true));
+    expect(faceOf('Uno')).toBe(front);
+    expect(faceOf('Respuesta uno').style.visibility).toBe('visible');
+  });
+
+  it('follows the 3D animation setting', () => {
+    const { rerender } = render(card('Uno', 'Respuesta uno', false));
+    expect(faceOf('Uno')).not.toHaveClass('is-still');
+    act(() => useStore.getState().updateSettings({ animationsEnabled: false }));
+    rerender(card('Uno', 'Respuesta uno', true));
+    expect(faceOf('Uno')).toHaveClass('is-still');
+    expect(faceOf('Respuesta uno')).toHaveClass('is-still');
+    act(() => useStore.getState().updateSettings({ animationsEnabled: true }));
+  });
+
+  it('takes the lost focus to the visible side so it is read, but never steals it', () => {
+    const { rerender } = render(
+      <>
+        {card('Uno', 'Respuesta uno', false)}
+        <button type="button">Fuera</button>
+      </>,
+    );
+    rerender(
+      <>
+        {card('Uno', 'Respuesta uno', true)}
+        <button type="button">Fuera</button>
+      </>,
+    );
+    expect(faceOf('Respuesta uno')).toHaveFocus();
+    screen.getByRole('button', { name: 'Fuera' }).focus();
+    rerender(
+      <>
+        {card('Dos', 'Respuesta dos', false)}
+        <button type="button">Fuera</button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Fuera' })).toHaveFocus();
   });
 });

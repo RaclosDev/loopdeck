@@ -9,6 +9,7 @@ import StudyExplore from './StudyExplore';
 import StudyQuiz from './StudyQuiz';
 import StudyChunkedQuiz from './StudyChunkedQuiz';
 import StudyTutor from './StudyTutor';
+import { requestReload } from '../lib/reloadGuard';
 import type { Note } from '../types';
 
 vi.mock('../services/api', () => ({
@@ -137,5 +138,57 @@ describe('tutor cancellation', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
     expect(await screen.findByText(/hubo un error al conectar/)).toBeTruthy();
+  });
+});
+
+describe('tutor conversation', () => {
+  it('holds back a new version of the app until the screen is left', async () => {
+    vi.mocked(notesApi.getByDeck).mockResolvedValue([basic]);
+    vi.mocked(aiApi.chat).mockResolvedValue({ response: 'Vale' });
+    const { unmount } = open(<StudyTutor />);
+    fireEvent.change(await screen.findByLabelText('Pregunta al tutor IA'), {
+      target: { value: 'Hola' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await screen.findByText('Vale');
+    const reload = vi.fn();
+    requestReload(reload);
+    expect(reload).not.toHaveBeenCalled();
+    unmount();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('explore mode', () => {
+  it('changes card and side at once, without showing the next answer', async () => {
+    vi.mocked(notesApi.getByDeck).mockResolvedValue([
+      note('a', 'basic', { front: 'Frente A', back: 'Dorso A' }),
+      note('b', 'basic', { front: 'Frente B', back: 'Dorso B' }),
+    ]);
+    open(<StudyExplore />);
+    await screen.findByText('Frente B');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltear tarjeta' }));
+    expect(screen.getByText('Dorso B').closest('[aria-hidden="true"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tarjeta siguiente' }));
+    expect(screen.queryByText('Dorso B')).toBeNull();
+    expect(screen.getByText('Dorso A').closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByText('Frente A').closest('[aria-hidden="true"]')).toBeNull();
+  });
+});
+
+describe('tutor conversation', () => {
+  it('is a live log that says who speaks and lets the user keep writing', async () => {
+    vi.mocked(notesApi.getByDeck).mockResolvedValue([basic]);
+    let reply: (value: { response: string }) => void = () => {};
+    vi.mocked(aiApi.chat).mockReturnValue(new Promise((resolve) => (reply = resolve)));
+    open(<StudyTutor />);
+    const log = await screen.findByRole('log', { name: 'Conversación con el tutor' });
+    const input = screen.getByLabelText('Pregunta al tutor IA') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Una duda' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(input.disabled).toBe(false);
+    reply({ response: 'Una respuesta' });
+    await waitFor(() => expect(log).toHaveTextContent('Tú: Una duda'));
+    await waitFor(() => expect(log).toHaveTextContent('Tutor: Una respuesta'));
   });
 });

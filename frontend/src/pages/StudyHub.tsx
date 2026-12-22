@@ -18,10 +18,17 @@ import {
   FileText,
 } from 'lucide-react';
 import { useDecks, useDeckStats } from '../hooks/useDecks';
+import { useReturnTo } from '../hooks/useReturnTo';
+import { errorMessage } from '../lib/errorMessage';
+
+/** «1 tarjeta», «1.200 tarjetas». */
+const countOf = (count: number, noun: string) =>
+  `${count.toLocaleString('es-ES')} ${noun}${count === 1 ? '' : 's'}`;
 
 function StudyHub() {
   const { deckId } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
+  const returnTo = useReturnTo();
 
   const {
     data: decks = [],
@@ -49,12 +56,13 @@ function StudyHub() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const stats = !errorStats ? allStats[deckId || ''] : undefined;
+  const pending = stats ? pendingCards(stats) : 0;
   const hasDocument = docInfo?.hasDocument || false;
 
   useEffect(() => {
     if (!loadingDecks && !errorDecks && !deck) {
       toast.error('Mazo no encontrado');
-      navigate('/');
+      navigate('/', { replace: true });
     }
   }, [loadingDecks, errorDecks, deck, navigate]);
 
@@ -75,7 +83,7 @@ function StudyHub() {
       queryClient.setQueryData(['deckDoc', deckId], { hasDocument: true });
       toast.success('Documento vinculado correctamente');
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Error cargando datos');
+      toast.error(errorMessage(err, 'No se ha podido subir el documento.'));
     } finally {
       setUploadingDoc(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -130,7 +138,16 @@ function StudyHub() {
 
   return (
     <div className="fade-in study-canvas-page">
-      <Link className="canvas-back" to="/">
+      <Link
+        className="canvas-back"
+        to="/"
+        onClick={(event) => {
+          // Un clic normal retrocede; abrir en otra pestaña sigue siendo un enlace.
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          returnTo('/');
+        }}
+      >
         <ArrowLeft size={17} aria-hidden="true" /> Mis mazos
       </Link>
       <header className="canvas-heading">
@@ -146,10 +163,18 @@ function StudyHub() {
       <section className="paper-sheet deck-study-summary" aria-label="Estado del mazo">
         <div className="deck-study-summary-heading">
           <div>
-            <h2>{stats?.totalCount === 0 ? 'Tu mazo está vacío' : 'Listo para repasar'}</h2>
+            <h2>
+              {!stats
+                ? 'Estado del mazo'
+                : stats.totalCount === 0
+                  ? 'Tu mazo está vacío'
+                  : pending === 0
+                    ? 'Nada pendiente ahora'
+                    : 'Listo para repasar'}
+            </h2>
             <p>
               {stats
-                ? `${stats.totalCount.toLocaleString('es-ES')} tarjetas en este mazo`
+                ? `${countOf(stats.totalCount, 'tarjeta')} en este mazo`
                 : loadingStats || loadingDecks
                   ? 'Cargando recuentos…'
                   : 'Recuentos no disponibles'}
@@ -159,9 +184,9 @@ function StudyHub() {
             <span className="ink-status">
               {stats.totalCount === 0
                 ? 'Sin tarjetas'
-                : pendingCards(stats) === 0
+                : pending === 0
                   ? 'Al día'
-                  : `${pendingCards(stats).toLocaleString('es-ES')} pendientes`}
+                  : countOf(pending, 'pendiente')}
             </span>
           )}
         </div>
@@ -171,7 +196,7 @@ function StudyHub() {
           <span>Apuntes del mazo</span>
           {hasDocument ? (
             <button className="sheet-action" onClick={() => setShowDocModal(true)}>
-              Ver Documento Original
+              Ver documento original
             </button>
           ) : (
             <button
@@ -216,11 +241,7 @@ function StudyHub() {
                 <p>Responde las tarjetas pendientes y programa tu siguiente repaso.</p>
               </div>
               <span className="method-link-label">
-                {stats
-                  ? pendingCards(stats) > 0
-                    ? `Repasar ${pendingCards(stats).toLocaleString('es-ES')} tarjetas`
-                    : 'Abrir repaso'
-                  : 'Abrir repaso'}
+                {pending > 0 ? `Repasar ${countOf(pending, 'tarjeta')}` : 'Abrir repaso'}
                 <ArrowUpRight size={20} aria-hidden="true" />
               </span>
             </Link>
