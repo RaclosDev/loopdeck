@@ -14,7 +14,7 @@ import Templates from './Templates';
 
 vi.mock('../services/api', () => ({
   decksApi: { getAll: vi.fn(), getStats: vi.fn(), create: vi.fn() },
-  notesApi: { getByDeck: vi.fn(), getPage: vi.fn(), getTags: vi.fn(), update: vi.fn() },
+  notesApi: { getStudyChunk: vi.fn(), getPage: vi.fn(), getTags: vi.fn(), update: vi.fn() },
   templatesApi: { getAll: vi.fn() },
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
@@ -70,7 +70,7 @@ afterEach(() => {
 it.each([
   ['/browser', () => vi.mocked(notesApi.getPage), 'No se han podido cargar las tarjetas del mazo'],
   ['/templates', () => vi.mocked(templatesApi.getAll), 'No se han podido cargar las plantillas'],
-  ['/hub/deck/guide', () => vi.mocked(notesApi.getByDeck), 'No se ha podido cargar el estudio'],
+  ['/hub/deck/guide', () => vi.mocked(notesApi.getStudyChunk), 'No se ha podido cargar el estudio'],
 ])(
   '%s without network or copy shows an error to retry, not an empty list',
   async (path, api, text) => {
@@ -81,7 +81,10 @@ it.each([
     expect(screen.queryByText(/^0 notas|No se encontraron|No hay plantillas/)).toBeNull();
     setOnline(true);
     api().mockResolvedValue(
-      (path === '/browser' ? { items: [{ note, state: 'new' }], total: 1 } : []) as never,
+      ({
+        '/browser': { items: [{ note, state: 'new' }], total: 1 },
+        '/hub/deck/guide': { notes: [note], total: 1, next: null },
+      }[path] ?? []) as never,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(screen.queryByText(text)).toBeNull());

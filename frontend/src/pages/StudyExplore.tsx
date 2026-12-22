@@ -2,58 +2,37 @@ import { noteSides } from '../lib/noteFields';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
-import toast from 'react-hot-toast';
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { marked } from 'marked';
-import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
-import { Deck, Note } from '../types';
+import { useStudyNotes } from '../hooks/useStudyNotes';
+import StudyMore from '../components/StudyMore';
 import FlashCard from '../components/FlashCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sanitizeHtml } from '../lib/utils';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
 function StudyExplore() {
-  const { deckId } = useParams<{ deckId: string }>();
-  const navigate = useNavigate();
-  const loadStudyData = useDeckStudyLoader();
+  const { deckId = '' } = useParams<{ deckId: string }>();
   const returnToDeck = useReturnToDeck(deckId);
 
-  const [deck, setDeck] = useState<Deck | null>(null);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [place, setPlace] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
-
-  useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
-        if (!d) {
-          toast.error('Mazo no encontrado');
-          navigate('/', { replace: true });
-          return;
-        }
-        setDeck(d);
-        setNotes(allNotes.reverse());
-      } catch {
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, [deckId, navigate, reloadKey, loadStudyData]);
+  const study = useStudyNotes(deckId, 'oldest', { position: place });
+  const { deck, notes, total, hasMore } = study;
+  // Si entre tramos se han borrado tarjetas, la última puede haber quedado antes.
+  const currentIndex = hasMore ? place : Math.min(place, Math.max(notes.length - 1, 0));
 
   // La cara y la tarjeta cambian a la vez: la nueva entra ya por el frente, sin enseñar su dorso.
-  const move = (step: number) => {
+  // Con el mazo entero se da la vuelta por los dos extremos; si faltan tramos, no hay a qué última ir y
+  // detrás de la última cargada se espera a la siguiente.
+  const canGoBack = currentIndex > 0 || !hasMore;
+  const canGoOn = currentIndex < notes.length;
+  const move = (step: 1 | -1) => {
+    if (step > 0 ? !canGoOn : !canGoBack) return;
     setIsFlipped(false);
-    setCurrentIndex((prev) => (prev + step + notes.length) % notes.length);
+    const target = currentIndex + step;
+    setPlace(hasMore ? target : (target + notes.length) % notes.length);
   };
   const handleNext = () => move(1);
   const handlePrev = () => move(-1);
@@ -79,7 +58,7 @@ function StudyExplore() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [notes.length]);
+  });
 
   const currentNote = notes[currentIndex];
   const sides = useMemo(
@@ -89,14 +68,13 @@ function StudyExplore() {
   const frontHtml = useMemo(() => sanitizeHtml(marked.parse(sides.front) as string), [sides.front]);
   const backHtml = useMemo(() => sanitizeHtml(marked.parse(sides.back) as string), [sides.back]);
 
-  if (loadError)
-    return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
+  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
 
-  if (loading) {
+  if (!deck) {
     return <StudyLoading deckId={deckId} title="Modo paseo" />;
   }
 
-  if (!deck || notes.length === 0) {
+  if (notes.length === 0) {
     return (
       <div
         className="study-container"
@@ -119,10 +97,10 @@ function StudyExplore() {
     <div className="study-container">
       <StudyBar
         deckId={deckId}
-        deckName={deck?.name}
+        deckName={deck.name}
         title="Modo paseo"
         onBack={returnToDeck}
-        end={<StudyCount current={currentIndex + 1} total={notes.length} />}
+        end={<StudyCount current={currentIndex + 1} total={total} />}
       />
 
       <div className="explore-stage">
@@ -130,24 +108,30 @@ function StudyExplore() {
           <button
             className="icon-btn icon-btn--round"
             onClick={handlePrev}
+            disabled={!canGoBack}
             aria-label="Tarjeta anterior"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
 
           <div>
-            <FlashCard
-              front={frontHtml}
-              back={backHtml}
-              isFlipped={isFlipped}
-              onFlip={() => setIsFlipped(!isFlipped)}
-              cardState="new"
-            />
+            {currentNote ? (
+              <FlashCard
+                front={frontHtml}
+                back={backHtml}
+                isFlipped={isFlipped}
+                onFlip={() => setIsFlipped(!isFlipped)}
+                cardState="new"
+              />
+            ) : (
+              <StudyMore failed={study.moreFailed} onRetry={() => void study.loadMore()} />
+            )}
           </div>
 
           <button
             className="icon-btn icon-btn--round"
             onClick={handleNext}
+            disabled={!canGoOn}
             aria-label="Tarjeta siguiente"
           >
             <ChevronRight className="w-5 h-5" />

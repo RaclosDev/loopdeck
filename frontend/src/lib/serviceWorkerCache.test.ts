@@ -150,6 +150,23 @@ describe('nothing old is taken as good after writing', () => {
     expect(saved()).toEqual(['/api/decks', '/api/decks/d/notes']);
   });
 
+  it('drops every chunk of the study notes when the content changes, but not after a review', async () => {
+    const chunks = [
+      ['api-cache', '/api/decks/d/study-notes?offset=0'],
+      ['api-cache-tramos', '/api/decks/d/study-notes?offset=200'],
+    ];
+    for (const [name, path] of chunks) {
+      expect(route(path)!.handler.cacheName).toBe(name);
+      await openCache(name).put(path, new Response('antiguo'));
+    }
+    expect(route('/api/decks/d/study-notes?offset=0&seed=x')).toBeUndefined();
+    fetchMock.mockResolvedValue(new Response('{}'));
+    await route('/api/cards/c/review', 'POST')!.run();
+    expect(chunks.map(([name]) => stores.get(name)!.size)).toEqual([1, 1]);
+    await route('/api/notes/n', 'PUT')!.run();
+    expect(chunks.map(([name]) => stores.get(name)!.size)).toEqual([0, 0]);
+  });
+
   it('also when the answer is lost: the server may have saved it', async () => {
     await fill();
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));

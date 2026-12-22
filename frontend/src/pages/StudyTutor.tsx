@@ -1,16 +1,16 @@
-import { limitTutorContext } from '../lib/tutorContext';
+import { limitTutorContext, MAX_TUTOR_CONTEXT } from '../lib/tutorContext';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar } from '../components/StudyBar';
 import { noteSides } from '../lib/noteFields';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
-import { useState, useEffect, useRef, FormEvent } from 'react';
+import { useState, useEffect, useMemo, useRef, FormEvent } from 'react';
 import { isCancel } from 'axios';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { aiApi } from '../services/api';
-import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
+import { useStudyNotes } from '../hooks/useStudyNotes';
 import { marked } from 'marked';
-import { Deck } from '../types';
+import type { StudyNote } from '../types';
 import { htmlToText, sanitizeHtml } from '../lib/utils';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
@@ -20,17 +20,35 @@ interface Message {
   text: string;
 }
 
-function StudyTutor() {
-  const { deckId } = useParams<{ deckId: string }>();
-  const navigate = useNavigate();
-  const returnToDeck = useReturnToDeck(deckId);
-  const loadStudyData = useDeckStudyLoader();
+const noteContext = (note: StudyNote) => {
+  const sides = noteSides(note);
+  return `Pregunta: ${htmlToText(sides.front)}\nRespuesta: ${htmlToText(sides.back)}\n\n`;
+};
+const deckContext = (name: string, notes: StudyNote[]) =>
+  `Mazo: ${name}\n\n${notes.map(noteContext).join('')}`;
 
-  const [, setDeck] = useState<Deck | null>(null);
-  const [contextString, setContextString] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+/** Con muchas fotos y poco texto, el contexto no se llenaría nunca y se bajaría el mazo entero. */
+const MAX_CHUNKS = 5;
+/** Si ya no cabe más en lo que se le puede mandar a la IA. */
+const fillsContext = (notes: StudyNote[], chunks: number) =>
+  chunks >= MAX_CHUNKS ||
+  notes.reduce((length, note) => length + noteContext(note).length, 0) >= MAX_TUTOR_CONTEXT;
+
+function StudyTutor() {
+  const { deckId = '' } = useParams<{ deckId: string }>();
+  const returnToDeck = useReturnToDeck(deckId);
+  const study = useStudyNotes(deckId, 'oldest', { enough: fillsContext });
+  const { deck, notes, chunks, hasMore } = study;
+  const filled = useMemo(() => fillsContext(notes, chunks), [notes, chunks]);
+  // Si falla un tramo que no es el primero, el tutor trabaja con las tarjetas que ya tiene. Una vez
+  // abierto, lo que llegue después solo amplía el contexto.
+  const [open, setOpen] = useState(false);
+  const ready = !!deck && (open || !hasMore || filled || study.moreFailed);
+  useEffect(() => setOpen(ready), [ready]);
+  const contextString = useMemo(
+    () => (deck ? limitTutorContext(deckContext(deck.name, notes), hasMore) : ''),
+    [deck, notes, hasMore],
+  );
 
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -47,39 +65,6 @@ function StudyTutor() {
 
   // Al salir de la pantalla no queda una consulta a la IA esperando una respuesta que nadie verá.
   useEffect(() => () => pendingChat.current?.abort(), []);
-
-  useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
-        if (!d) {
-          toast.error('Mazo no encontrado');
-          navigate('/', { replace: true });
-          return;
-        }
-        setDeck(d);
-
-        // Build the context string
-        let context = `Mazo: ${d.name}\n\n`;
-        [...allNotes].reverse().forEach((n) => {
-          const sides = noteSides(n);
-          const front = htmlToText(sides.front);
-          const back = htmlToText(sides.back);
-          context += `Pregunta: ${front}\nRespuesta: ${back}\n\n`;
-        });
-
-        // El backend rechaza más de 50.000 caracteres: el recorte cuenta también el aviso final.
-        setContextString(limitTutorContext(context));
-      } catch {
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, [deckId, navigate, reloadKey, loadStudyData]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -121,10 +106,9 @@ function StudyTutor() {
 
   const handleCancel = () => pendingChat.current?.abort();
 
-  if (loadError)
-    return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
+  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
 
-  if (loading) {
+  if (!ready) {
     return <StudyLoading deckId={deckId} title="Tutor IA" shape="chat" />;
   }
 

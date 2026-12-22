@@ -20,4 +20,12 @@ describe('limitTutorContext', () => {
     expect(limited.length).toBeLessThanOrEqual(MAX_TUTOR_CONTEXT);
     expect(limited).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
   });
+
+  it('says that the deck has more cards than the ones it was given', () => {
+    expect(limitTutorContext('Pregunta', true)).toMatch(/^Pregunta.*truncado/);
+    for (const size of [MAX_TUTOR_CONTEXT - 1, MAX_TUTOR_CONTEXT, MAX_TUTOR_CONTEXT + 1])
+      expect(limitTutorContext('x'.repeat(size), true).length).toBeLessThanOrEqual(
+        MAX_TUTOR_CONTEXT,
+      );
+  });
 });

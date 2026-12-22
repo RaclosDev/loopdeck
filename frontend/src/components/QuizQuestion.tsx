@@ -2,15 +2,17 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Check, X } from 'lucide-react';
 import { noteSides } from '../lib/noteFields';
 import { readableText, renderSide, type QuizOption } from '../utils/quizOptions';
-import type { Note } from '../types';
+import type { StudyNote } from '../types';
 
 interface QuizQuestionProps {
-  note: Note;
+  note: StudyNote;
   options: QuizOption[];
   selected: QuizOption | null;
   onSelect: (option: QuizOption) => void;
   nextLabel: string;
   onNext: () => void;
+  /** Lleva el foco a la pregunta al aparecer, si sustituye a algo que lo tenía. */
+  takeFocus?: boolean;
 }
 
 /**
@@ -25,10 +27,11 @@ export default function QuizQuestion({
   onSelect,
   nextLabel,
   onNext,
+  takeFocus = false,
 }: QuizQuestionProps) {
   const questionRef = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
-  const shownOptions = useRef(options);
+  const shownOptions = useRef(takeFocus ? null : options);
   const questionHtml = useMemo(() => renderSide(noteSides(note).front), [note]);
   const answered = selected !== null;
 

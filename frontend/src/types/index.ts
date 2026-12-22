@@ -110,6 +110,16 @@ export interface PreparedStudy {
   validForMs: number;
 }
 
+/** Lo que los modos de estudio necesitan de una nota. */
+export type StudyNote = Pick<Note, 'id' | 'noteType' | 'fieldsJson' | 'tags'>;
+
+/** Un tramo de las notas de un mazo; `next` es el principio del siguiente o nulo si no hay más. */
+export interface StudyNotesChunk {
+  notes: StudyNote[];
+  total: number;
+  next: number | null;
+}
+
 export interface NotePage {
   items: { note: Note; state: string }[];
   total: number;
