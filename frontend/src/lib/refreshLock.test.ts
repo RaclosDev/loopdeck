@@ -38,6 +38,12 @@ describe('refreshAcrossTabs', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('does not reuse one that is about to expire', async () => {
+    localStorage.setItem('loopdeck_jwt_token', jwt(Math.floor(Date.now() / 1000) + 2));
+    const refresh = vi.fn().mockResolvedValue(FRESH);
+    await expect(refreshAcrossTabs(EXPIRED, refresh)).resolves.toBe(FRESH);
+  });
+
   it('ignores a malformed stored token', async () => {
     localStorage.setItem('loopdeck_jwt_token', 'basura');
     const refresh = vi.fn().mockResolvedValue(FRESH);

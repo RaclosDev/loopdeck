@@ -182,3 +182,18 @@ describe('changing cards', () => {
     expect(screen.getByRole('button', { name: 'Fuera' })).toHaveFocus();
   });
 });
+
+it('sanitizes both sides', () => {
+  const hostile = '<img src="/x.png" onerror="x()"><script>x()</script>';
+  const { container } = render(
+    <FlashCard
+      front={hostile}
+      back={hostile}
+      isFlipped={false}
+      onFlip={() => {}}
+      cardState="new"
+    />,
+  );
+  expect(container.querySelectorAll('img')).toHaveLength(2);
+  expect(container.querySelector('script, [onerror]')).toBeNull();
+});

@@ -4,6 +4,14 @@ import { decksApi } from '../services/api';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 
+/** Un documento ajeno puede traer enlaces que ejecutan código: solo quedan los de la web, correo y notas. */
+function keepSafeLinks(container: HTMLElement) {
+  container.querySelectorAll('a[href]').forEach((link) => {
+    if (!/^(https?:|mailto:|#)/i.test(link.getAttribute('href') ?? ''))
+      link.removeAttribute('href');
+  });
+}
+
 interface DocxViewerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -35,7 +43,10 @@ function DocxViewerModal({ isOpen, onClose, deckId }: DocxViewerModalProps) {
             ignoreFonts: false,
             breakPages: true,
             useBase64URL: true,
+            // HTML incrustado en el documento: iría a un marco con los permisos de la app.
+            renderAltChunks: false,
           });
+          keepSafeLinks(containerRef.current);
           setLoading(false);
         }
       } catch {
