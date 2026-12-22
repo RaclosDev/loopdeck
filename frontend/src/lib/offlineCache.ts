@@ -1,7 +1,10 @@
+import { purgeDraftsExcept } from './cardDraft';
 import { purgeReviewsExcept } from './reviewOutbox';
 
 /** Caché del service worker con respuestas de la API (ver public/sw.js). */
 export const API_CACHE_NAME = 'api-cache';
+/** Los tramos de notas que siguen al primero, aparte: un mazo enorme no echa a los demás mazos. */
+export const STUDY_CACHE_NAME = 'api-cache-tramos';
 
 /** Última cuenta que usó este navegador: si cambia, la caché sin conexión ya no es suya. */
 const LAST_ACCOUNT_KEY = 'loopdeck_last_sub';
@@ -10,27 +13,48 @@ const LAST_ACCOUNT_KEY = 'loopdeck_last_sub';
  * Lista blanca de lo que se guarda para consultar sin conexión: los mazos, sus estadísticas y sus
  * notas. Todo lo demás se queda fuera a propósito: la exportación, los documentos, las passkeys,
  * el perfil, la IA, las plantillas y la sesión no deben quedarse en el disco, y la cola de estudio
- * (/study) tampoco: una cola antigua serviría tarjetas ya repasadas, y sin conexión no se pueden
- * guardar los repasos de todos modos.
+ * (/study) tampoco: una cola antigua serviría tarjetas ya repasadas.
  */
-const OFFLINE_API_PATHS = [
-  /^\/api\/decks$/,
-  /^\/api\/decks\/stats$/,
-  /^\/api\/decks\/[^/]+\/notes$/,
-  /^\/api\/decks\/[^/]+\/notes\/(?:page|tags)$/,
-  /^\/api\/decks\/[^/]+\/card-states$/,
-];
+const DECKS = /^\/api\/decks$/;
+const STATS = /^\/api\/decks\/stats$/;
+const NOTES = /^\/api\/decks\/[^/]+\/notes$/;
+const NOTE_PAGES = /^\/api\/decks\/[^/]+\/notes\/page$/;
+const NOTE_TAGS = /^\/api\/decks\/[^/]+\/notes\/tags$/;
+const CARD_STATES = /^\/api\/decks\/[^/]+\/card-states$/;
+const STUDY_NOTES = /^\/api\/decks\/[^/]+\/study-notes$/;
+const OFFLINE_API_PATHS = [DECKS, STATS, NOTES, NOTE_PAGES, NOTE_TAGS, CARD_STATES, STUDY_NOTES];
 
-/** Dice si el service worker puede guardar la respuesta de esta ruta de la API. */
-export function isOfflineCacheable(pathname: string): boolean {
-  return OFFLINE_API_PATHS.some((pattern) => pattern.test(pathname));
+/** Escrituras que dejan antigua parte de lo guardado: un repaso no toca el contenido de las notas. */
+const REVIEW_WRITE = /^\/api\/cards\/[^/]+\/(?:review|restore)$/;
+const CONTENT_WRITE =
+  /^\/api\/(?:decks(?:\/[^/]+(?:\/import)?)?|notes(?:\/[^/]+)?|templates\/import)$/;
+
+/**
+ * En qué caché guarda el service worker la respuesta de esta dirección; nulo si no se guarda. Los
+ * tramos barajados (`seed`) no se guardan: cada test trae otra semilla, no se volverían a pedir nunca.
+ * Sin conexión, el test baraja los tramos sin semilla (ver useStudyNotes).
+ */
+export function offlineCacheFor({
+  pathname,
+  searchParams,
+}: Pick<URL, 'pathname' | 'searchParams'>): string | null {
+  if (!OFFLINE_API_PATHS.some((pattern) => pattern.test(pathname))) return null;
+  if (!STUDY_NOTES.test(pathname)) return API_CACHE_NAME;
+  if (searchParams.has('seed')) return null;
+  return Number(searchParams.get('offset') ?? 0) === 0 ? API_CACHE_NAME : STUDY_CACHE_NAME;
+}
+
+/** Rutas guardadas que dejan de valer cuando se escribe en `pathname`; vacío si no afecta a ninguna. */
+export function outdatedByWrite(pathname: string): RegExp[] {
+  if (REVIEW_WRITE.test(pathname)) return [STATS, NOTE_PAGES, CARD_STATES];
+  return CONTENT_WRITE.test(pathname) ? OFFLINE_API_PATHS : [];
 }
 
 /** Borra las respuestas de la API guardadas para usar sin conexión. Nunca falla. */
 export async function clearOfflineApiCache(): Promise<void> {
   if (typeof caches === 'undefined') return;
   try {
-    await caches.delete(API_CACHE_NAME);
+    await Promise.all([caches.delete(API_CACHE_NAME), caches.delete(STUDY_CACHE_NAME)]);
   } catch {
     // Sin acceso a CacheStorage (modo privado, permisos): no hay nada que borrar.
   }
@@ -39,7 +63,7 @@ export async function clearOfflineApiCache(): Promise<void> {
 /**
  * Apunta qué cuenta está usando el navegador. Si no es la misma que la última (o no hay registro,
  * por ejemplo tras una versión antigua), borra la caché sin conexión antes de que nadie la lea.
- * También vacía la cola de repasos pendientes de cualquier otra cuenta.
+ * También vacía la cola de repasos pendientes y los borradores de cualquier otra cuenta.
  */
 export async function adoptAccount(subject: string | undefined): Promise<boolean> {
   const previous = localStorage.getItem(LAST_ACCOUNT_KEY);
@@ -47,6 +71,7 @@ export async function adoptAccount(subject: string | undefined): Promise<boolean
   if (changed) await clearOfflineApiCache();
   // Los repasos pendientes de otra cuenta no se envían con esta sesión: se descartan.
   if (subject) await purgeReviewsExcept(subject);
+  if (subject) purgeDraftsExcept(subject);
   if (subject) localStorage.setItem(LAST_ACCOUNT_KEY, subject);
   return changed;
 }

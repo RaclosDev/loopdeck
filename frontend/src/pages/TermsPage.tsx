@@ -1,14 +1,14 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { PRIVACY_PATH } from '../lib/authRedirect';
+import { PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
+import { usePageMeta, useScrollToSection } from '../utils/pageMeta';
 import PublicFooter from './landing/PublicFooter';
 import PublicHeader from './landing/PublicHeader';
 import './landing/family.css';
 import './landing.css';
 
 const CONTACT = 'raclosdev@gmail.com';
-const UPDATED = '13 de diciembre de 2026';
+const UPDATED = '22 de diciembre de 2026';
 
 /**
  * Condiciones de uso, públicas con o sin sesión: las enlazan el acceso («Al continuar aceptas…»),
@@ -16,13 +16,12 @@ const UPDATED = '13 de diciembre de 2026';
  */
 export default function TermsPage() {
   const { token } = useAuth();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    document.title = 'Condiciones de uso · LoopDeck';
-    return () => {
-      document.title = 'LoopDeck';
-    };
-  }, []);
+  useScrollToSection();
+  usePageMeta({
+    description:
+      'Condiciones de uso de LoopDeck, la app gratuita de tarjetas de estudio con repetición espaciada.',
+    path: TERMS_PATH,
+  });
 
   return (
     <div className="landing-page ld-page fam">
@@ -49,16 +48,17 @@ export default function TermsPage() {
               ellas cuenta como hecho por ti.
             </li>
             <li>
-              Si crees que alguien ha entrado en tu cuenta, cambia la contraseña y escríbenos a{' '}
-              <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+              Si crees que alguien ha entrado en tu cuenta, cambia la contraseña, borra las llaves
+              de acceso que no reconozcas y escríbenos a <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+              .
             </li>
           </ul>
 
           <h2>Lo que subes es tuyo</h2>
           <p>
-            Tus mazos, notas, tarjetas y apuntes siguen siendo tuyos. Solo los usamos para darte el
-            servicio: guardarlos, mostrártelos, programar tus repasos y, cuando usas una función de
-            IA, enviar a Google Gemini el texto necesario para generar la respuesta. Eres
+            Tus mazos, notas, tarjetas, fotos y apuntes siguen siendo tuyos. Solo los usamos para
+            darte el servicio: guardarlos, mostrártelos, programar tus repasos y, cuando usas una
+            función de IA, enviar a Google Gemini el texto necesario para generar la respuesta. Eres
             responsable de tener derecho a usar lo que subes (por ejemplo, apuntes o imágenes de
             otras personas) y de que no sea ilegal.
           </p>
@@ -81,7 +81,16 @@ export default function TermsPage() {
           <h2>Funciones de IA</h2>
           <p>
             Las definiciones, las tarjetas generadas y las respuestas del tutor las crea una IA y
-            pueden contener errores. Revísalas antes de estudiarlas como ciertas.
+            pueden contener errores. Revísalas antes de estudiarlas como ciertas. La IA tiene un
+            límite diario por cuenta y otro para toda la app: al alcanzarlos, vuelve a estar
+            disponible al día siguiente.
+          </p>
+
+          <h2>Límites de espacio</h2>
+          <p>
+            Para que el servicio aguante para todos, cada cuenta tiene un máximo de mazos, de notas
+            y de espacio para fotos y apuntes. Estudiar de forma normal no los alcanza. Si llegas a
+            uno, conservas lo que tienes y la app te dice qué puedes borrar para seguir añadiendo.
           </p>
 
           <h2>El servicio</h2>

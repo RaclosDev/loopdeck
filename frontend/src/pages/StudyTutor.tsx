@@ -1,33 +1,54 @@
-import { limitTutorContext } from '../lib/tutorContext';
+import { limitTutorContext, MAX_TUTOR_CONTEXT } from '../lib/tutorContext';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar } from '../components/StudyBar';
 import { noteSides } from '../lib/noteFields';
 import StudyLoadError from '../components/StudyLoadError';
 import toast from 'react-hot-toast';
-import { useState, useEffect, useRef, FormEvent } from 'react';
+import { useState, useEffect, useMemo, useRef, FormEvent } from 'react';
 import { isCancel } from 'axios';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { aiApi } from '../services/api';
-import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
+import { useStudyNotes } from '../hooks/useStudyNotes';
 import { marked } from 'marked';
-import { Deck } from '../types';
+import type { StudyNote } from '../types';
 import { htmlToText, sanitizeHtml } from '../lib/utils';
+import { useUnsavedWork } from '../lib/reloadGuard';
+import { useReturnToDeck } from '../utils/returnToDeck';
 
 interface Message {
   role: 'user' | 'ai';
   text: string;
 }
 
-function StudyTutor() {
-  const { deckId } = useParams<{ deckId: string }>();
-  const navigate = useNavigate();
-  const loadStudyData = useDeckStudyLoader();
+const noteContext = (note: StudyNote) => {
+  const sides = noteSides(note);
+  return `Pregunta: ${htmlToText(sides.front)}\nRespuesta: ${htmlToText(sides.back)}\n\n`;
+};
+const deckContext = (name: string, notes: StudyNote[]) =>
+  `Mazo: ${name}\n\n${notes.map(noteContext).join('')}`;
 
-  const [, setDeck] = useState<Deck | null>(null);
-  const [contextString, setContextString] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+/** Con muchas fotos y poco texto, el contexto no se llenaría nunca y se bajaría el mazo entero. */
+const MAX_CHUNKS = 5;
+/** Si ya no cabe más en lo que se le puede mandar a la IA. */
+const fillsContext = (notes: StudyNote[], chunks: number) =>
+  chunks >= MAX_CHUNKS ||
+  notes.reduce((length, note) => length + noteContext(note).length, 0) >= MAX_TUTOR_CONTEXT;
+
+function StudyTutor() {
+  const { deckId = '' } = useParams<{ deckId: string }>();
+  const returnToDeck = useReturnToDeck(deckId);
+  const study = useStudyNotes(deckId, 'oldest', { enough: fillsContext });
+  const { deck, notes, chunks, hasMore } = study;
+  const filled = useMemo(() => fillsContext(notes, chunks), [notes, chunks]);
+  // Si falla un tramo que no es el primero, el tutor trabaja con las tarjetas que ya tiene. Una vez
+  // abierto, lo que llegue después solo amplía el contexto.
+  const [open, setOpen] = useState(false);
+  const ready = !!deck && (open || !hasMore || filled || study.moreFailed);
+  useEffect(() => setOpen(ready), [ready]);
+  const contextString = useMemo(
+    () => (deck ? limitTutorContext(deckContext(deck.name, notes), hasMore) : ''),
+    [deck, notes, hasMore],
+  );
 
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -37,45 +58,13 @@ function StudyTutor() {
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  // La conversación solo vive aquí: una recarga por versión nueva espera a que se salga.
+  useUnsavedWork(messages.length > 1);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pendingChat = useRef<AbortController | null>(null);
 
   // Al salir de la pantalla no queda una consulta a la IA esperando una respuesta que nadie verá.
   useEffect(() => () => pendingChat.current?.abort(), []);
-
-  useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
-        if (!d) {
-          toast.error('Mazo no encontrado');
-          navigate('/');
-          return;
-        }
-        setDeck(d);
-
-        // Build the context string
-        let context = `Mazo: ${d.name}\n\n`;
-        const reversedNotes = [...allNotes].reverse();
-        reversedNotes.forEach((n) => {
-          const sides = noteSides(n);
-          const front = htmlToText(sides.front);
-          const back = htmlToText(sides.back);
-          context += `Pregunta: ${front}\nRespuesta: ${back}\n\n`;
-        });
-
-        // El backend rechaza más de 50.000 caracteres: el recorte cuenta también el aviso final.
-        setContextString(limitTutorContext(context));
-      } catch {
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, [deckId, navigate, reloadKey, loadStudyData]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -117,82 +106,35 @@ function StudyTutor() {
 
   const handleCancel = () => pendingChat.current?.abort();
 
-  if (loadError)
-    return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
+  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
 
-  if (loading) {
+  if (!ready) {
     return <StudyLoading deckId={deckId} title="Tutor IA" shape="chat" />;
   }
 
   return (
-    <div
-      className="study-container tutor-session"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        padding: 0,
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden',
-      }}
-    >
-      <StudyBar deckId={deckId} title="Tutor IA" onBack={() => navigate(`/hub/${deckId}`)} />
+    <div className="study-container tutor-session">
+      <StudyBar deckId={deckId} title="Tutor IA" onBack={returnToDeck} />
 
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '15px',
-        }}
-      >
+      {/* Un registro: el lector de pantalla lee cada mensaje nuevo sin interrumpir. */}
+      <div className="tutor-log" role="log" aria-label="Conversación con el tutor">
         {messages.map((msg, idx) => (
-          <div
-            key={idx}
-            style={{
-              alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '90%',
-              background: msg.role === 'user' ? 'var(--accent-primary)' : 'var(--bg-card)',
-              border: msg.role === 'ai' ? '1px solid var(--border-subtle)' : 'none',
-              color: msg.role === 'user' ? '#fff' : 'var(--text-primary)',
-              padding: '12px 16px',
-              borderRadius: '16px',
-              borderBottomRightRadius: msg.role === 'user' ? '4px' : '16px',
-              borderBottomLeftRadius: msg.role === 'ai' ? '4px' : '16px',
-              lineHeight: 1.5,
-              wordBreak: 'break-word',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-            }}
-          >
+          <div key={idx} className={`tutor-message tutor-message--${msg.role}`}>
+            <span className="sr-only">{msg.role === 'ai' ? 'Tutor: ' : 'Tú: '}</span>
             {msg.role === 'ai' ? (
               <div
                 className="flashcard-content"
-                style={{ fontSize: '0.95rem' }}
                 dangerouslySetInnerHTML={{ __html: sanitizeHtml(marked.parse(msg.text) as string) }}
               />
             ) : (
-              <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.95rem' }}>{msg.text}</div>
+              msg.text
             )}
           </div>
         ))}
         {isTyping && (
-          <div
-            style={{
-              alignSelf: 'flex-start',
-              color: 'var(--text-muted)',
-              padding: '12px 16px',
-              fontStyle: 'italic',
-              fontSize: '0.9rem',
-            }}
-          >
-            La IA está escribiendo...
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ marginLeft: '12px', padding: '2px 10px', fontSize: '0.8rem' }}
-              onClick={handleCancel}
-            >
+          <div className="tutor-typing">
+            La IA está escribiendo…
+            <button type="button" className="btn btn-secondary" onClick={handleCancel}>
               Cancelar
             </button>
           </div>
@@ -200,32 +142,18 @@ function StudyTutor() {
         <div ref={messagesEndRef} />
       </div>
 
-      <div style={{ padding: '15px 20px', flexShrink: 0 }}>
-        <form onSubmit={handleSend} style={{ display: 'flex', gap: '10px' }}>
+      <div className="tutor-form">
+        <form onSubmit={handleSend}>
           <input
             type="text"
             className="input-field"
-            style={{
-              flex: 1,
-              margin: 0,
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-input)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-subtle)',
-            }}
+            autoComplete="off"
             aria-label="Pregunta al tutor IA"
             placeholder="Pregunta a la IA sobre este mazo…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={isTyping}
           />
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ borderRadius: 'var(--radius-md)', padding: '0 20px' }}
-            disabled={!input.trim() || isTyping}
-          >
+          <button type="submit" className="btn btn-primary" disabled={!input.trim() || isTyping}>
             Enviar
           </button>
         </form>

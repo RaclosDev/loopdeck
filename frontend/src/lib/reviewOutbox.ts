@@ -22,6 +22,15 @@ export interface StoredReview {
 
 export type ReviewFailure = 'conflict' | 'rejected' | 'retry';
 
+/** Avisa de que hay repasos guardados sin enviar que ya no atiende ninguna pantalla. */
+export const OUTBOX_EVENT = 'loopdeck:reviews-pending';
+
+const FIRST_RETRY_MS = 2_000;
+const MAX_RETRY_MS = 60_000;
+/** Espera antes de reintentar tras `failures` fallos seguidos: 2 s, 4 s, 8 s… hasta un minuto. */
+export const retryDelay = (failures: number) =>
+  Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** failures);
+
 let lastSeq = 0;
 /** Repasos que se están enviando ahora mismo: la reposición no los envía una segunda vez. */
 const inFlight = new Set<string>();

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { isAxiosError } from 'axios';
 import api from '../api/client';
 import { AUTH_PATHS } from '../lib/authRedirect';
+import { errorMessage } from '../lib/errorMessage';
 import AuthCard from './landing/AuthCard';
 
 /** /recuperar: pide el correo con el enlace para elegir una contraseña nueva. */
@@ -20,11 +20,7 @@ export default function ForgotPasswordPage() {
       await api.post('/auth/password-reset/request', { email: email.trim() });
       setSent(true);
     } catch (err) {
-      setError(
-        isAxiosError(err) && err.response?.status === 429
-          ? 'Demasiados intentos. Espera un rato e inténtalo de nuevo.'
-          : 'No se ha podido enviar la petición. Revisa el correo e inténtalo de nuevo.',
-      );
+      setError(errorMessage(err, 'No se ha podido enviar la petición.'));
     } finally {
       setLoading(false);
     }

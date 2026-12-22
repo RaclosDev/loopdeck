@@ -12,20 +12,31 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
  * Refresh tokens con rotación. Cada refresco emite un token nuevo de la misma familia (la sesión de un
- * dispositivo) y deja el anterior marcado como rotado. Si llega un token ya rotado fuera de la gracia
- * es una reutilización (cookie robada o copia antigua): se revoca toda la familia.
+ * dispositivo) y deja el anterior marcado como rotado.
  *
  * <p>Duración: la sesión se desliza con el uso (30 días sin abrir la app) y nunca supera 60 días desde
  * el inicio de sesión; pasado ese tope hay que entrar de nuevo. Antes era de 365 días sin rotación.
  *
- * <p>Gracia: dos pestañas (o la PWA y una pestaña) pueden refrescar a la vez con la misma cookie. Un
- * token rotado hace menos de {@value #GRACE_SECONDS} segundos no dispara la revocación: recibe otro
- * sucesor de la misma familia, hasta {@value #MAX_GRACE_SUCCESSORS} veces. Pasado ese margen o ese
- * límite, cuenta como reutilización.
+ * <p>Cuando llega un token ya rotado:
+ * <ul>
+ *   <li><b>Refrescos a la vez.</b> Dos pestañas (o la PWA y una pestaña) pueden refrescar con la misma cookie.
+ *       Hasta {@value #GRACE_SECONDS} segundos después de rotar recibe otro sucesor, hasta
+ *       {@value #MAX_GRACE_SUCCESSORS} veces, y los anteriores siguen valiendo.</li>
+ *   <li><b>Respuesta perdida.</b> Si ninguno de sus sucesores se ha usado nunca, lo más probable es que la
+ *       respuesta no llegara (cobertura). Se anulan esos sucesores y se emite otro.</li>
+ *   <li><b>Reutilización.</b> Si algún sucesor ya se usó, hay dos copias en circulación: se revoca la familia.</li>
+ * </ul>
+ *
+ * <p>Quién gana con un token robado: si el ladrón repite uno antiguo cuyo sucesor tiene su dueño sin usar, consigue
+ * una sesión, pero anula la del dueño, y en cuanto este vuelve a abrir la app y presenta su token anulado queda
+ * probado que la respuesta sí llegó: se revoca la familia entera, también la del ladrón. Es menos de lo que
+ * consigue dentro de la gracia, donde las dos sesiones conviven sin que nada las delate, y lo mismo que robando el
+ * token vigente. Un token cuyo sucesor ya se usó no le sirve de nada.
  */
 @Service
 public class RefreshTokenService {
@@ -63,7 +74,10 @@ public class RefreshTokenService {
      */
     @Transactional(noRollbackFor = TokenRefreshException.class)
     public RefreshToken rotate(String plainToken) {
-        RefreshToken token = refreshTokenRepository.findByTokenForUpdate(RefreshToken.hashToken(plainToken))
+        String hash = RefreshToken.hashToken(plainToken);
+        // Primero la cuenta y después el token: quien esperaba detrás de un cierre de sesiones ya no lo encuentra.
+        refreshTokenRepository.findUserIdByToken(hash).ifPresent(refreshTokenRepository::lockAccount);
+        RefreshToken token = refreshTokenRepository.findByToken(hash)
                 .orElseThrow(() -> new TokenRefreshException("Refresh token is not in database!"));
         Instant now = Instant.now();
 
@@ -71,39 +85,61 @@ public class RefreshTokenService {
             refreshTokenRepository.delete(token);
             throw new TokenRefreshException("Refresh token was expired. Please make a new signin request");
         }
+        if (token.getSupersededAt() != null) {
+            throw reuseDetected(token, "se usa un token que se dio por perdido");
+        }
 
-        if (token.getRotatedAt() != null) {
-            boolean withinGrace = now.isBefore(token.getRotatedAt().plus(ROTATION_GRACE))
-                    && token.getGraceSuccessors() < MAX_GRACE_SUCCESSORS;
-            if (!withinGrace) {
-                refreshTokenRepository.deleteByFamilyId(token.getFamilyId());
-                log.warn("Refresh token rotado reutilizado: se revoca la familia de sesión");
-                throw new TokenRefreshException("Refresh token reuse detected");
-            }
+        if (token.getRotatedAt() == null) {
+            token.setRotatedAt(now);
+        } else if (now.isBefore(token.getRotatedAt().plus(ROTATION_GRACE)) && token.getGraceSuccessors() < MAX_GRACE_SUCCESSORS) {
             token.setGraceSuccessors(token.getGraceSuccessors() + 1);
         } else {
-            token.setRotatedAt(now);
+            replaceLostSuccessors(token, now);
         }
         refreshTokenRepository.save(token);
         return refreshTokenRepository.save(successorOf(token, now));
     }
 
+    /** Anula los sucesores sin usar de un token y deja que se emita otro, o revoca la familia si alguno se usó. */
+    private void replaceLostSuccessors(RefreshToken token, Instant now) {
+        List<RefreshToken> successors = refreshTokenRepository.findByFamilyIdAndParentId(token.getFamilyId(), token.getId());
+        // Sin sucesores conocidos (rotado por una versión anterior) no hay forma de saberlo: se trata como robo.
+        if (successors.isEmpty() || successors.stream().anyMatch(successor -> successor.getRotatedAt() != null)) {
+            throw reuseDetected(token, "su sucesor ya se había usado");
+        }
+        for (RefreshToken successor : successors) {
+            if (successor.getSupersededAt() == null) successor.setSupersededAt(now);
+        }
+        // Empieza otra gracia: el reintento también puede llegar desde dos pestañas a la vez.
+        token.setRotatedAt(now);
+        token.setGraceSuccessors(0);
+        log.info("Respuesta de renovación perdida: se anula el sucesor sin usar y se emite otro");
+    }
+
+    private TokenRefreshException reuseDetected(RefreshToken token, String reason) {
+        refreshTokenRepository.deleteByFamilyId(token.getFamilyId());
+        log.warn("Refresh token rotado reutilizado ({}): se revoca la familia de sesión", reason);
+        return new TokenRefreshException("Refresh token reuse detected");
+    }
+
     private static RefreshToken successorOf(RefreshToken token, Instant now) {
         Instant next = now.plus(IDLE_LIFETIME);
-        Instant expiry = next.isAfter(token.getAbsoluteExpiry()) ? token.getAbsoluteExpiry() : next;
-        return new RefreshToken(token.getUserId(), expiry, token.getAbsoluteExpiry(), token.getFamilyId());
+        return new RefreshToken(token, next.isAfter(token.getAbsoluteExpiry()) ? token.getAbsoluteExpiry() : next);
     }
 
     /** Cierra la sesión de este dispositivo: revoca toda la familia del token. */
     @Transactional
     public void deleteByToken(String token) {
-        refreshTokenRepository.findByToken(RefreshToken.hashToken(token))
+        String hash = RefreshToken.hashToken(token);
+        refreshTokenRepository.findUserIdByToken(hash).ifPresent(refreshTokenRepository::lockAccount);
+        refreshTokenRepository.findByToken(hash)
                 .ifPresent(found -> refreshTokenRepository.deleteByFamilyId(found.getFamilyId()));
     }
 
     /** Revoca todas las familias de la cuenta. */
     @Transactional
     public void deleteByUserId(String userId) {
+        refreshTokenRepository.lockAccount(userId);
         refreshTokenRepository.deleteByUserId(userId);
     }
 

@@ -110,7 +110,7 @@ writeFileSync(
   `<?xml version="1.0" encoding="utf-8"?>
 <!-- ${SPLASH_MARK}: fondo de la pantalla de arranque en modo oscuro (android/native-login). -->
 <resources>
-    <color name="backgroundColor">#0F172A</color>
+    <color name="backgroundColor">#0E1014</color>
 </resources>
 `,
 );

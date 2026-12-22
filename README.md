@@ -22,7 +22,7 @@
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-LoopDeck reúne el material y la práctica en un mismo lugar: cada mazo contiene sus tarjetas y puede tener un documento DOCX de apoyo. El centro de estudio permite leer, practicar por bloques, hacer tests o comenzar el repaso espaciado. La siguiente revisión se calcula a partir del historial de cada tarjeta con **FSRS-5**, y también se puede programar manualmente.
+LoopDeck reúne el material y la práctica en un mismo lugar: cada mazo contiene sus tarjetas y puede tener un documento DOCX de apoyo. El centro de estudio permite leer, practicar por bloques, hacer tests o comenzar el repaso espaciado. La siguiente revisión se calcula a partir del historial de cada tarjeta con **FSRS-6**, y también se puede programar manualmente.
 
 Es un proyecto personal de **Carlos Sanz Tomero**, desarrollado desde el modelo de datos y la API hasta la interfaz, las pruebas y la distribución como PWA.
 
@@ -59,7 +59,7 @@ _Capturas de la [demo pública](https://loopdeck.raclos.es/demo) en producción,
 | --- | --- |
 | **Preparar el temario** | Crea mazos y tarjetas de pregunta/respuesta, reversibles o con huecos (*cloze*). Añade imágenes y etiquetas, busca en el explorador y vincula apuntes DOCX. |
 | **Elegir cómo estudiar** | Lee la guía, recorre tarjetas sin calificarlas, practica por bloques o responde tests de cuatro opciones. El tutor IA responde sobre el contenido del mazo. |
-| **Repasar con continuidad** | Valora el recuerdo para que FSRS-5 programe la siguiente revisión. Puedes elegir otro intervalo y deshacer el último repaso. |
+| **Repasar con continuidad** | Valora el recuerdo para que FSRS-6 programe la siguiente revisión. Puedes elegir otro intervalo y deshacer el último repaso. |
 | **Preparar material con IA** | Genera definiciones y tarjetas a partir de listas de términos con Google Gemini. También hay plantillas de capitales y banderas para empezar. |
 | **Seguir lo pendiente** | Consulta las tarjetas nuevas, en aprendizaje y disponibles para repaso por mazo. Usa la misma cuenta en móvil y escritorio, con barra inferior de navegación en el móvil, menú de cuenta en la cabecera, temas claro y oscuro y atajos de teclado. |
 
@@ -70,7 +70,7 @@ _Capturas de la [demo pública](https://loopdeck.raclos.es/demo) en producción,
 3. Entra en el **Centro de estudio** y abre una guía, un test o el repaso espaciado.
 4. Muestra la respuesta y valora cuánto recuerdas, o elige una fecha de repaso manual.
 
-Las funciones de IA necesitan Gemini configurado en el servidor; crear tarjetas y estudiar manualmente no depende de ese servicio. La app se puede instalar como PWA, pero el guardado de los repasos requiere conexión con la API.
+Las funciones de IA necesitan Gemini configurado en el servidor; crear tarjetas y estudiar manualmente no depende de ese servicio. La app se puede instalar como PWA. Sin conexión se puede seguir el repaso empezado: las respuestas se guardan en el dispositivo y se envían al volver la red.
 
 ## Decisiones técnicas
 
@@ -78,11 +78,11 @@ Las funciones de IA necesitan Gemini configurado en el servidor; crear tarjetas 
 | --- | --- |
 | **Un contenido, varias formas de repasarlo** | Notas y tarjetas son entidades distintas: una nota reversible genera dos tarjetas con planificación independiente. [Modelo de estudio](docs/arquitectura.md#modelo-de-estudio). |
 | **Reintentar un guardado sin duplicar el repaso** | Un identificador de operación, una transacción y el bloqueo de la tarjeta protegen el historial. Deshacer restaura una instantánea conservada por el servidor. [StudyReviewService](backend/src/main/java/com/loopdeck/service/StudyReviewService.java). |
-| **Programar revisiones a partir del historial** | Un servicio integra la librería FSRS-5, conserva el estado de memoria y expone los intervalos al frontend. [FsrsSchedulerService](backend/src/main/java/com/loopdeck/service/FsrsSchedulerService.java). |
+| **Programar revisiones a partir del historial** | Un servicio integra la librería FSRS-6, conserva el estado de memoria y expone los intervalos al frontend. [FsrsSchedulerService](backend/src/main/java/com/loopdeck/service/FsrsSchedulerService.java). |
 | **Cargar material a medida que se necesita** | El explorador pagina en servidor y el repaso solicita bloques. TanStack Query coordina consultas e invalidaciones; la sesión de estudio gestiona el avance y los fallos de guardado. [useStudySession](frontend/src/hooks/useStudySession.ts). |
 | **Aislar los datos de cada cuenta** | Spring Security autentica las peticiones y los servicios comprueban la propiedad de los recursos. Las pruebas de integración ejercitan operaciones con usuarios distintos. [Pruebas de integridad](backend/src/test/java/com/loopdeck/service/DataIntegrityIntegrationTest.java). |
 
-La [guía de arquitectura](docs/arquitectura.md) detalla el modelo, la integración de Gemini, la autenticación y los límites de la caché sin conexión.
+La [guía de arquitectura](docs/arquitectura.md) detalla el modelo, la integración de Gemini, la autenticación y el uso sin conexión. La de [operación](docs/operacion.md), la salud, la vuelta atrás, las variables de entorno y las copias.
 
 ## Stack y calidad
 
@@ -90,12 +90,12 @@ La [guía de arquitectura](docs/arquitectura.md) detalla el modelo, la integraci
 | --- | --- |
 | Interfaz | React 19, TypeScript, Vite, TanStack Query, Zustand, Tailwind CSS y Radix UI |
 | API | Java 21, Spring Boot 4.1, Spring Security, Spring Data JPA y OpenAPI |
-| Datos y planificación | PostgreSQL, migraciones Flyway y FSRS-5 |
+| Datos y planificación | PostgreSQL, migraciones Flyway y FSRS-6 |
 | IA | Google Gemini, integrado desde el backend |
 | Pruebas | JUnit, Testcontainers con PostgreSQL, Vitest, Testing Library y Playwright |
 | Distribución | Docker multietapa, PWA y GitHub Actions |
 
-La CI comprueba el alcance modificado, con tests de dominio, integración sobre PostgreSQL, pruebas de navegador, tipos, accesibilidad estática y umbrales de cobertura. CodeQL analiza Java y TypeScript. Los cambios exclusivamente documentales no reconstruyen toda la aplicación.
+La CI comprueba el alcance modificado, con tests de dominio, integración sobre PostgreSQL, pruebas de navegador (también contra la imagen de producción), tipos, accesibilidad estática y umbrales de cobertura. CodeQL analiza Java y TypeScript. Los cambios exclusivamente documentales no reconstruyen toda la aplicación.
 
 ## Ejecutarlo en local
 

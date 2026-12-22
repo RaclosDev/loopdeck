@@ -1,20 +1,40 @@
+/* La única entrada de Tailwind y su tema: los colores salen de las variables de la app. */
 @import 'tailwindcss';
 @import 'tailwindcss/theme' theme(reference);
-@source "./components";
 
 @theme {
   --font-display: 'Anton', 'Arial Narrow', sans-serif;
-  --font-main: 'Inter Variable', 'Inter', sans-serif;
-
-  --color-background: var(--bg-main);
+  --color-background: var(--bg-primary);
   --color-foreground: var(--text-main);
   --color-card: var(--bg-card);
   --color-muted: var(--bg-card-hover);
   --color-muted-foreground: var(--text-muted);
   --color-primary: var(--accent-primary);
   --color-primary-foreground: #fff;
-  --color-secondary: var(--bg-card-hover);
-  --color-secondary-foreground: var(--text-main);
   --color-border: var(--border-color);
-  --color-success: #10b981;
+  --color-success: #166544;
+  --color-success-foreground: #ffffff;
+  --color-card-foreground: var(--text-primary);
+  --color-overlay: rgb(15 23 42 / 70%);
+  --color-secondary: var(--bg-secondary);
+  --color-secondary-foreground: var(--text-primary);
+  --color-destructive: var(--color-danger);
+  --color-destructive-foreground: #ffffff;
+  --color-ring: var(--accent-primary);
+  --color-accent: var(--bg-card-hover);
+  --color-red-400: #b91c1c;
+  --color-red-500: #b91c1c;
+  --color-orange-500: #87500b;
+  --color-amber-400: #87500b;
+  --color-amber-500: #87500b;
+  --color-emerald-400: #166544;
+  --color-emerald-500: #166544;
+  --color-green-400: #166544;
+  --color-blue-400: #0b5f74;
+  --color-blue-500: #0b5f74;
+  --color-cyan-400: #0b5f74;
+  --color-indigo-400: #0b5f74;
+  --color-purple-400: #0b5f74;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
 }

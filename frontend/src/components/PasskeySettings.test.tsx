@@ -158,3 +158,33 @@ describe('accounts that only sign in with Google', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
+
+describe('the list of passkeys', () => {
+  const show = () =>
+    render(
+      <GoogleClientIdContext.Provider value={null}>
+        <PasskeySettings />
+      </GoogleClientIdContext.Provider>,
+    );
+
+  it('asks before deleting one', async () => {
+    vi.mocked(passkeysApi.list).mockResolvedValue([saved]);
+    vi.mocked(passkeysApi.remove).mockResolvedValue([]);
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Borrar la llave Mi móvil' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Mi móvil');
+    expect(passkeysApi.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar llave' }));
+    await waitFor(() => expect(passkeysApi.remove).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(screen.queryByText('Mi móvil')).toBeNull());
+  });
+
+  it('says it could not load them instead of showing none, and retries', async () => {
+    vi.mocked(passkeysApi.list).mockRejectedValueOnce(status(500)).mockResolvedValueOnce([saved]);
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar');
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Mi móvil')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

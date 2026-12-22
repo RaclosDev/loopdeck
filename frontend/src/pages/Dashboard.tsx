@@ -12,6 +12,7 @@ import {
   useDeleteDeck,
   useUpdateDeck,
 } from '../hooks/useDecks';
+import { errorMessage } from '../lib/errorMessage';
 import BottomSheet from '../components/BottomSheet';
 import { Button } from '../components/ui/button';
 import {
@@ -70,8 +71,8 @@ export default function Dashboard() {
     try {
       await deleteMutation.mutateAsync(id);
       toast.success('Mazo eliminado');
-    } catch {
-      toast.error('Error al eliminar mazo');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido eliminar el mazo.'));
     }
   });
 
@@ -89,8 +90,8 @@ export default function Dashboard() {
     try {
       await updateMutation.mutateAsync(change);
       toast.success('Nombre actualizado');
-    } catch {
-      toast.error('Error al actualizar');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido cambiar el nombre.'));
     }
   });
 
@@ -105,8 +106,11 @@ export default function Dashboard() {
     try {
       await createMutation.mutateAsync({ name });
       toast.success('Mazo creado');
-    } catch {
-      toast.error('Error al crear mazo');
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido crear el mazo.'));
+      // Se vuelve a abrir con el nombre puesto: repetirlo no lo duplica aunque ya se hubiera guardado.
+      setModalInputValue(name);
+      setCreateModalOpen(true);
     }
   });
 
@@ -349,7 +353,7 @@ export default function Dashboard() {
       <Dialog open={!!editModalDeck} onOpenChange={(open) => !open && setEditModalDeck(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Renombrar Mazo</DialogTitle>
+            <DialogTitle>Renombrar mazo</DialogTitle>
           </DialogHeader>
           <div className="my-4">
             <input

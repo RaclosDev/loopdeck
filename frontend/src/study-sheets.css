@@ -31,32 +31,12 @@ body.light-mode .sheet-canvas {
   overflow-wrap: anywhere;
   margin: 0;
 }
-.canvas-heading p:not(.canvas-eyebrow) {
-  margin-top: 8px;
-  color: var(--canvas-muted);
-  font-size: 0.9375rem;
-  line-height: 1.65;
-}
-.canvas-eyebrow {
-  color: var(--canvas-muted);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
 .canvas-heading > button {
   flex-shrink: 0;
 }
 .canvas-heading .canvas-create {
   min-height: 44px;
   padding: 12px 18px;
-  background: var(--accent-primary);
-  color: var(--ink);
-  border: 1px solid var(--accent-primary);
-  border-radius: 3px;
-}
-.canvas-heading .canvas-create:hover {
-  background: var(--bg-card-hover);
 }
 .canvas-section-heading {
   display: flex;
@@ -82,10 +62,6 @@ body.light-mode .sheet-canvas {
   min-width: 0;
   padding: 26px;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: none;
 }
 .sheet-canvas .deck-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
@@ -209,10 +185,7 @@ body.light-mode .sheet-canvas {
   gap: 9px;
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--ink) 37.6%, transparent);
-  border-radius: 3px;
   color: var(--ink);
-  background: #ffffff8c;
   text-decoration: none;
   font:
     600 0.875rem/1.4 'Inter Variable',
@@ -225,9 +198,6 @@ body.light-mode .sheet-canvas {
   border-color: var(--ink);
 }
 .sheet-action--primary {
-  background: var(--accent-primary);
-  color: var(--paper);
-  border-color: var(--accent-primary);
   flex: 1;
 }
 .sheet-action--primary:hover {
@@ -349,7 +319,6 @@ body.light-mode .sheet-canvas {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  color: var(--canvas-ink);
   line-height: 1.6;
   font-size: 0.875rem;
 }
@@ -363,12 +332,8 @@ body.light-mode .sheet-canvas {
   cursor: pointer;
 }
 .canvas-back {
-  display: inline-flex;
   width: fit-content;
-  align-items: center;
-  gap: 8px;
   color: var(--canvas-muted);
-  min-height: 44px;
   text-decoration: none;
   font-size: 0.875rem;
   margin-bottom: -20px;
@@ -379,7 +344,6 @@ body.light-mode .sheet-canvas {
 }
 .deck-study-summary {
   display: grid;
-  gap: 22px;
 }
 .deck-study-summary-heading {
   display: flex;
@@ -480,9 +444,6 @@ body.light-mode .sheet-canvas :focus-visible {
   }
 }
 @media (max-width: 560px) {
-  .study-canvas-page {
-    gap: 26px;
-  }
   .canvas-heading {
     align-items: center;
     gap: 12px;
@@ -504,7 +465,6 @@ body.light-mode .sheet-canvas :focus-visible {
   }
   .study-method {
     gap: 12px;
-    padding: 16px;
   }
   .study-method h3 {
     font-size: 1.125rem;

@@ -2,7 +2,7 @@ import { isLongCardContent, parseNoteFields, renderCloze } from '../lib/noteFiel
 import useStore from '../store/useStore';
 import StudyLoadError from '../components/StudyLoadError';
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { marked } from 'marked';
 import { ArrowLeft, Undo2, Eye, Timer, CheckCircle2, Trophy } from 'lucide-react';
 import { StudyBar } from '../components/StudyBar';
@@ -12,12 +12,20 @@ import { useDecks } from '../hooks/useDecks';
 import { useStudySession } from '../hooks/useStudySession';
 import { useAuth } from '../context/AuthContext';
 import { Skeleton } from '../components/ui/skeleton';
+import { useReturnTo } from '../hooks/useReturnTo';
+import { useUnsavedWork } from '../lib/reloadGuard';
 import { sanitizeHtml } from '../lib/utils';
 import CustomReviewScheduleDialog from '../components/CustomReviewScheduleDialog';
 
+/** Tras mostrar la respuesta, los botones de nota ocupan el sitio del que se acaba de tocar. */
+const TAP_GUARD_MS = 300;
+
+/** Al terminar, el botón con el foco ya no existe: se lleva al titular del resultado. */
+const focusOnMount = (element: HTMLElement | null) => element?.focus({ preventScroll: true });
+
 export default function Study() {
   const { deckId } = useParams<{ deckId: string }>();
-  const navigate = useNavigate();
+  const goTo = useReturnTo();
   const location = useLocation();
   const navigationState: unknown = location.state;
   const returnTo =
@@ -47,6 +55,7 @@ export default function Study() {
     sessionStats,
     loadNext,
     handleRate,
+    retrySave,
     handleUndo,
     handleFlip,
     handleCustomInterval,
@@ -101,13 +110,23 @@ export default function Study() {
     [frontHtml, backHtml],
   );
 
+  // Una versión nueva no debe cortar un repaso en marcha.
+  useUnsavedWork(!!card && !isComplete);
+
+  // Un doble toque en «Mostrar respuesta» no puede calificar sin haberla leído.
+  const [ratingsReady, setRatingsReady] = useState(false);
+  useEffect(() => {
+    if (!flipped) return setRatingsReady(false);
+    const timer = setTimeout(() => setRatingsReady(true), TAP_GUARD_MS);
+    return () => clearTimeout(timer);
+  }, [flipped]);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (
         e.defaultPrevented ||
         e.repeat ||
-        saveError ||
         loading ||
         loadError ||
         target.closest('input, textarea, select, button, a, [contenteditable="true"]')
@@ -122,7 +141,7 @@ export default function Study() {
       } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         handleUndo();
-      } else if (e.key === 'Escape') navigate(returnTo);
+      } else if (e.key === 'Escape') goTo(returnTo);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -131,10 +150,9 @@ export default function Study() {
     card,
     queue,
     undoStack,
-    navigate,
+    goTo,
     returnTo,
     saving,
-    saveError,
     loading,
     loadError,
     handleRate,
@@ -153,15 +171,19 @@ export default function Study() {
       />
     );
 
-  if (saveError) {
+  // Ya no quedan tarjetas cargadas y las últimas respuestas siguen sin enviarse.
+  if (saveError && queue.length === 0 && !undoing) {
     return (
       <div className="page-state" role="alert">
-        <h1 className="study-title">No se han confirmado tus respuestas</h1>
-        <p>Las conservamos para reintentar el guardado sin duplicar los repasos.</p>
-        <button className="sheet-action" disabled={saving} onClick={() => void handleRate(0)}>
-          Reintentar guardado
+        <h1 className="study-title">Faltan respuestas por enviar</h1>
+        <p>
+          Están guardadas en este dispositivo y se enviarán solas, sin duplicarse, en cuanto haya
+          conexión.
+        </p>
+        <button className="sheet-action" disabled={saving} onClick={() => void retrySave()}>
+          {saving ? 'Enviando…' : 'Reintentar ahora'}
         </button>
-        <button className="sheet-action" onClick={() => navigate(returnTo)}>
+        <button className="sheet-action" onClick={() => goTo(returnTo)}>
           {returnLabel}
         </button>
       </div>
@@ -181,7 +203,7 @@ export default function Study() {
           deckId={deckId}
           deckName={deck?.name}
           title="Repaso espaciado"
-          onBack={() => navigate(returnTo)}
+          onBack={() => goTo(returnTo)}
           backLabel={returnLabel}
         />
         <Skeleton className="w-full flex-1 min-h-[300px] my-4" />
@@ -191,7 +213,8 @@ export default function Study() {
     );
   }
 
-  if (isComplete) {
+  // Sin nada pendiente al entrar no hay sesión que celebrar: abajo se dice que está al día.
+  if (isComplete && (sessionStats.reviewed > 0 || undoStack.length > 0)) {
     const elapsed = Math.round((Date.now() - sessionStats.startTime) / 1000);
     const minutes = Math.floor(elapsed / 60);
     const seconds = elapsed % 60;
@@ -203,7 +226,9 @@ export default function Study() {
     return (
       <div className="fade-in flex flex-col items-center justify-center min-h-[80vh] text-center px-4">
         <Trophy className="w-16 h-16 text-[var(--accent-primary)] mb-6" />
-        <h2 className="text-3xl font-bold mb-3">¡Sesión completada!</h2>
+        <h2 ref={focusOnMount} tabIndex={-1} className="text-3xl font-bold mb-3 outline-none">
+          ¡Sesión completada!
+        </h2>
         <p className="text-muted-foreground text-lg mb-8 max-w-md">
           Has terminado todas las tarjetas de <strong className="text-primary">{deck?.name}</strong>
           .
@@ -278,7 +303,7 @@ export default function Study() {
         <button
           className="btn btn-primary"
           style={{ padding: '1rem 2rem', fontSize: '1.1rem' }}
-          onClick={() => navigate(returnTo)}
+          onClick={() => goTo(returnTo)}
         >
           <ArrowLeft size={20} /> {returnLabel}
         </button>
@@ -297,13 +322,16 @@ export default function Study() {
         <button
           className="btn btn-primary"
           style={{ padding: '1rem 2rem', fontSize: '1.1rem' }}
-          onClick={() => navigate(returnTo)}
+          onClick={() => goTo(returnTo)}
         >
           <ArrowLeft size={20} /> {returnLabel}
         </button>
       </div>
     );
   }
+
+  // Solo se frena el toque, sin cambiar el aspecto: con el teclado se puede calificar al momento.
+  const ratingsStyle = { pointerEvents: ratingsReady ? 'auto' : 'none' } as const;
 
   return (
     <div
@@ -319,7 +347,7 @@ export default function Study() {
         deckId={deckId}
         deckName={deck?.name}
         title="Repaso espaciado"
-        onBack={() => navigate(returnTo)}
+        onBack={() => goTo(returnTo)}
         backLabel={returnLabel}
         compact={reading}
         end={
@@ -356,6 +384,10 @@ export default function Study() {
           </>
         }
       />
+
+      <div aria-live="polite" className="shrink-0 text-center text-xs text-muted-foreground">
+        {saveError && 'Respuestas sin enviar: están guardadas y se reintenta solo.'}
+      </div>
 
       {/* Card area */}
       <div
@@ -410,13 +442,14 @@ export default function Study() {
                 <Eye size={16} /> Mostrar respuesta
               </button>
             ) : (
-              <RatingButtons
-                compact
-                intervals={intervals}
-                onRate={handleRate}
-                onCustomSchedule={() => setCustomScheduleOpen(true)}
-                disabled={saveError}
-              />
+              <div className="flex min-w-0 flex-1" style={ratingsStyle}>
+                <RatingButtons
+                  compact
+                  intervals={intervals}
+                  onRate={handleRate}
+                  onCustomSchedule={() => setCustomScheduleOpen(true)}
+                />
+              </div>
             )}
             <button
               onClick={handleUndo}
@@ -457,14 +490,13 @@ export default function Study() {
                 <Eye size={20} /> Mostrar respuesta
               </button>
             ) : (
-              <>
+              <div style={ratingsStyle}>
                 <RatingButtons
                   intervals={intervals}
                   onRate={handleRate}
                   onCustomSchedule={() => setCustomScheduleOpen(true)}
-                  disabled={saveError}
                 />
-              </>
+              </div>
             )}
 
             <div className="flex justify-center mt-2">

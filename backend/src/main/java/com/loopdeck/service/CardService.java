@@ -21,6 +21,8 @@ public class CardService {
     private final CardRepository cardRepository;
     private final DeckRepository deckRepository;
     private final FsrsSchedulerService fsrsScheduler;
+    private final StudyCalendar calendar;
+    private final IdempotencyKeys idempotency;
 
 
     public record CreateNoteRequest(String deckId, String noteType, String fieldsJson, String tags) {}
@@ -37,11 +39,26 @@ public class CardService {
 
     @Transactional
     public Note createNote(String userId, CreateNoteRequest req) {
+        return createNote(userId, req, null);
+    }
+
+    /** Con {@code requestKey}, repetir la misma petición devuelve la nota ya creada en vez de otra igual. */
+    @Transactional
+    public Note createNote(String userId, CreateNoteRequest req, String requestKey) {
         deckRepository.findByIdAndUserId(req.deckId(), userId)
                 .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
 
         NoteContent content = NoteContent.validate(req.noteType(), req.fieldsJson(), req.tags());
+        if (requestKey != null) {
+            var created = idempotency.claim(userId, requestKey, "note", req.deckId(), content.type(), content.fieldsJson(), content.tags());
+            if (created.isPresent()) {
+                return noteRepository.findByIdAndUserId(created.get(), userId).orElseThrow(IdempotencyKeys::alreadyDeleted);
+            }
+        }
+        int size = UsageLimits.bytes(content.fieldsJson());
+        UsageLimits.checkNoteSize(size, 0);
         UsageLimits.checkNotes(noteRepository.countByUserId(userId), 1);
+        UsageLimits.checkNoteBytes(noteRepository.sumContentBytesByUserId(userId), size);
         Note note = Note.builder()
                 .userId(userId)
                 .deckId(req.deckId())
@@ -50,7 +67,7 @@ public class CardService {
                 .tags(content.tags())
                 .build();
         noteRepository.save(note);
-
+        if (requestKey != null) idempotency.complete(userId, requestKey, note.getId());
 
         for (int ordinal : content.ordinals()) {
             cardRepository.save(Card.builder().noteId(note.getId()).deckId(req.deckId()).cardOrdinal(ordinal).build());
@@ -64,6 +81,11 @@ public class CardService {
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Note not found"));
         NoteContent content = NoteContent.validate(note.getNoteType(), req.fieldsJson(), req.tags() == null ? note.getTags() : req.tags());
+        int size = UsageLimits.bytes(content.fieldsJson()), previousSize = UsageLimits.bytes(note.getFieldsJson());
+        UsageLimits.checkNoteSize(size, previousSize);
+        if (size > previousSize && size > UsageLimits.ALWAYS_EDITABLE_BYTES) {
+            UsageLimits.checkNoteBytes(noteRepository.sumContentBytesByUserId(userId), size - previousSize);
+        }
         note.setFieldsJson(content.fieldsJson());
         note.setTags(content.tags());
         // Siempre cambia algo en la nota para que la versión avance y dos ediciones simultáneas no se pisen;
@@ -115,7 +137,8 @@ public class CardService {
                 .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
         
         if (limit < 1 || limit > 1000) throw new com.loopdeck.exception.InvalidInputException("El tamaño de repaso debe estar entre 1 y 1000");
-        List<Card> dueCards = cardRepository.findDueCardsByDeckId(deckId, Instant.now(), limit);
+        Instant now = Instant.now();
+        List<Card> dueCards = cardRepository.findDueCardsByDeckId(deckId, now, calendar.dayEnd(now), limit);
         
         // Fetch all related notes in a single batch query
         List<String> noteIds = dueCards.stream().map(Card::getNoteId).toList();
@@ -137,12 +160,13 @@ public class CardService {
         if (limit < 1 || limit > 100 || !List.of("new_first", "review_first", "mixed").contains(order))
             throw new com.loopdeck.exception.InvalidInputException("Configuración de repaso no válida");
         Instant now = Instant.now();
-        var dueCards = cardRepository.findStudyBatch(deckId, now, limit, order);
+        Instant dayEnd = calendar.dayEnd(now);
+        var dueCards = cardRepository.findStudyBatch(deckId, now, dayEnd, limit, order);
         var noteIds = dueCards.stream().map(Card::getNoteId).distinct().toList();
         var notes = noteIds.isEmpty() ? Map.<String,Note>of() : noteRepository.findAllById(noteIds).stream().collect(java.util.stream.Collectors.toMap(Note::getId, note -> note));
         var intervalMap = fsrsScheduler.previewAll(dueCards);
         var items = dueCards.stream().map(card -> new DueCardDto(card, notes.get(card.getNoteId()), intervalMap.get(card.getId()))).toList();
-        var raw = cardRepository.getStatsForDecks(List.of(deckId), now);
+        var raw = cardRepository.getStatsForDecks(List.of(deckId), now, dayEnd);
         var counts = raw.isEmpty() ? new DeckService.DeckStats(deckId,0,0,0,0,0) : new DeckService.DeckStats(deckId,
             count(raw.get(0).getNewCount()), count(raw.get(0).getLearningCount()), count(raw.get(0).getReviewCount()),
             count(raw.get(0).getTotalCount()), count(raw.get(0).getNoteCount()));

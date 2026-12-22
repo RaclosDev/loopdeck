@@ -21,8 +21,8 @@
         <java.version>21</java.version>
         <!-- Argumentos extra para la JVM de los tests (la CI pasa -DargLine=...); el agente de JaCoCo va aparte. -->
         <argLine></argLine>
-        <jacoco.line.minimum>0.58</jacoco.line.minimum>
-        <jacoco.branch.minimum>0.41</jacoco.branch.minimum>
+        <jacoco.line.minimum>0.77</jacoco.line.minimum>
+        <jacoco.branch.minimum>0.67</jacoco.branch.minimum>
         <jjwt.version>0.12.6</jjwt.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
@@ -48,7 +48,7 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- FSRS v5 spaced-repetition scheduler -->
+        <!-- Planificador de repetición espaciada (parámetros de FSRS-6) -->
         <dependency>
             <groupId>io.github.open-spaced-repetition</groupId>
             <artifactId>fsrs</artifactId>

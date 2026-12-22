@@ -6,7 +6,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 2 : undefined,
-  reporter: 'html',
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'html',
   webServer: [
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 3000',
@@ -29,8 +29,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /mobile-slow\.spec\.ts/,
+      testIgnore: [/mobile-slow\.spec\.ts/, /iphone\.spec\.ts/, /imagen\//],
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // El motor de Safari con el tamaño, el toque y el agente de un iPhone. No es un iPhone de verdad:
+      // no prueba el teclado, la app instalada ni las llaves de acceso.
+      name: 'iphone',
+      testMatch: /iphone\.spec\.ts/,
+      use: { ...devices['iPhone 15'] },
     },
     {
       // Un móvil de gama media en su primera visita: sin service worker que lo tenga ya todo guardado.

@@ -207,12 +207,13 @@ class AuthServiceTest {
         when(encoder.matches("vieja", "hash-del-atacante")).thenReturn(true);
         when(encoder.encode("nueva-segura")).thenReturn("hash-nuevo");
 
-        AuthService.AuthResponse res = service.changePassword("victima", "vieja", "nueva-segura");
+        AuthService.AuthResponse res = service.changePassword("victima", "vieja", "nueva-segura", false);
 
         assertEquals("hash-nuevo", user.getPasswordHash());
         verify(users).save(user);
         verify(refreshTokens).deleteByUserId("victima");
         verify(refreshTokens).createRefreshToken("victima");
+        verify(passkeys, never()).deleteByUserId(any());
         assertEquals("jwt", res.token());
     }
 
@@ -222,7 +223,7 @@ class AuthServiceTest {
         when(users.findById("victima")).thenReturn(Optional.of(user));
         when(encoder.matches("mala", "hash-del-atacante")).thenReturn(false);
 
-        assertThrows(ReauthenticationException.class, () -> service.changePassword("victima", "mala", "nueva-segura"));
+        assertThrows(ReauthenticationException.class, () -> service.changePassword("victima", "mala", "nueva-segura", false));
 
         assertEquals("hash-del-atacante", user.getPasswordHash());
         verify(users, never()).save(any());
@@ -234,13 +235,13 @@ class AuthServiceTest {
         User googleOnly = User.builder().id("g").email("g@example.com").name("G").googleId("g-1").build();
         when(users.findById("g")).thenReturn(Optional.of(googleOnly));
 
-        assertThrows(ConflictException.class, () -> service.changePassword("g", "x", "nueva-segura"));
+        assertThrows(ConflictException.class, () -> service.changePassword("g", "x", "nueva-segura", false));
         verify(refreshTokens, never()).deleteByUserId(any());
     }
 
     @Test
     void logoutAllDeletesEveryRefreshTokenOfTheAccount() {
-        service.logoutAll("victima");
+        service.logoutAll("victima", false);
 
         verify(refreshTokens).deleteByUserId("victima");
     }
@@ -264,5 +265,29 @@ class AuthServiceTest {
 
         assertThrows(com.loopdeck.exception.TokenRefreshException.class, () -> service.refreshToken("reutilizado"));
         verify(users, never()).findById(any());
+    }
+
+    @Test
+    void changingThePasswordOrClosingEverySessionCanAlsoRemoveThePasskeys() {
+        when(users.findById("victima")).thenReturn(Optional.of(passwordUser()));
+        when(encoder.matches("vieja", "hash-del-atacante")).thenReturn(true);
+
+        service.changePassword("victima", "vieja", "nueva-segura", true);
+        verify(passkeys).deleteByUserId("victima");
+
+        service.logoutAll("otra", true);
+        verify(passkeys).deleteByUserId("otra");
+    }
+
+    @Test
+    void aLoginWithoutAccountDoesTheSameHashingWorkAsOneWithAWrongPassword() {
+        when(users.findByEmail(any())).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> service.login(new AuthService.LoginRequest("nadie@example.com", "x".repeat(200))));
+        verify(encoder).encode(any());
+
+        when(users.findByEmail("victima@example.com")).thenReturn(Optional.of(passwordUser()));
+        assertThrows(IllegalArgumentException.class, () -> service.login(new AuthService.LoginRequest("victima@example.com", "mala")));
+        verify(encoder).matches("mala", "hash-del-atacante");
+        verify(encoder, org.mockito.Mockito.times(1)).encode(any());
     }
 }

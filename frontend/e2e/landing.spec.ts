@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 for (const width of [320, 390, 1440]) {
   test(`public landing and demo phone at ${width}px`, async ({ page }) => {
@@ -53,7 +53,7 @@ test('Entrar opens /login over the landing and the back button closes it', async
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
 });
 
-test('Continuar crea la cuenta si el email no entra', async ({ page }) => {
+test('si el email no entra, solo crea la cuenta después de confirmarlo', async ({ page }) => {
   await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
   const calls: string[] = [];
   await page.route('**/api/auth/login', (route) => {
@@ -71,8 +71,12 @@ test('Continuar crea la cuenta si el email no entra', async ({ page }) => {
   await page.getByLabel('Email', { exact: true }).fill('ana.garcia@example.com');
   await page.getByLabel('Contraseña', { exact: true }).fill('secreta');
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  // Un email mal escrito no crea otra cuenta: antes se enseña entero para revisarlo.
+  await expect(page.getByText('ana.garcia@example.com', { exact: true })).toBeVisible();
+  expect(calls).toEqual(['login']);
+  await page.getByRole('button', { name: 'Crear cuenta nueva', exact: true }).click();
+  await expect.poll(() => calls).toEqual(['login', 'register:Ana']);
   await expect(page.getByRole('alert')).toContainText('Revisa el email y la contraseña');
-  expect(calls).toEqual(['login', 'register:Ana']);
 });
 
 test('a private route without a session opens /login and returns there after signing in', async ({

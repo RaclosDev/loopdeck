@@ -591,6 +591,16 @@ function removeNotes(match: (note: Note) => boolean) {
   }
 }
 
+/** Notas por tramo de los modos de estudio, como en el servidor. */
+const STUDY_CHUNK = 200;
+
+/** Lugar de una nota en el mazo barajado: siempre el mismo para la misma semilla. */
+const shufflePlace = (text: string) =>
+  [...text].reduce(
+    (hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0,
+    2166136261,
+  );
+
 type Body = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
@@ -632,9 +642,27 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
       return Object.fromEntries(
         notes.filter((note) => note.deckId === id).map((note) => [note.id, noteState(note.id)]),
       );
-    if (sub === 'notes') {
+    if (sub === 'study-notes') {
       const own = notes.filter((note) => note.deckId === id);
-      if (!extra) return own.map((note) => ({ ...note }));
+      const seed = String(query.seed ?? '');
+      if (seed) own.sort((a, b) => shufflePlace(seed + a.id) - shufflePlace(seed + b.id));
+      else if (query.order !== 'oldest') own.reverse();
+      const offset = Number(query.offset ?? 0) || 0;
+      const chunk = own.slice(offset, offset + STUDY_CHUNK);
+      const next = offset + chunk.length;
+      return {
+        notes: chunk.map(({ id: noteId, noteType, fieldsJson, tags }) => ({
+          id: noteId,
+          noteType,
+          fieldsJson,
+          tags,
+        })),
+        total: own.length,
+        next: next < own.length ? next : null,
+      };
+    }
+    if (sub === 'notes' && extra) {
+      const own = notes.filter((note) => note.deckId === id);
       if (extra === 'tags')
         return [...new Set(own.flatMap((note) => note.tags.split(',').map((tag) => tag.trim())))]
           .filter(Boolean)
@@ -734,7 +762,7 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
           learningStep: 0,
           intervalDays: Math.round(custom / (24 * 60)),
         });
-      return { card: { ...card }, reviewId };
+      return { card: { ...card }, reviewId, intervals: toDto(card).intervals };
     }
     if (sub === 'restore') {
       const previous = snapshots.get(String(data.reviewId));

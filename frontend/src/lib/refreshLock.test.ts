@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { refreshAcrossTabs } from './refreshLock';
+import { SessionClosed, refreshAcrossTabs, refreshSettled } from './refreshLock';
 
 const jwt = (exp: number, sub = 'a') => `e30.${btoa(JSON.stringify({ sub, exp }))}.test`;
 const FRESH = jwt(4102444800);
@@ -73,5 +73,53 @@ describe('refreshAcrossTabs', () => {
     expect(two).toBe(FRESH);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith('loopdeck-refresh', expect.any(Function));
+  });
+});
+
+describe('a refresh that outlives its session', () => {
+  const revoke = vi.fn().mockResolvedValue({ ok: true });
+  beforeEach(() => {
+    localStorage.setItem('loopdeck_jwt_token', EXPIRED);
+    revoke.mockClear();
+    vi.stubGlobal('fetch', revoke);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not bring back a session closed meanwhile, and revokes the new cookie', async () => {
+    const refresh = vi.fn(async () => {
+      localStorage.removeItem('loopdeck_jwt_token');
+      return FRESH;
+    });
+    await expect(refreshAcrossTabs(EXPIRED, refresh)).rejects.toBeInstanceOf(SessionClosed);
+    expect(localStorage.getItem('loopdeck_jwt_token')).toBeNull();
+    expect(revoke).toHaveBeenCalledWith('/api/auth/logout', expect.anything());
+  });
+
+  it('keeps the session somebody opened meanwhile', async () => {
+    const refresh = vi.fn(async () => {
+      localStorage.setItem('loopdeck_jwt_token', FRESH_OTHER);
+      return FRESH;
+    });
+    await expect(refreshAcrossTabs(EXPIRED, refresh)).resolves.toBe(FRESH_OTHER);
+    expect(localStorage.getItem('loopdeck_jwt_token')).toBe(FRESH_OTHER);
+  });
+
+  it('lets others wait for it, but not forever', async () => {
+    vi.useFakeTimers();
+    let finish!: (token: string) => void;
+    const running = refreshAcrossTabs(
+      EXPIRED,
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    const settled = vi.fn();
+    void refreshSettled().then(settled);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(settled).toHaveBeenCalled();
+    vi.useRealTimers();
+    finish(FRESH);
+    await running;
+    await expect(refreshSettled()).resolves.toBeUndefined();
   });
 });

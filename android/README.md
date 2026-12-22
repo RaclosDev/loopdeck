@@ -8,8 +8,8 @@ enfoque que la app de PorrApp.
 
 - Paquete: `es.raclos.loopdeck.twa`. `minSdkVersion` 24 (Android 7), el mínimo de
   androidbrowserhelper.
-- Pantalla de arranque con la marca sin fondo: oscura sobre papel en modo claro y clara sobre azul
-  noche en modo oscuro. Icono adaptativo con capa monocroma para los iconos temáticos de Android 13.
+- Pantalla de arranque con la marca sin fondo: negra sobre el gris cálido de la app (`#F4F3F0`) en
+  modo claro y blanca sobre casi negro (`#0E1014`) en modo oscuro, los mismos colores que la web. Icono adaptativo con capa monocroma para los iconos temáticos de Android 13.
   Las imágenes salen del icono con `native-login/make_splash.py`.
 - Sin notificaciones: LoopDeck no envía avisos, así que la app no pide ese permiso
   (`enableNotifications: false`).
@@ -41,6 +41,21 @@ El token se pide para el cliente OAuth **web** de LoopDeck
 (`498045926443-f4bj…apps.googleusercontent.com`), así que el backend lo valida como siempre. Para
 que Google reconozca la app hay además clientes OAuth **Android**, uno por huella SHA-1 (ver más abajo).
 
+## Versiones
+
+El repositorio está en la **versión 4 (1.0.3)**: `appVersionCode` en `twa-manifest.json`. La que tiene
+cada persona sale de Play Console, no de aquí.
+
+| Versión   | Qué cambió                                                                                    |
+| --------- | --------------------------------------------------------------------------------------------- |
+| 1 (1.0.0) | Primera. Se cerraba al abrirla (ver `enableSiteSettingsShortcut` más abajo).                   |
+| 2 (1.0.1) | Arregla el cierre al abrir.                                                                   |
+| 3 (1.0.2) | Icono nuevo, en claro y oscuro.                                                               |
+| 4 (1.0.3) | Icono y pantalla de arranque en blanco y negro, sin el crema.                                 |
+
+Los colores de `twa-manifest.json` y `native-login/apply.mjs` ya son los del diseño actual, pero se
+aplicarán al compilar la siguiente versión: la 4 lleva los anteriores.
+
 ## Generar el paquete
 
 Requiere Node, Bubblewrap (`npm i -g @bubblewrap/cli`) y Python con Pillow solo si cambia el
@@ -67,7 +82,7 @@ bubblewrap build --skipPwaValidation     # genera app-release-bundle.aab firmado
 Para cada versión nueva, sube `appVersionCode` y `appVersionName` en `twa-manifest.json` y el
 `version=` de `startUrl` al mismo número (`apply.mjs` lo comprueba). Cuando Google apruebe la
 versión, sube `LATEST_ANDROID_VERSION` en `frontend/src/services/androidApp.ts` para que las
-anteriores vean el aviso de actualizar.
+anteriores vean el aviso de actualizar. Hoy es 3: la 4 no consta como aprobada.
 
 ### La clave de subida
 
@@ -131,7 +146,7 @@ Hecho el 1 de diciembre de 2026 en la cuenta de desarrollador RaclosDEV:
   la cuenta tiene que existir en LoopDeck con correo y contraseña y algún mazo.
 - **Prueba cerrada «Alpha»** — 178 países, testers del grupo `porrapp-testers@googlegroups.com`
   (el mismo de PorrApp, Ascension y la cartera). La versión 1 (1.0.0) se cerraba al abrirla (ver
-  abajo); la sustituye la 2 (1.0.1). Falta pulsar _Enviar cambios a revisión_ en _Resumen de
+  abajo): hay que publicar la última del repositorio. Falta pulsar _Enviar cambios a revisión_ en _Resumen de
   publicación_.
 - **Google Cloud** (proyecto `498045926443`, «MiPorra», consentimiento en producción) — cuatro
   clientes OAuth Android para `es.raclos.loopdeck.twa`, uno por SHA-1: Play clásica, poscuántica,

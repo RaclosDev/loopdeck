@@ -162,7 +162,28 @@ describe('account data isolation', () => {
       });
       mount();
       await screen.findByText('a');
-      expect(localStorage.getItem('loopdeck_jwt_token')).toBe(tokenFor('a'));
+      await waitFor(() => expect(localStorage.getItem('loopdeck_jwt_token')).toBe(tokenFor('a')));
+    });
+
+    it('shows the app without waiting for the refresh', async () => {
+      fetchMock.mockReturnValue(new Promise(() => undefined));
+      mount();
+      await screen.findByText('a');
+      expect(auth.isLoading).toBe(false);
+      expect(fetchMock).toHaveBeenCalledWith('/api/auth/refresh', expect.anything());
+    });
+
+    it('does not bring the session back if it is closed during the refresh', async () => {
+      let answer!: (response: unknown) => void;
+      fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      mount();
+      await screen.findByText('a');
+      await act(() => auth.logout());
+      await act(async () =>
+        answer({ ok: true, status: 200, json: async () => ({ token: tokenFor('a') }) }),
+      );
+      await screen.findByText('signed-out');
+      expect(localStorage.getItem('loopdeck_jwt_token')).toBeNull();
     });
 
     it('does not call the server when another tab already left a fresh token', async () => {
@@ -186,6 +207,47 @@ describe('account data isolation', () => {
       const options = fetchMock.mock.calls[0][1] as { signal?: AbortSignal };
       expect(options.signal).toBeInstanceOf(AbortSignal);
     });
+  });
+
+  describe('startup without a token', () => {
+    beforeEach(() => localStorage.removeItem('loopdeck_jwt_token'));
+
+    it('does not make a new visitor wait, and still recovers a session from the cookie', async () => {
+      let answer!: (response: unknown) => void;
+      fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      mount();
+      await waitFor(() => expect(auth.isLoading).toBe(false));
+      expect(auth.recovering).toBe(true);
+      await act(async () =>
+        answer({ ok: true, status: 200, json: async () => ({ token: tokenFor('a') }) }),
+      );
+      await screen.findByText('a');
+      expect(auth.recovering).toBe(false);
+    });
+
+    it('a late rejection does not close the session somebody opened meanwhile', async () => {
+      let answer!: (response: unknown) => void;
+      fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      mount();
+      await waitFor(() => expect(auth.recovering).toBe(true));
+      act(() => auth.login(tokenFor('b')));
+      await act(async () => answer({ ok: false, status: 401 }));
+      await waitFor(() => expect(auth.recovering).toBe(false));
+      expect(auth.user?.id).toBe('b');
+      expect(localStorage.getItem('loopdeck_jwt_token')).toBe(tokenFor('b'));
+    });
+  });
+
+  it('deletes the draft of the card editor on logout and when another account signs in', async () => {
+    localStorage.setItem('loopdeck_card_draft:a', '{}');
+    mount();
+    await screen.findByText('a');
+    expect(localStorage.getItem('loopdeck_card_draft:a')).not.toBeNull();
+    await act(() => auth.logout());
+    expect(localStorage.getItem('loopdeck_card_draft:a')).toBeNull();
+    localStorage.setItem('loopdeck_card_draft:a', '{}');
+    act(() => auth.login(tokenFor('b')));
+    await waitFor(() => expect(localStorage.getItem('loopdeck_card_draft:a')).toBeNull());
   });
 
   describe('another tab changes the session', () => {

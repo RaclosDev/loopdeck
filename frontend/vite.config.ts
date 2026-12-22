@@ -17,7 +17,8 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'public',
       filename: 'sw.js',
-      registerType: 'autoUpdate',
+      // La versión nueva espera a que la página le dé paso (src/lib/appUpdate.ts).
+      registerType: 'prompt',
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg}'],
         // La imagen social solo la piden los rastreadores de redes: no hace falta sin conexión.
@@ -75,7 +76,7 @@ export default defineConfig({
       exclude: ['src/test/**', 'src/**/*.d.ts', 'src/main.tsx', 'src/components/ui/**'],
       reporter: ['text-summary', 'html', 'json-summary'],
       // Justo por debajo de la cobertura actual, para que no baje.
-      thresholds: { lines: 18, statements: 18, functions: 14, branches: 15 },
+      thresholds: { lines: 70, statements: 68, functions: 64, branches: 62 },
     },
   },
 });

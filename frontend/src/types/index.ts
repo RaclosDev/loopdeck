@@ -81,6 +81,15 @@ export interface ReviewBody {
   customIntervalMinutes?: number;
   /** `repetitions` de la tarjeta que vio el usuario: si el servidor tiene otro valor, responde 409. */
   expectedReps?: number;
+  /** Cuándo se respondió (ISO-8601): un repaso enviado más tarde cuenta desde entonces. */
+  reviewedAt?: string;
+}
+
+export interface ReviewResult {
+  card: Card;
+  reviewId: string;
+  /** Plazos de cada botón para la próxima vez; un servidor anterior no los envía. */
+  intervals?: Record<number, string>;
 }
 
 // DTOs from CardService.DueCardDto
@@ -99,6 +108,16 @@ export interface StudyBatch {
 export interface PreparedStudy {
   batch: StudyBatch;
   validForMs: number;
+}
+
+/** Lo que los modos de estudio necesitan de una nota. */
+export type StudyNote = Pick<Note, 'id' | 'noteType' | 'fieldsJson' | 'tags'>;
+
+/** Un tramo de las notas de un mazo; `next` es el principio del siguiente o nulo si no hay más. */
+export interface StudyNotesChunk {
+  notes: StudyNote[];
+  total: number;
+  next: number | null;
 }
 
 export interface NotePage {

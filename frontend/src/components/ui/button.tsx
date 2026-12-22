@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive/15 text-destructive hover:bg-destructive/25',
+        destructive: 'bg-destructive/15 text-destructive hover:bg-destructive/20',
         outline:
           'bg-transparent text-foreground shadow-[var(--shadow-border)] hover:shadow-[var(--shadow-border-hover)] hover:bg-secondary/60',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
@@ -19,10 +19,10 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-11 px-4',
-        sm: 'h-9 max-md:h-11 rounded-md px-3 text-[13px]',
+        sm: 'h-9 max-md:h-11 pointer-coarse:h-11 rounded-md px-3 text-[13px]',
         lg: 'h-12 rounded-lg px-5 text-[15px]',
         icon: 'size-11',
-        'icon-sm': 'size-9 max-md:size-11',
+        'icon-sm': 'size-9 max-md:size-11 pointer-coarse:size-11',
       },
     },
     defaultVariants: {

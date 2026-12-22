@@ -2,55 +2,28 @@ import { noteSides } from '../lib/noteFields';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
-import toast from 'react-hot-toast';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
+import { useStudyNotes } from '../hooks/useStudyNotes';
+import StudyMore from '../components/StudyMore';
+import { useReturnTo } from '../hooks/useReturnTo';
 import { marked } from 'marked';
-import { Deck, Note } from '../types';
 import { sanitizeHtml } from '../lib/utils';
 
 /** Notas que se pintan de cada vez: el resto llega al acercarse al final de la lista. */
 const GUIDE_PAGE = 30;
 
 function StudyGuide() {
-  const { deckId } = useParams<{ deckId: string }>();
+  const { deckId = '' } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
-  const loadStudyData = useDeckStudyLoader();
-  const [deck, setDeck] = useState<Deck | null>(null);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+  const returnTo = useReturnTo();
   const [visible, setVisible] = useState(GUIDE_PAGE);
+  const study = useStudyNotes(deckId, 'oldest', { position: visible });
+  const { deck, notes, total } = study;
   const moreRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
-        if (!d) {
-          toast.error('Mazo no encontrado');
-          navigate('/');
-          return;
-        }
-        setDeck(d);
-        setNotes(allNotes.reverse());
-        setVisible(GUIDE_PAGE);
-      } catch (e) {
-        setLoadError(true);
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, [deckId, navigate, reloadKey, loadStudyData]);
-
   // Convertir cada nota a HTML cuesta: se hace una vez por nota y solo para las que se ven.
-  const parsed = useMemo(() => new Map<string, { frontHtml: string; backHtml: string }>(), [notes]);
+  const parsed = useMemo(() => new Map<string, { frontHtml: string; backHtml: string }>(), [deck]);
   const parsedNotes = useMemo(() => {
     return notes.slice(0, visible).map((note, index) => {
       let html = parsed.get(note.id);
@@ -85,12 +58,9 @@ function StudyGuide() {
     return () => observer.disconnect();
   }, [hasMore, visible, notes.length]);
 
-  if (loadError)
-    return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
+  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
 
-  if (loading) return <StudyLoading deckId={deckId} title="Guía" shape="list" />;
-
-  if (!deck) return null;
+  if (!deck) return <StudyLoading deckId={deckId} title="Guía" shape="list" />;
 
   return (
     <div className="animate-fade-in study-guide-page">
@@ -98,8 +68,12 @@ function StudyGuide() {
         deckId={deckId}
         deckName={deck.name}
         title="Guía"
-        onBack={() => navigate(`/hub/${deckId}`)}
-        end={<span className="study-bar__count">{notes.length} conceptos</span>}
+        onBack={() => returnTo(`/hub/${deckId}`)}
+        end={
+          <span className="study-bar__count">
+            {total.toLocaleString('es-ES')} {total === 1 ? 'concepto' : 'conceptos'}
+          </span>
+        }
       />
 
       {notes.length === 0 ? (
@@ -184,6 +158,9 @@ function StudyGuide() {
             );
           })}
           {hasMore && <div ref={moreRef} aria-hidden="true" style={{ height: 1 }} />}
+          {!hasMore && study.hasMore && (
+            <StudyMore failed={study.moreFailed} onRetry={() => void study.loadMore()} />
+          )}
         </div>
       )}
 

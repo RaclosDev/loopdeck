@@ -1,265 +1,99 @@
-import { noteSides } from '../lib/noteFields';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
-import toast from 'react-hot-toast';
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
-import { marked } from 'marked';
-import { Note } from '../types';
-import { CheckCircle2 } from 'lucide-react';
-import { sanitizeHtml } from '../lib/utils';
-
-function shuffleArray<T>(array: T[]): T[] {
-  const newArr = [...array];
-  for (let i = newArr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
-  }
-  return newArr;
-}
-
-interface QuizOption {
-  text: string;
-  html: string;
-  isCorrect: boolean;
-}
+import StudyMore from '../components/StudyMore';
+import QuizFinished from '../components/QuizFinished';
+import QuizQuestion from '../components/QuizQuestion';
+import { useQuizQuestion } from '../hooks/useQuizQuestion';
+import { useStudyNotes } from '../hooks/useStudyNotes';
+import { hasQuizNotes, type QuizOption } from '../utils/quizOptions';
+import { useUnsavedWork } from '../lib/reloadGuard';
+import { useReturnToDeck } from '../utils/returnToDeck';
 
 function StudyQuiz() {
-  const { deckId } = useParams<{ deckId: string }>();
+  const { deckId = '' } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
-  const loadStudyData = useDeckStudyLoader();
+  const returnToDeck = useReturnToDeck(deckId);
 
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [options, setOptions] = useState<QuizOption[]>([]);
-  const [selectedOption, setSelectedOption] = useState<QuizOption | null>(null);
+  const [position, setPosition] = useState(0);
+  const study = useStudyNotes(deckId, 'random', { position, enough: hasQuizNotes });
+  const { deck, notes, total, hasMore } = study;
+  const question = useQuizQuestion(notes, hasMore);
+  const { index, options, selected } = question;
   const [score, setScore] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
 
+  // Una recarga por versión nueva espera a que termine el test empezado.
+  useUnsavedWork(!isFinished && (index > 0 || selected !== null));
+
+  const tooShort = !!deck && total < 2;
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
-        if (!d) {
-          toast.error('Mazo no encontrado');
-          navigate('/');
-          return;
-        }
-        if (allNotes.length < 2) {
-          toast('Necesitas al menos 2 tarjetas para el modo Quiz');
-          navigate(`/hub/${deckId}`);
-          return;
-        }
-
-        const shuffledNotes = shuffleArray(allNotes);
-        setNotes(shuffledNotes);
-        generateOptions(shuffledNotes, 0);
-      } catch {
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, [deckId, navigate, reloadKey, loadStudyData]);
-
-  const generateOptions = (allNotes: Note[], targetIndex: number) => {
-    const targetNote = allNotes[targetIndex];
-    const correctBack = noteSides(targetNote).back;
-
-    // Pick 3 random wrong answers
-    const otherNotes = allNotes.filter((_, idx) => idx !== targetIndex);
-    const shuffledOthers = shuffleArray(otherNotes);
-
-    // Take up to 3 wrong answers
-    const wrongAnswers = shuffledOthers.slice(0, 3).map((n) => noteSides(n).back);
-
-    // Combine and shuffle
-    const correctHtml = sanitizeHtml(marked.parse(correctBack) as string);
-    const wrongOptions = wrongAnswers.map((text) => ({
-      text,
-      html: sanitizeHtml(marked.parse(text) as string),
-      isCorrect: false,
-    }));
-    const allOptions = shuffleArray([
-      { text: correctBack, html: correctHtml, isCorrect: true },
-      ...wrongOptions,
-    ]);
-
-    setOptions(allOptions);
-    setSelectedOption(null);
-  };
+    if (!tooShort) return;
+    toast('Necesitas al menos 2 tarjetas para hacer un test');
+    void navigate(`/hub/${deckId}`, { replace: true });
+  }, [tooShort, deckId, navigate]);
 
   const handleOptionClick = (option: QuizOption) => {
-    if (selectedOption !== null) return; // already answered
-    setSelectedOption(option);
-
-    if (option.isCorrect) {
-      setScore((prev) => prev + 1);
-    }
+    if (selected !== null) return; // already answered
+    question.setSelected(option);
+    if (option.isCorrect) setScore((prev) => prev + 1);
   };
 
+  const isLast = index + 1 >= total;
   const handleNext = () => {
-    if (currentIndex + 1 >= notes.length) {
+    if (isLast) {
       setIsFinished(true);
-    } else {
-      const nextIndex = currentIndex + 1;
-      setCurrentIndex(nextIndex);
-      generateOptions(notes, nextIndex);
+      return;
     }
+    question.show(index + 1);
+    setPosition(index + 1);
   };
 
-  if (loadError)
-    return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
+  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
 
-  if (loading) {
+  if (!deck || tooShort) {
     return <StudyLoading deckId={deckId} title="Test de opciones" />;
   }
 
-  if (isFinished) {
+  // Si entre tramos se han borrado tarjetas, puede no quedar ninguna más.
+  if (isFinished || index >= total)
     return (
-      <div
-        className="study-container"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+      <QuizFinished
+        title="¡Test terminado!"
+        actions={
+          <button className="btn btn-primary" onClick={returnToDeck}>
+            Volver al mazo
+          </button>
+        }
       >
-        <div className="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500 mb-4">
-          <CheckCircle2 className="w-8 h-8" />
-        </div>
-        <h2 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>¡Test terminado!</h2>
-        <p style={{ color: 'var(--text-muted)', fontSize: '1.2rem', marginBottom: '2rem' }}>
-          Has acertado <strong>{score}</strong> de {notes.length}
-        </p>
-        <button className="btn btn-primary" onClick={() => navigate(`/hub/${deckId}`)}>
-          Volver al mazo
-        </button>
-      </div>
+        Has acertado <strong>{score}</strong> de {total}
+      </QuizFinished>
     );
-  }
-
-  const currentNote = notes[currentIndex];
-  const questionHtml = sanitizeHtml(
-    marked.parse(currentNote ? noteSides(currentNote).front : '') as string,
-  );
 
   return (
     <div className="study-container">
       <StudyBar
         deckId={deckId}
         title="Test de opciones"
-        onBack={() => navigate(`/hub/${deckId}`)}
-        end={<StudyCount current={currentIndex + 1} total={notes.length} />}
+        onBack={returnToDeck}
+        end={<StudyCount current={index + 1} total={total} label="Pregunta" />}
       />
-
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          width: '100%',
-          maxWidth: '800px',
-          margin: '0 auto',
-          padding: '0 20px',
-          paddingTop: '20px',
-        }}
-      >
-        {/* Question Card */}
-        <div
-          className="card"
-          style={{ width: '100%', padding: '2rem', marginBottom: '2rem', textAlign: 'center' }}
-        >
-          <div
-            style={{
-              fontSize: '0.8rem',
-              color: 'var(--text-muted)',
-              marginBottom: '1rem',
-              fontWeight: 600,
-              letterSpacing: '1px',
-            }}
-          >
-            PREGUNTA
-          </div>
-          <div
-            className="flashcard-content"
-            style={{ fontSize: '1.2rem' }}
-            dangerouslySetInnerHTML={{ __html: questionHtml }}
-          />
-        </div>
-
-        {/* Options Grid */}
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {options.map((option, idx) => {
-            let bgColor = 'var(--bg-glass-strong)';
-            let borderColor = 'var(--border-subtle)';
-            let textColor = 'var(--text-primary)';
-
-            if (selectedOption !== null) {
-              if (option.isCorrect) {
-                bgColor = 'var(--color-success-bg)';
-                borderColor = 'var(--color-success)';
-              } else if (selectedOption === option && !option.isCorrect) {
-                bgColor = 'var(--color-danger-bg)';
-                borderColor = 'var(--color-danger)';
-              }
-            }
-
-            return (
-              <button
-                key={idx}
-                className="quiz-option-btn"
-                style={{
-                  background: bgColor,
-                  border: `1px solid ${borderColor}`,
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '1.2rem',
-                  textAlign: 'left',
-                  color: textColor,
-                  cursor: selectedOption === null ? 'pointer' : 'default',
-                  transition: 'all 0.2s',
-                  opacity:
-                    selectedOption !== null && !option.isCorrect && selectedOption !== option
-                      ? 0.4
-                      : 1,
-                }}
-                onClick={() => handleOptionClick(option)}
-                disabled={selectedOption !== null}
-              >
-                <div
-                  className="flashcard-content"
-                  style={{ fontSize: '1rem', margin: 0 }}
-                  dangerouslySetInnerHTML={{ __html: option.html }}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Next Button */}
-        {selectedOption !== null && (
-          <div style={{ marginTop: '2rem', animation: 'fadeIn 0.3s' }}>
-            <button
-              className="btn btn-primary"
-              onClick={handleNext}
-              style={{ padding: '0.8rem 3rem', fontSize: '1.1rem' }}
-            >
-              Siguiente
-            </button>
-          </div>
-        )}
-      </div>
+      {question.waiting ? (
+        <StudyMore failed={study.moreFailed} onRetry={() => void study.loadMore()} />
+      ) : (
+        <QuizQuestion
+          note={notes[index]}
+          options={options}
+          selected={selected}
+          onSelect={handleOptionClick}
+          nextLabel={isLast ? 'Ver resultado' : 'Siguiente'}
+          onNext={handleNext}
+          takeFocus={question.started}
+        />
+      )}
     </div>
   );
 }

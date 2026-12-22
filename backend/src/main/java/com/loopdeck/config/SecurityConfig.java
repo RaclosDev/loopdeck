@@ -109,11 +109,11 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf
                 .csrfTokenRepository(org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
-                // Las métricas de carga se envían con sendBeacon, que no puede añadir la cabecera CSRF.
-                .ignoringRequestMatchers("/api/version", "/api/vitals")
+                // Las métricas y los errores del navegador se envían con sendBeacon, que no puede añadir la cabecera CSRF.
+                .ignoringRequestMatchers("/api/version", "/api/vitals", "/api/client-errors")
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/version", "/api/vitals").permitAll()
+                .requestMatchers("/api/version", "/api/vitals", "/api/client-errors").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()
             )

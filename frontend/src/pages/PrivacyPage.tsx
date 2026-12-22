@@ -1,13 +1,14 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { PRIVACY_PATH } from '../lib/authRedirect';
+import { usePageMeta, useScrollToSection } from '../utils/pageMeta';
 import PublicFooter from './landing/PublicFooter';
 import PublicHeader from './landing/PublicHeader';
 import './landing/family.css';
 import './landing.css';
 
 const CONTACT = 'raclosdev@gmail.com';
-const UPDATED = '14 de diciembre de 2026';
+const UPDATED = '22 de diciembre de 2026';
 
 /**
  * Política de privacidad, pública con o sin sesión: la enlazan el pie de la web, el acceso de la
@@ -16,13 +17,12 @@ const UPDATED = '14 de diciembre de 2026';
  */
 export default function PrivacyPage() {
   const { token } = useAuth();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    document.title = 'Política de privacidad · LoopDeck';
-    return () => {
-      document.title = 'LoopDeck';
-    };
-  }, []);
+  useScrollToSection();
+  usePageMeta({
+    description:
+      'Qué datos guarda LoopDeck, para qué los usa, con quién los comparte y cómo descargarlos o borrar tu cuenta.',
+    path: PRIVACY_PATH,
+  });
 
   return (
     <div className="landing-page ld-page fam">
@@ -48,28 +48,55 @@ export default function PrivacyPage() {
             <li>
               <strong>Cuenta:</strong> tu nombre, tu correo y, si creas una contraseña, su huella
               cifrada (nunca la contraseña). Si entras con Google, el identificador de tu cuenta de
-              Google. Si usas huella o llave de acceso, su clave pública.
+              Google. Si usas huella o llave de acceso, su clave pública, el nombre que le pongas y
+              cuándo la creaste y la usaste; la huella no sale de tu dispositivo.
             </li>
             <li>
-              <strong>Lo que estudias:</strong> mazos, notas, tarjetas, etiquetas, enlaces a
-              imágenes, los apuntes DOCX que subas y el historial de tus repasos (cuándo y cómo
-              respondiste) para calcular el siguiente.
+              <strong>Lo que estudias:</strong> mazos, notas, tarjetas, etiquetas, las fotos que
+              añadas desde tu galería (se reducen en tu dispositivo y se guardan con la tarjeta),
+              los enlaces a imágenes de internet, los apuntes DOCX que subas y el historial de tus
+              repasos (cuándo y cómo respondiste) para calcular el siguiente.
             </li>
             <li>
-              <strong>Sesión:</strong> una cookie de sesión segura y, en tu dispositivo, el token de
-              acceso y tus preferencias (tema, color, ajustes de estudio).
+              <strong>Sesión:</strong> una cookie de sesión segura, imprescindible para no pedirte
+              la contraseña cada vez.
+            </li>
+            <li>
+              <strong>En tu dispositivo:</strong> el token de acceso, tus preferencias (tema, color,
+              ajustes de estudio), una copia de tus mazos y notas para consultarlos sin conexión,
+              los repasos que aún no se han podido enviar y el borrador de la tarjeta que estés
+              escribiendo.
             </li>
             <li>
               <strong>App de Android:</strong> la versión de la app con la que abres tu cuenta y
               cuándo, para saber si está al día.
             </li>
             <li>
+              <strong>Uso de la IA:</strong> cuánto la usa tu cuenta cada día, para aplicar los
+              límites. Es solo un número: no guardamos lo que preguntas ni lo que responde, salvo
+              las tarjetas que decidas crear con ello.
+            </li>
+            <li>
+              <strong>Claves de petición:</strong> un código aleatorio por cada mazo, tarjeta o
+              plantilla que creas, para no duplicarlo si se corta la conexión y se repite el envío.
+            </li>
+            <li>
               <strong>Datos técnicos:</strong> la dirección IP se usa al momento para limitar
-              intentos de acceso y peticiones a la IA, y no se guarda con tu cuenta. El servidor
-              registra datos técnicos de las peticiones (ruta, resultado y duración) sin el
-              contenido de tus tarjetas. También anota cuánto tarda en cargar cada pantalla, sin
-              asociarlo a tu cuenta: el tipo de pantalla, si es móvil u ordenador y el tipo de
-              conexión.
+              intentos de acceso y peticiones, y no se guarda con tu cuenta. El servidor registra
+              las peticiones lentas o con error (tipo de petición, resultado y duración), y el uso
+              de las llaves de acceso con el identificador interno de tu cuenta, sin el contenido de
+              tus tarjetas.
+            </li>
+            <li>
+              <strong>Velocidad de carga:</strong> cuánto tarda en cargar cada pantalla, sin
+              asociarlo a tu cuenta: el tipo de pantalla, si es móvil u ordenador, el tipo de
+              conexión y si la app está instalada. Solo conservamos recuentos por día.
+            </li>
+            <li>
+              <strong>Errores de la app:</strong> si algo falla en tu navegador, nos llega el
+              mensaje técnico del error, el tipo de pantalla, la versión y si es móvil u ordenador.
+              Va sin tu cuenta, y antes de enviarlo se quitan los textos entre comillas, los correos
+              y las direcciones para que no lleve contenido tuyo.
             </li>
           </ul>
           <p>
@@ -81,39 +108,50 @@ export default function PrivacyPage() {
           <h2>Con quién se comparten</h2>
           <ul>
             <li>
-              <strong>Google:</strong> si entras con Google, para confirmar tu identidad. Si usas
-              las funciones de IA (definiciones, tarjetas generadas o el tutor), el texto de tu
-              petición y del mazo que la acompaña se envía a Google Gemini para generar la
-              respuesta.
+              <strong>Google:</strong> la pantalla de acceso carga su botón «Continuar con Google»,
+              así que Google recibe tu dirección IP al abrirla. Si entras con él, confirma tu
+              identidad y nos da tu nombre y tu correo. Si usas las funciones de IA (definiciones,
+              tarjetas generadas o el tutor), el texto de tu petición y del mazo que la acompaña se
+              envía a Google Gemini para generar la respuesta.
             </li>
             <li>
               <strong>Resend:</strong> envía el correo para recuperar la contraseña cuando lo pides.
             </li>
             <li>
               <strong>Wikipedia y Wikimedia Commons:</strong> al buscar una definición o una imagen,
-              tu dispositivo les consulta el término directamente.
+              tu dispositivo les consulta el término directamente. Las imágenes de internet que
+              pongas en una tarjeta también se cargan desde la web donde están.
             </li>
             <li>
-              <strong>Alojamiento y base de datos:</strong> los proveedores donde se ejecuta el
-              servidor y se guarda la base de datos (PostgreSQL), que solo la custodian.
+              <strong>Alojamiento:</strong> Render ejecuta el servidor, Neon guarda la base de datos
+              y Cloudflare protege y distribuye la web. Tratan los datos solo para prestar ese
+              servicio.
             </li>
           </ul>
           <p>Las conexiones van cifradas (HTTPS).</p>
 
           <h2>Cuánto tiempo</h2>
           <p>
-            Mientras tengas la cuenta. Las sesiones caducan solas si no usas la app. Al borrar la
-            cuenta se eliminan al momento tus mazos, tarjetas, historial, apuntes y sesiones.
+            Tu cuenta y lo que estudias, mientras tengas la cuenta. Al borrarla se eliminan al
+            momento de la base de datos tus mazos, tarjetas, fotos, historial, apuntes, llaves de
+            acceso y sesiones. Lo demás caduca solo:
           </p>
+          <ul>
+            <li>Las sesiones, a los 30 días sin usar la app y siempre a los 60.</li>
+            <li>El uso diario de la IA y las claves de petición, a los 30 días.</li>
+            <li>Los recuentos de velocidad de carga, a los 180 días.</li>
+          </ul>
 
           <h2 id="borrar-cuenta">Tus derechos</h2>
           <p>
-            Desde <strong>Configuración</strong> puedes descargar todos tus datos en un archivo y
-            borrar tu cuenta con todo su contenido, en la web y en la app. También puedes pedir
-            acceso, rectificación, supresión, portabilidad u oposición escribiendo a{' '}
-            <a href={`mailto:${CONTACT}`}>{CONTACT}</a>; si no puedes entrar en tu cuenta, escribe
-            desde su correo y la borraremos. Si crees que no se han atendido tus derechos, puedes
-            reclamar ante la Agencia Española de Protección de Datos (aepd.es).
+            Desde <strong>Configuración</strong> puedes descargar tus datos en un archivo: tu
+            cuenta, mazos, notas con sus fotos, tarjetas, historial de repasos, los apuntes DOCX
+            completos y la lista de tus llaves de acceso. También puedes borrar tu cuenta con todo
+            su contenido, en la web y en la app, o pedir acceso, rectificación, supresión,
+            portabilidad u oposición escribiendo a <a href={`mailto:${CONTACT}`}>{CONTACT}</a>; si
+            no puedes entrar en tu cuenta, escribe desde su correo y la borraremos. Si crees que no
+            se han atendido tus derechos, puedes reclamar ante la Agencia Española de Protección de
+            Datos (aepd.es).
           </p>
 
           <h2>Menores</h2>

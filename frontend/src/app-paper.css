@@ -4,31 +4,13 @@
 
 :root {
   --app-ink: var(--ink);
-  --app-sheet: var(--paper);
-  --app-hi: #ffe68c;
-  --app-shadow: 6px 8px 0 rgba(17, 24, 39, 0.16);
   --app-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-::selection {
-  background: var(--app-hi);
-  color: var(--app-ink);
-}
-
-/* ---------- Pared ---------- */
-
-body.light-mode {
-  background: var(--wall);
 }
 
 /* ---------- Navegación ---------- */
 
 body.light-mode .sidebar {
   background: transparent;
-  border-right: 1px solid var(--app-ink);
-}
-body.light-mode .sidebar-header {
-  border-bottom: 1px solid var(--app-ink);
 }
 body.light-mode .brand span:last-child {
   color: var(--accent-primary);
@@ -43,42 +25,22 @@ body.light-mode .sidebar .nav-item:hover {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 body.light-mode .sidebar .nav-item.active {
-  background: var(--app-sheet);
-  border: 1px solid var(--app-ink);
-  box-shadow: none;
   font-weight: 700;
 }
 body.light-mode .sidebar .nav-item.active .nav-icon {
   color: var(--accent-primary);
 }
-body.light-mode .mobile-top-bar {
-  border-bottom: 1px solid var(--app-ink);
-}
 body.light-mode .mobile-bottom-nav {
-  background: var(--app-sheet);
-  border: 1px solid var(--app-ink);
   box-shadow: none;
 }
 
 /* ---------- Hojas ---------- */
-
-body.light-mode .main-content-inner:not(.sheet-canvas),
-body.light-mode .paper-sheet {
-  background: var(--app-sheet);
-  border: 1px solid var(--app-ink);
-  border-radius: 6px;
-  box-shadow: var(--app-shadow);
-}
 body.light-mode .main-content-inner .paper-sheet {
   box-shadow: none;
 }
 
 .demo-banner {
   border-radius: 3px;
-}
-body.light-mode .demo-banner {
-  background: var(--app-hi);
-  border: 2px dashed var(--app-ink);
 }
 
 /* ---------- Botones ---------- */
@@ -91,54 +53,6 @@ body.light-mode .demo-banner {
   font-weight: 400;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  transition:
-    transform 160ms var(--app-ease),
-    box-shadow 160ms var(--app-ease),
-    background-color 160ms var(--app-ease);
-}
-.canvas-heading .canvas-create {
-  border: 1px solid var(--app-ink);
-  box-shadow: none;
-}
-.sheet-action--primary {
-  border: 1px solid var(--app-ink);
-  box-shadow: none;
-}
-.btn-primary,
-.paper-button.bg-primary {
-  box-shadow: none;
-}
-.canvas-heading .canvas-create:hover,
-.sheet-action--primary:hover:not(:disabled) {
-  transform: translate(-1px, -2px);
-  box-shadow: none;
-}
-.btn-primary:hover:not(:disabled),
-.paper-button.bg-primary:hover:not(:disabled) {
-  transform: translate(-1px, -2px);
-  box-shadow: none;
-}
-.canvas-heading .canvas-create:active,
-.sheet-action--primary:active:not(:disabled) {
-  transform: translate(2px, 3px);
-  box-shadow: none;
-}
-.btn-primary:active:not(:disabled),
-.paper-button.bg-primary:active:not(:disabled) {
-  transform: translate(2px, 3px);
-  box-shadow: none;
-}
-
-/* ---------- Tarjeta de estudio ---------- */
-
-.flashcard-face {
-  border: 1px solid var(--app-ink);
-  border-radius: 6px;
-  background: var(--app-sheet);
-  box-shadow: var(--app-shadow);
-}
-body.dark-mode .flashcard-face {
-  box-shadow: none;
 }
 
 /* Hueco de una tarjeta cloze ya descubierto: subrayado de fosforito sobre el papel y tinta del
@@ -147,7 +61,6 @@ body.dark-mode .flashcard-face {
 .cloze-revealed {
   padding: 0 0.12em;
   border-radius: 2px;
-  background: linear-gradient(transparent 55%, var(--app-hi) 55%);
   color: var(--accent-primary);
   font-weight: 700;
   -webkit-box-decoration-break: clone;

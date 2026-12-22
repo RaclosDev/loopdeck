@@ -2,10 +2,6 @@
  * Portada con muro de tarjetas, con el mismo acabado que la de PorrApp: pared neutra, hojas
  * blancas con borde fino, botones planos y un solo acento. Los colores vienen de `landing.css`.
  */
-
-.ld-muro {
-  --ld-snap: cubic-bezier(0.32, 0.72, 0, 1);
-}
 .ld-muro .fam-h2 {
   line-height: 1.12;
   text-wrap: balance;
@@ -274,22 +270,27 @@
 /* Las cuatro notas van siempre en el mismo orden: cada una con su color, como en la app. */
 :is(.ld-tile, .ld-bar):nth-child(1) {
   --rate: var(--ld-again);
+  --rate-ink: var(--ld-again-ink);
 }
 :is(.ld-tile, .ld-bar):nth-child(2) {
   --rate: var(--ld-hard);
+  --rate-ink: var(--ld-hard-ink);
+  --rate-on: var(--ld-hard-on);
 }
 :is(.ld-tile, .ld-bar):nth-child(3) {
   --rate: var(--ld-good);
+  --rate-ink: var(--ld-good-ink);
   --rate-on: var(--ld-good-on);
 }
 :is(.ld-tile, .ld-bar):nth-child(4) {
   --rate: var(--ld-easy);
+  --rate-ink: var(--ld-easy-ink);
 }
 .ld-tile {
   border-color: var(--rate, var(--ld-ink));
 }
 .ld-tile__label {
-  color: var(--rate, inherit);
+  color: var(--rate-ink, inherit);
 }
 button.ld-tile {
   cursor: pointer;
@@ -312,7 +313,7 @@ button.ld-tile[aria-pressed='true'] .ld-tile__label {
   color: inherit;
 }
 button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
-  color: color-mix(in srgb, var(--rate-on, var(--ld-sheet)) 72%, transparent);
+  color: inherit;
   border-color: color-mix(in srgb, var(--rate-on, var(--ld-sheet)) 30%, transparent);
 }
 

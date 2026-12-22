@@ -1,0 +1,32 @@
+name: Monitor de producción
+
+# Pregunta la versión a producción cada media hora. Si no responde en varios intentos, el workflow falla
+# y GitHub avisa por correo a quien editó por última vez la programación. /api/version no consulta la
+# base de datos: no la despierta ni gasta sus horas.
+#
+# GitHub puede retrasar las ejecuciones programadas y las desactiva a los 60 días sin actividad en el
+# repositorio: es un aviso básico, no un compromiso de disponibilidad.
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.repository == 'RaclosDev/loopdeck'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Check /api/version
+        run: bash scripts/comprobar-produccion.sh https://loopdeck.raclos.es

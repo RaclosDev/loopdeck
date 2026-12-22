@@ -35,12 +35,13 @@ import java.nio.charset.StandardCharsets;
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
-
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(RequestBodyLimitFilter.class);
 
     /** Cuerpo máximo de la API: una nota con varias imágenes comprimidas cabe de sobra. */
     static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+    /** Métricas y errores del navegador: son unas líneas y llegan sin sesión. */
+    static final int MAX_REPORT_BYTES = 64 * 1024;
     /** Lote de importación (hasta 100 notas por petición desde la app). */
     static final int MAX_IMPORT_BYTES = 16 * 1024 * 1024;
 
@@ -72,6 +73,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     static int limitFor(HttpServletRequest request) {
         String path = request.getRequestURI();
+        if (path != null && (path.startsWith("/api/client-errors") || path.startsWith("/api/vitals"))) return MAX_REPORT_BYTES;
         boolean importBatch = path != null && (path.endsWith("/import") || path.startsWith("/api/templates/import"));
         return importBatch ? MAX_IMPORT_BYTES : MAX_BODY_BYTES;
     }

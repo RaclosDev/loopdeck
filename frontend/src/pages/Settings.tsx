@@ -9,8 +9,11 @@ import { SegmentedControl } from '../components/ui/segmented-control';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import toast from 'react-hot-toast';
-import { accountApi } from '../services/api';
+import { accountApi, type Reauth } from '../services/api';
+import { reauthMessage } from '../lib/reauth';
 import { clearReviewOutbox } from '../lib/reviewOutbox';
+import { flushPendingReviews } from '../services/reviewSync';
+import ReauthDialog from '../components/ReauthDialog';
 import PasskeySettings from '../components/PasskeySettings';
 import AccountSecuritySettings from '../components/AccountSecuritySettings';
 import {
@@ -21,7 +24,15 @@ import {
   DialogFooter,
 } from '../components/ui/dialog';
 
-const PRESETS = ['#0085FF', '#E11D48', '#06B6D4', '#FF5E00', '#8B5CF6', '#10B981'];
+const PRESETS = [
+  { color: '#0b5f74', name: 'Petróleo (de serie)' },
+  { color: '#0085FF', name: 'Azul' },
+  { color: '#E11D48', name: 'Rojo' },
+  { color: '#06B6D4', name: 'Turquesa' },
+  { color: '#FF5E00', name: 'Naranja' },
+  { color: '#8B5CF6', name: 'Violeta' },
+  { color: '#10B981', name: 'Verde' },
+];
 
 export default function Settings() {
   const { user, logout } = useAuth();
@@ -41,7 +52,12 @@ export default function Settings() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [exporting, setExporting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  /** Repasos que no se han podido enviar antes de limpiar. */
+  const [unsentReviews, setUnsentReviews] = useState(0);
+  /** Cambia cuando otra sección quita las llaves, para que la lista se vuelva a pedir. */
+  const [passkeysVersion, setPasskeysVersion] = useState(0);
 
   const handleExport = async () => {
     setExporting(true);
@@ -60,18 +76,21 @@ export default function Settings() {
     }
   };
 
-  const handleDeleteAccount = async () => {
-    setDeleting(true);
+  /** Devuelve el mensaje si no se ha podido confirmar la identidad; si no, `null`. */
+  const handleDeleteAccount = async (proof: Reauth): Promise<string | null> => {
     try {
-      await accountApi.deleteAccount();
-      localStorage.clear();
-      await clearReviewOutbox();
-      await logout();
-      window.location.href = '/';
-    } catch {
-      toast.error('No se ha podido borrar la cuenta. Inténtalo de nuevo.');
-      setDeleting(false);
+      await accountApi.deleteAccount(proof);
+    } catch (err) {
+      const message = reauthMessage(err);
+      if (!message) toast.error('No se ha podido borrar la cuenta. Inténtalo de nuevo.');
+      return message;
     }
+    // La cuenta ya no existe: pase lo que pase al limpiar, hay que salir de ella.
+    localStorage.clear();
+    await clearReviewOutbox();
+    await logout().catch(() => undefined);
+    window.location.href = '/';
+    return null;
   };
 
   const handleColorChange = (color: string) => {
@@ -80,12 +99,28 @@ export default function Settings() {
   };
 
   // logout() borra lo local y espera a que el servidor anule la cookie; navegar antes la cortaría.
+  // Limpiar borra también los repasos que aún no han llegado al servidor: antes se intentan enviar y,
+  // si alguno no sale, se avisa y hay que confirmarlo.
   const handleClearLocalData = async () => {
+    setClearing(true);
+    if (!DEMO && user && unsentReviews === 0) {
+      const unsent = await flushPendingReviews(user.id);
+      if (unsent > 0) {
+        setUnsentReviews(unsent);
+        setClearing(false);
+        return;
+      }
+    }
     await logout();
     if (DEMO) return; // logout() ya ha salido de la demo
     localStorage.clear();
     await clearReviewOutbox();
     window.location.href = '/';
+  };
+
+  const openClearModal = () => {
+    setUnsentReviews(0);
+    setShowClearModal(true);
   };
 
   const handleLogout = async () => {
@@ -149,7 +184,7 @@ export default function Settings() {
             >
               Tema
             </span>
-            <div className="flex gap-3" role="group" aria-labelledby="settings-theme">
+            <div className="flex flex-wrap gap-3" role="group" aria-labelledby="settings-theme">
               <Button
                 type="button"
                 variant={currentTheme === 'dark' ? 'default' : 'secondary'}
@@ -174,7 +209,7 @@ export default function Settings() {
               htmlFor="settings-accent-color"
               className="form-label mb-3 block uppercase tracking-wide text-xs"
             >
-              Color Principal
+              Color principal
             </label>
             <div className="flex items-center gap-4 mb-3">
               <input
@@ -183,24 +218,25 @@ export default function Settings() {
                 aria-label="Seleccionar color de acento personalizado"
                 value={customColor}
                 onChange={(e) => handleColorChange(e.target.value)}
-                className="w-12 h-12 p-0 border-0 rounded-xl cursor-pointer bg-transparent"
+                className="w-12 h-12 shrink-0 p-0 border-0 rounded-xl cursor-pointer bg-transparent"
               />
-              <div className="flex gap-3 flex-wrap items-center">
-                {PRESETS.map((color) => (
+              <div className="flex gap-2 flex-wrap items-center">
+                {PRESETS.map(({ color, name }) => (
                   <button
                     key={color}
                     type="button"
                     onClick={() => handleColorChange(color)}
-                    className="w-10 h-10 rounded-full cursor-pointer p-0 transition-transform hover:scale-110"
+                    className="w-11 h-11 rounded-full cursor-pointer p-0 transition-transform hover:scale-110"
                     style={{
                       background: color,
                       border:
-                        customColor === color
+                        customColor.toLowerCase() === color.toLowerCase()
                           ? '3px solid var(--text-primary)'
                           : '2px solid transparent',
                     }}
-                    title={color}
-                    aria-label={`Color de tema ${color}`}
+                    title={name}
+                    aria-label={`Color ${name}`}
+                    aria-pressed={customColor.toLowerCase() === color.toLowerCase()}
                   />
                 ))}
               </div>
@@ -238,7 +274,7 @@ export default function Settings() {
 
           {user && (
             <div className="flex items-center gap-4 p-5 bg-[var(--bg-glass-strong)] rounded-xl mb-6 border border-[var(--border-subtle)]">
-              <div className="w-14 h-14 rounded-full bg-[var(--accent-primary)] flex items-center justify-center text-2xl font-black text-white">
+              <div className="w-14 h-14 rounded-full bg-[var(--accent-primary)] flex items-center justify-center text-2xl font-black text-primary-foreground">
                 {user.name?.charAt(0).toUpperCase() || '?'}
               </div>
               <div>
@@ -249,8 +285,8 @@ export default function Settings() {
           )}
 
           <div className="flex flex-col gap-3">
-            <Button variant="secondary" onClick={() => setShowClearModal(true)} className="w-full">
-              Limpiar caché Local
+            <Button variant="secondary" onClick={openClearModal} className="w-full">
+              Limpiar datos locales
             </Button>
             <Button
               variant="destructive"
@@ -261,9 +297,11 @@ export default function Settings() {
             </Button>
           </div>
 
-          {!DEMO && <PasskeySettings />}
+          {!DEMO && <PasskeySettings key={passkeysVersion} />}
 
-          {!DEMO && <AccountSecuritySettings />}
+          {!DEMO && (
+            <AccountSecuritySettings onPasskeysRemoved={() => setPasskeysVersion((v) => v + 1)} />
+          )}
 
           {!DEMO && (
             <div className="mt-8 pt-6 border-t border-[var(--border-subtle)]">
@@ -306,7 +344,7 @@ export default function Settings() {
         </div>
       )}
 
-      <Dialog open={showDeleteModal} onOpenChange={(open) => !deleting && setShowDeleteModal(open)}>
+      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Borrar cuenta</DialogTitle>
@@ -329,7 +367,6 @@ export default function Settings() {
             <Button
               variant="secondary"
               className="flex-1"
-              disabled={deleting}
               onClick={() => setShowDeleteModal(false)}
             >
               Cancelar
@@ -337,29 +374,59 @@ export default function Settings() {
             <Button
               variant="destructive"
               className="flex-1"
-              disabled={deleting || deleteConfirmation.trim().toUpperCase() !== 'BORRAR'}
-              onClick={handleDeleteAccount}
+              disabled={deleteConfirmation.trim().toUpperCase() !== 'BORRAR'}
+              onClick={() => {
+                setShowDeleteModal(false);
+                setConfirmingDelete(true);
+              }}
             >
-              {deleting ? 'Borrando…' : 'Borrar cuenta'}
+              Continuar
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showClearModal} onOpenChange={setShowClearModal}>
+      <ReauthDialog
+        open={confirmingDelete}
+        title="Confirma que eres tú"
+        description="Último paso: al confirmar tu identidad, la cuenta se borra para siempre."
+        confirmLabel="Borrar cuenta"
+        onConfirm={handleDeleteAccount}
+        onClose={() => setConfirmingDelete(false)}
+      />
+
+      <Dialog open={showClearModal} onOpenChange={(open) => !clearing && setShowClearModal(open)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Limpiar caché</DialogTitle>
+            <DialogTitle>Limpiar datos locales</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
             ¿Seguro que quieres limpiar los datos locales? Tendrás que volver a iniciar sesión.
           </p>
+          {unsentReviews > 0 && (
+            <p role="alert" className="text-sm font-semibold text-destructive">
+              {unsentReviews === 1
+                ? 'No se ha podido enviar 1 repaso y se perderá.'
+                : `No se han podido enviar ${unsentReviews} repasos y se perderán.`}{' '}
+              Para conservarlos, cancela y vuelve a intentarlo con conexión.
+            </p>
+          )}
           <DialogFooter className="mt-4 flex gap-3">
-            <Button variant="secondary" className="flex-1" onClick={() => setShowClearModal(false)}>
+            <Button
+              variant="secondary"
+              className="flex-1"
+              disabled={clearing}
+              onClick={() => setShowClearModal(false)}
+            >
               Cancelar
             </Button>
-            <Button variant="destructive" className="flex-1" onClick={handleClearLocalData}>
-              Limpiar
+            <Button
+              variant="destructive"
+              className="flex-1"
+              disabled={clearing}
+              onClick={handleClearLocalData}
+            >
+              {clearing ? 'Un momento…' : unsentReviews > 0 ? 'Limpiar igualmente' : 'Limpiar'}
             </Button>
           </DialogFooter>
         </DialogContent>

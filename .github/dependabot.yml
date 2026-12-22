@@ -43,13 +43,28 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: "docker"
-    directory: "/"
+    directories: ["/", "/backend", "/frontend"]
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      # Los digest de las tres recetas, en un solo PR.
+      imagenes:
+        patterns: ["*"]
     ignore:
       # El proyecto se queda en Java 21 (LTS): solo se aceptan parches de la imagen.
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
       - dependency-name: "maven"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # PostgreSQL: la versión de docker-compose.yml es también la de las pruebas contra la imagen.
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    ignore:
+      # Un salto de versión mayor necesita migrar los datos: se hace a mano.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
