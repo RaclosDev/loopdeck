@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../api/client';
-import { accountApi, decksApi, notesApi, passkeysApi, templatesApi } from './api';
+import { accountApi, aiApi, decksApi, notesApi, passkeysApi, templatesApi } from './api';
 
 vi.mock('../api/client', () => ({
   default: { post: vi.fn(), put: vi.fn(), delete: vi.fn(), get: vi.fn() },
@@ -87,5 +87,14 @@ describe('creating something carries its idempotency key', () => {
     expect(vi.mocked(api.post).mock.calls[0][2]).toEqual({
       headers: { 'Idempotency-Key': 'clave' },
     });
+  });
+});
+
+it('reports an AI reply within what the server accepts, without an empty reason', async () => {
+  vi.mocked(api.post).mockResolvedValue({ status: 204 });
+  await aiApi.report('x'.repeat(9000), '  ');
+  expect(api.post).toHaveBeenCalledWith('/ai/reports', {
+    message: 'x'.repeat(8000),
+    reason: undefined,
   });
 });
