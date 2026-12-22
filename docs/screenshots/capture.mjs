@@ -171,6 +171,10 @@ try {
   // Borrador de la siguiente pregunta: evita el placeholder recortado y el botón apagado.
   await input.fill(tutorFollowUp);
   await expect(page.getByRole("button", { name: "Enviar" })).toBeEnabled();
+  // Sin la nota del modo demo, como la franja: la captura muestra la app con una cuenta.
+  const demoNote = page.locator("p", { hasText: "Respuesta de ejemplo del modo demo" });
+  await expect(demoNote).toHaveCount(1);
+  await demoNote.evaluate((note) => note.remove());
   await capture("tutor-mobile");
 
   // 6. Progreso.
