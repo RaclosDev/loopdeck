@@ -5,7 +5,7 @@ import { findImages, type ImageResult } from '../utils/imageSearch';
 interface ImageSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (url: string) => void;
+  onSelect: (image: ImageResult) => void;
   initialQuery?: string;
   /** Título del diálogo; por defecto «Buscar imagen». */
   title?: string;
@@ -91,7 +91,7 @@ export default function ImageSearchModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="p-0 max-w-[700px]">
         <div
-          className="modal animate-slide-up"
+          className="animate-slide-up"
           style={{
             maxWidth: 700,
             width: '100%',
@@ -170,7 +170,7 @@ export default function ImageSearchModal({
               <>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 12 }}>
                   {results.length} {results.length === 1 ? 'imagen' : 'imágenes'} · Toca la que
-                  quieras usar
+                  quieras usar. Fotos de Wikimedia Commons, con su autor y licencia.
                 </div>
                 <div
                   style={{
@@ -180,17 +180,19 @@ export default function ImageSearchModal({
                   }}
                 >
                   {results.map((img) => (
-                    <button
-                      key={img.url}
-                      type="button"
-                      className="image-candidate"
-                      aria-label={`Seleccionar imagen: ${img.title}`}
-                      title={img.title}
-                      onClick={() => onSelect(img.url)}
-                    >
-                      <img src={img.url} alt="" loading="lazy" decoding="async" />
-                      <span className="image-candidate-title">{img.title}</span>
-                    </button>
+                    <div key={img.url} className="image-option">
+                      <button
+                        type="button"
+                        className="image-candidate"
+                        aria-label={`Seleccionar imagen: ${img.title}`}
+                        title={img.title}
+                        onClick={() => onSelect(img)}
+                      >
+                        <img src={img.url} alt="" loading="lazy" decoding="async" />
+                        <span className="image-candidate-title">{img.title}</span>
+                      </button>
+                      {img.credit && <p className="image-credit">{img.credit}</p>}
+                    </div>
                   ))}
                 </div>
               </>

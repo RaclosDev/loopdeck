@@ -9,6 +9,7 @@ function mockWikimedia(responses: {
   exact?: Pages | 'error';
   related?: Pages | 'error';
   commons?: Record<string, Pages | 'error'>;
+  credits?: Pages | 'error';
 }) {
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(String(input));
@@ -16,6 +17,8 @@ function mockWikimedia(responses: {
     let body: Pages | 'error' | undefined;
     if (url.hostname === 'es.wikipedia.org') {
       body = params.has('titles') ? responses.exact : responses.related;
+    } else if (params.get('iiprop') === 'extmetadata') {
+      body = responses.credits;
     } else {
       const query = (params.get('gsrsearch') ?? '').replace('filetype:bitmap|drawing ', '');
       body = responses.commons?.[query];
@@ -140,6 +143,29 @@ describe('findImages', () => {
 
     mockWikimedia({ exact: 'error', related: 'error', commons: { perro: 'error' } });
     await expect(findImages('perro')).rejects.toThrow('No se pudo buscar imágenes');
+  });
+
+  it('añade el autor y la licencia de cada foto, y sigue sin ellos si no se pueden pedir', async () => {
+    const commons = { perro: { a: commonsFile('Perro.jpg', 1), b: commonsFile('Perra.jpg', 2) } };
+    const credits = {
+      '1': {
+        title: 'File:Perro.jpg',
+        imageinfo: [
+          {
+            extmetadata: {
+              Artist: { value: '<a href="//x.test">Ana\n Ruiz</a>' },
+              LicenseShortName: { value: 'CC BY-SA 4.0' },
+            },
+          },
+        ],
+      },
+    };
+    mockWikimedia({ commons, credits });
+    const images = await findImages('perro');
+    expect(images.map((i) => i.credit)).toEqual(['Ana Ruiz · CC BY-SA 4.0', undefined]);
+
+    mockWikimedia({ commons, credits: 'error' });
+    await expect(findImages('perro')).resolves.toHaveLength(2);
   });
 
   it('no busca nada con un término vacío', async () => {

@@ -8,6 +8,7 @@ import { notesApi, aiApi } from '../services/api';
 import { handleImagePaste, compressImageFromPaste } from '../utils/imageUtils';
 import { lookupDefinition } from '../utils/definitionService';
 import ImageSearchModal from '../components/ImageSearchModal';
+import type { ImageResult } from '../utils/imageSearch';
 import { useAuth } from '../context/AuthContext';
 import { useDraftSaving, useSavedDraft } from '../hooks/useCardDraft';
 import { useDecks } from '../hooks/useDecks';
@@ -18,7 +19,7 @@ import { BookA, Info, ListPlus, Image, Folder, Search, X } from 'lucide-react';
 import { errorMessage } from '../lib/errorMessage';
 import { createRequestKey } from '../lib/requestKey';
 import { addTags } from '../lib/tags';
-import { formatTermHeading, htmlToText, sanitizeHtml } from '../lib/utils';
+import { formatTermHeading, hasCardContent, htmlToText, sanitizeHtml } from '../lib/utils';
 import { SelectMenu } from '../components/ui/select-menu';
 import FlashCard from '../components/FlashCard';
 import { Button } from '../components/ui/button';
@@ -87,7 +88,7 @@ export default function AddCard() {
   const [previewReversed, setPreviewReversed] = useState(false);
   const [massInput, setMassInput] = useState<string>(savedDraft?.massInput ?? '');
   const [saving, setSaving] = useState<boolean>(false);
-  const massImport = useMassImport(savedDraft?.importJob ?? null);
+  const massImport = useMassImport(user?.id, savedDraft?.importJob ?? null);
   const requestKey = useRef(createRequestKey(savedDraft?.attempt));
 
   const [lookingUpDef, setLookingUpDef] = useState<boolean>(false);
@@ -258,8 +259,13 @@ export default function AddCard() {
     setImageSearchModalInfo({ field, query });
   };
 
-  const handleImageSearchSelect = (url: string, field: 'front' | 'back' | 'auto') => {
-    const imgHtml = `<img src="${url.replace(/"/g, '%22')}" alt="" />`;
+  const handleImageSearchSelect = (image: ImageResult, field: 'front' | 'back' | 'auto') => {
+    const img = document.createElement('img');
+    img.src = image.url;
+    img.alt = '';
+    // La autoría viaja con la tarjeta: también sale en la copia de los datos.
+    if (image.credit) img.title = `Foto: ${image.credit} (Wikimedia Commons)`;
+    const imgHtml = img.outerHTML;
     setImageSearchModalInfo(null);
     if (field === 'auto') {
       const back = formatTermHeading(imageSearchModalInfo?.query ?? '');
@@ -312,7 +318,7 @@ export default function AddCard() {
       }
       const backHtml = formatTermHeading(now.front);
       // El dorso se sustituye: si ya tenía algo escrito, antes se pregunta.
-      if (htmlToText(now.back).trim() || /<img\b/i.test(now.back)) {
+      if (hasCardContent(now.back)) {
         setPendingDefinition({ definition: def.definition, backHtml });
         return;
       }
@@ -334,7 +340,7 @@ export default function AddCard() {
     // Ctrl+Intro repetido o un doble clic llegan antes de que `saving` deshabilite nada.
     if (addInFlight.current) return;
     if (!selectedDeckId) return toast.error('Selecciona un mazo');
-    if (!fields.front.trim() || !fields.back.trim())
+    if (!hasCardContent(fields.front) || !hasCardContent(fields.back))
       return toast.error('El frente y el dorso son obligatorios');
 
     addInFlight.current = true;
@@ -375,7 +381,7 @@ export default function AddCard() {
 
   const handleMassAdd = async () => {
     if (!massImport.pending && (!massInput.trim() || !selectedDeckId)) return;
-    const saved = await massImport.run(async () => {
+    await massImport.run(async () => {
       const lines = massInput
         .split(/[\n,]+/)
         .map((line) => line.trim())
@@ -383,12 +389,18 @@ export default function AddCard() {
       const generated = await aiApi.massDefine(lines.join('\n'));
       return createImportJob(selectedDeckId, generated, addTags(tags, tagInput).join(','));
     });
-    if (!saved) return;
+  };
+
+  // Ha terminado una importación, empezara en esta visita a la pantalla o en una anterior.
+  const importsFinished = useRef(massImport.finished);
+  useEffect(() => {
+    if (importsFinished.current === massImport.finished) return;
+    importsFinished.current = massImport.finished;
     setMassInput('');
     setDraftNotice(false);
     const now = latestFields.current;
     if (!now.front.trim() && !now.back.trim()) forgetDraft();
-  };
+  }, [massImport.finished, forgetDraft]);
 
   const startOver = () => {
     massImport.discard();
@@ -474,15 +486,14 @@ export default function AddCard() {
           onChange={setSelectedDeckId}
           options={decks.map((d) => ({ value: d.id, label: d.name }))}
           disabled={massImport.running || !!massImport.pending}
-          aria-label="Seleccionar mazo"
-          menuLabel="Mazo"
+          aria-label="Mazo"
         />
       </div>
       {addMode === 'single' && (
         <div className="add-card-field">
           <div className="add-card-label-row">
             <span className="form-label" id="add-card-note-type">
-              Tipo de nota
+              Tipo de tarjeta
             </span>
             {/* La explicación sale al pasar el ratón, al enfocar o al tocar; no ocupa sitio fijo. */}
             <span
@@ -493,7 +504,7 @@ export default function AddCard() {
               <button
                 type="button"
                 className="add-card-info-btn"
-                aria-label="Qué es cada tipo de nota"
+                aria-label="Qué es cada tipo de tarjeta"
                 aria-expanded={typeInfoOpen}
                 aria-describedby={typeInfoOpen ? 'add-card-type-info' : undefined}
                 onClick={() => setTypeInfoOpen(true)}
@@ -682,7 +693,7 @@ export default function AddCard() {
                     className="add-card-tool"
                     onClick={handleAutoImage}
                     title="Foto automática del término"
-                    aria-label="Elegir una foto del término para el frente"
+                    aria-label="Auto: elegir una foto del término para el frente"
                   >
                     <Image size={16} aria-hidden="true" />
                     <span>Auto</span>
@@ -914,7 +925,7 @@ export default function AddCard() {
               ? `Elige una foto de «${imageSearchModalInfo.query}»`
               : undefined
           }
-          onSelect={(url: string) => handleImageSearchSelect(url, imageSearchModalInfo.field)}
+          onSelect={(image) => handleImageSearchSelect(image, imageSearchModalInfo.field)}
           onClose={() => setImageSearchModalInfo(null)}
         />
       )}

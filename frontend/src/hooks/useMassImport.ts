@@ -1,9 +1,40 @@
-import { useRef, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { updateMassDraft } from '../lib/cardDraft';
 import { errorMessage } from '../lib/errorMessage';
 import { invalidateStudyData } from '../lib/queryInvalidation';
 import { saveImportJob, type ImportJob } from '../services/noteImport';
+
+interface MassImport {
+  account: string | undefined;
+  running: boolean;
+  /** Generada y sin guardar entera: al repetir se continúa. */
+  pending: ImportJob | null;
+  progress: { saved: number; total: number } | null;
+  /** Sube al terminar cada una, para que la pantalla que esté abierta vacíe la lista. */
+  finished: number;
+}
+
+// Fuera del componente: salir de Añadir no detiene la importación, así que al volver hay que verla en
+// marcha. Si no, el botón estaría libre y la lista entera se generaría y guardaría otra vez.
+let state: MassImport = {
+  account: undefined,
+  running: false,
+  pending: null,
+  progress: null,
+  finished: 0,
+};
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const set = (change: Partial<MassImport>) => {
+  state = { ...state, ...change };
+  listeners.forEach((listener) => listener());
+};
+const progressOf = (job: ImportJob | null) => job && { saved: job.saved, total: job.notes.length };
 
 /**
  * Importación por tandas que se puede retomar donde se quedó: cada tanda lleva su clave, así que
@@ -11,42 +42,42 @@ import { saveImportJob, type ImportJob } from '../services/noteImport';
  *
  * @param resumed la que quedó a medias la última vez
  */
-export function useMassImport(resumed: ImportJob | null) {
+export function useMassImport(account: string | undefined, resumed: ImportJob | null) {
   const client = useQueryClient();
-  const pending = useRef(resumed);
-  const inFlight = useRef(false);
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState(
-    resumed && { saved: resumed.saved, total: resumed.notes.length },
-  );
+  useState(() => {
+    if (state.running && state.account === account) return;
+    state = { ...state, account, running: false, pending: resumed, progress: progressOf(resumed) };
+  });
+  const { running, pending, progress, finished } = useSyncExternalStore(subscribe, () => state);
 
-  /** Continúa la pendiente o empieza la que devuelva `prepare`. Dice si se ha guardado entera. */
-  const run = async (prepare: () => Promise<ImportJob>): Promise<boolean> => {
-    if (inFlight.current) return false;
-    inFlight.current = true;
-    setRunning(true);
+  /** Continúa la pendiente o empieza la que devuelva `prepare`. */
+  const run = async (prepare: () => Promise<ImportJob>): Promise<void> => {
+    if (state.running) return;
+    // Si entra otra cuenta mientras tanto, lo que termine aquí ya no es suyo.
+    const mine = () => state.account === account;
+    let job = state.pending;
+    set({ running: true });
     try {
-      const job = (pending.current ??= await prepare());
-      await saveImportJob(job, (saved, total) => setProgress({ saved, total }));
-      await invalidateStudyData(client, job.deckId);
-      toast.success(`Guardadas ${job.notes.length} tarjetas`);
-      pending.current = null;
-      setProgress(null);
-      return true;
+      job ??= await prepare();
+      const current = job;
+      if (mine()) set({ pending: current });
+      await saveImportJob(current, () => {
+        if (mine()) set({ progress: progressOf(current) });
+      });
+      await invalidateStudyData(client, current.deckId);
+      toast.success(`Guardadas ${current.notes.length} tarjetas`);
+      updateMassDraft(account, { massInput: '', importJob: null });
+      if (mine())
+        set({ running: false, pending: null, progress: null, finished: state.finished + 1 });
     } catch (error) {
-      if (pending.current?.saved) await invalidateStudyData(client, pending.current.deckId);
+      if (job?.saved) await invalidateStudyData(client, job.deckId);
+      if (job) updateMassDraft(account, { importJob: job });
       toast.error(errorMessage(error, 'No se han podido guardar todas las tarjetas.'));
-      return false;
-    } finally {
-      inFlight.current = false;
-      setRunning(false);
+      if (mine()) set({ running: false });
     }
   };
 
-  const discard = () => {
-    pending.current = null;
-    setProgress(null);
-  };
+  const discard = useCallback(() => set({ pending: null, progress: null }), []);
 
-  return { pending: pending.current, running, progress, run, discard };
+  return { pending, running, progress, finished, run, discard };
 }

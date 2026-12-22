@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { DEMO } from '../demo/mode';
 import { loadDraft, saveDraft, type CardDraft } from '../lib/cardDraft';
 import { TOKEN_KEY } from '../lib/session';
 
 const SAVE_AFTER_MS = 400;
+const TOO_BIG =
+  'Lo que llevas escrito ocupa demasiado para guardarlo como borrador. Añádelo antes de salir.';
+
+/** Lo que ha escrito la persona, sin lo que la pantalla elige sola (el mazo, el modo…). */
+const written = ({ front, back, tags, tagInput, massInput, importJob }: CardDraft) =>
+  JSON.stringify([front, back, tags, tagInput, massInput, importJob?.saved]);
 
 /** El borrador que dejó esta cuenta en Añadir. En la demo no hay: comparte navegador con la app real. */
 export function useSavedDraft(account: string | undefined): CardDraft | null {
@@ -17,11 +24,18 @@ export function useSavedDraft(account: string | undefined): CardDraft | null {
  */
 export function useDraftSaving(account: string | undefined, draft: CardDraft) {
   const latest = useRef<CardDraft | null>(draft);
+  // Una pestaña en la que no se ha tocado nada no guarda: borraría el borrador que está escribiendo otra.
+  const opened = useRef(written(draft));
+  const touched = useRef(false);
+  const warned = useRef(false);
 
   const save = useCallback(() => {
     // Sin sesión no se guarda: «Cerrar sesión» ya lo ha borrado y esto lo dejaría para el siguiente.
     if (!account || DEMO || !latest.current || !localStorage.getItem(TOKEN_KEY)) return;
-    saveDraft(account, latest.current);
+    touched.current ||= written(latest.current) !== opened.current;
+    if (!touched.current || saveDraft(account, latest.current) || warned.current) return;
+    warned.current = true;
+    toast(TOO_BIG, { duration: 6000 });
   }, [account]);
 
   useEffect(() => {

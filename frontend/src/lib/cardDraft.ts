@@ -23,16 +23,29 @@ const hasContent = (draft: CardDraft) =>
   [draft.front, draft.back, draft.massInput, draft.tagInput].some((text) => text.trim() !== '') ||
   draft.importJob !== null;
 
-/** Guarda el borrador de la cuenta, o lo borra si ya no queda nada escrito. Nunca falla. */
-export function saveDraft(account: string, draft: CardDraft): void {
+/**
+ * Guarda el borrador de la cuenta, o lo borra si ya no queda nada escrito. Nunca falla: dice si ha cabido.
+ */
+export function saveDraft(account: string, draft: CardDraft): boolean {
   const key = PREFIX + account;
   try {
     if (hasContent(draft)) localStorage.setItem(key, JSON.stringify(draft));
     else localStorage.removeItem(key);
+    return true;
   } catch {
     // No cabe (varias fotos): mejor sin borrador que con uno antiguo que se tomaría por el último.
     localStorage.removeItem(key);
+    return false;
   }
+}
+
+/** Cambia solo la parte «En masa» del borrador guardado, si lo hay: la pantalla puede no estar abierta. */
+export function updateMassDraft(
+  account: string | undefined,
+  change: Partial<Pick<CardDraft, 'massInput' | 'importJob'>>,
+): void {
+  const saved = account ? loadDraft(account) : null;
+  if (account && saved) saveDraft(account, { ...saved, ...change });
 }
 
 export function loadDraft(account: string): CardDraft | null {
