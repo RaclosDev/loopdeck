@@ -141,34 +141,6 @@ export default function App() {
     const savedTheme = getTheme();
     document.body.classList.remove('dark-mode', 'light-mode');
     document.body.classList.add(savedTheme === 'light' ? 'light-mode' : 'dark-mode');
-
-    const handleFocusIn = (e: FocusEvent) => {
-      if (
-        e.target &&
-        ((e.target as HTMLElement).tagName === 'INPUT' ||
-          (e.target as HTMLElement).tagName === 'TEXTAREA')
-      ) {
-        document.body.classList.add('keyboard-open');
-      }
-    };
-
-    const handleFocusOut = (e: FocusEvent) => {
-      if (
-        e.target &&
-        ((e.target as HTMLElement).tagName === 'INPUT' ||
-          (e.target as HTMLElement).tagName === 'TEXTAREA')
-      ) {
-        document.body.classList.remove('keyboard-open');
-      }
-    };
-
-    document.addEventListener('focusin', handleFocusIn);
-    document.addEventListener('focusout', handleFocusOut);
-
-    return () => {
-      document.removeEventListener('focusin', handleFocusIn);
-      document.removeEventListener('focusout', handleFocusOut);
-    };
   }, []);
 
   const envClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;

@@ -54,10 +54,11 @@ test("una decisión vacía no vale como «no hace falta»", () =>
   ));
 
 test("ci-ok espera a todos los trabajos del workflow", () => {
-  const workflow = readFileSync(".github/workflows/build.yml", "utf8");
-  const jobs = [
-    ...workflow.split("\njobs:\n")[1].matchAll(/^ {2}([\w-]+):$/gm),
-  ]
+  const workflow = readFileSync(
+    ".github/workflows/build.yml",
+    "utf8",
+  ).replaceAll("\r\n", "\n");
+  const jobs = [...workflow.split("\njobs:\n")[1].matchAll(/^ {2}([\w-]+):$/gm)]
     .map((match) => match[1])
     .filter((job) => job !== "ci-ok");
   const waited = workflow

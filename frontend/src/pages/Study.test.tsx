@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -19,14 +19,7 @@ const pair = (id: string) => ({
   intervals: { 1: '1m', 2: '6m', 3: '10m', 4: '4d' },
 });
 
-beforeEach(async () => {
-  vi.resetAllMocks();
-  vi.mocked(decksApi.getAll).mockResolvedValue([{ id: 'deck', name: 'Mazo' }] as never);
-  vi.mocked(studyApi.getBatch).mockResolvedValue({
-    items: [pair('uno'), pair('dos')],
-    counts: { newCount: 2, learningCount: 0, reviewCount: 0 },
-    hasMore: false,
-  } as never);
+const open = () =>
   render(
     <QueryClientProvider client={createQueryClient()}>
       <MemoryRouter initialEntries={['/study/deck']}>
@@ -37,6 +30,16 @@ beforeEach(async () => {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  vi.mocked(decksApi.getAll).mockResolvedValue([{ id: 'deck', name: 'Mazo' }] as never);
+  vi.mocked(studyApi.getBatch).mockResolvedValue({
+    items: [pair('uno'), pair('dos')],
+    counts: { newCount: 2, learningCount: 0, reviewCount: 0 },
+    hasMore: false,
+  } as never);
+  open();
   await screen.findByRole('button', { name: 'Mostrar respuesta' });
 });
 afterEach(() => vi.useRealTimers());
@@ -87,4 +90,15 @@ it('a new version waits until the session is left', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Volver al centro del mazo' }));
   await screen.findByText('Centro');
   await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+});
+
+it('says there is nothing to review instead of celebrating a session that never happened', async () => {
+  vi.mocked(studyApi.getBatch).mockResolvedValue({
+    items: [],
+    counts: { newCount: 0, learningCount: 0, reviewCount: 0 },
+    hasMore: false,
+  } as never);
+  cleanup();
+  open();
+  expect(await screen.findByRole('heading', { name: '¡Al día!' })).toBeVisible();
 });

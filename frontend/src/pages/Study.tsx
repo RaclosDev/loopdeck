@@ -213,7 +213,8 @@ export default function Study() {
     );
   }
 
-  if (isComplete) {
+  // Sin nada pendiente al entrar no hay sesión que celebrar: abajo se dice que está al día.
+  if (isComplete && (sessionStats.reviewed > 0 || undoStack.length > 0)) {
     const elapsed = Math.round((Date.now() - sessionStats.startTime) / 1000);
     const minutes = Math.floor(elapsed / 60);
     const seconds = elapsed % 60;

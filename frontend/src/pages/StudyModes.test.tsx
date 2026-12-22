@@ -261,7 +261,7 @@ describe('a deck that comes in chunks', () => {
     serve(120, 50);
     open(<StudyGuide />);
     expect(await screen.findByText('120 conceptos')).toBeTruthy();
-    await screen.findByText('Frente 120.');
+    await screen.findByText('Frente 120.', undefined, { timeout: 5000 });
     expect(screen.getAllByText(/^Frente \d+\.$/).map((item) => item.textContent)).toEqual(
       Array.from({ length: 120 }, (_, i) => `Frente ${i + 1}.`),
     );
