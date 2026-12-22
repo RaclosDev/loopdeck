@@ -18,6 +18,10 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS backend-build
 WORKDIR /app
 
+# Maven Central limita las descargas (429) a las direcciones compartidas de la CI: se insiste más, y esperando más
+# cada vez, que los 3 intentos de serie.
+ENV MAVEN_ARGS="-Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.intervalMax=60000"
+
 # Copiamos el pom.xml y descargamos dependencias (caché)
 COPY backend/pom.xml .
 RUN mvn dependency:go-offline -B

@@ -30,9 +30,16 @@ test('registro, mazo, tarjeta, repaso y recarga contra el servidor real', async 
   await expect(page.getByRole('heading', { name: 'Biología' })).toBeVisible();
 
   // Tarjeta.
-  const deckId = sql(
-    `SELECT d.id FROM decks d JOIN users u ON u.id = d.user_id WHERE u.email = '${email}'`,
-  );
+  // El mazo se ve en cuanto se pulsa «Crear», antes de que el servidor lo haya guardado.
+  let deckId = '';
+  await expect
+    .poll(() => {
+      deckId = sql(
+        `SELECT d.id FROM decks d JOIN users u ON u.id = d.user_id WHERE u.email = '${email}'`,
+      );
+      return deckId;
+    })
+    .not.toBe('');
   await page.goto(`/add/${deckId}`);
   await page.getByRole('textbox', { name: 'Frente de la tarjeta' }).fill('¿Qué es la mitosis?');
   await page.getByRole('textbox', { name: 'Dorso de la tarjeta' }).fill('División de una célula');
