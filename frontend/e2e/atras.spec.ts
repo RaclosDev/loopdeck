@@ -14,7 +14,7 @@ test('atrás no vuelve a meter en un repaso del que ya se ha salido', async ({ p
     .getByRole('link', { name: /Repasar/ })
     .click();
   await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Volver a Mazos', exact: true }).click();
+  await page.getByRole('button', { name: 'Volver a mis mazos', exact: true }).click();
   await expect(page).toHaveURL('/');
   await page.goBack();
   await expect(page).toHaveURL(/\/stats$/);
@@ -43,9 +43,9 @@ test('atrás cierra el menú del mazo y se queda en la pantalla', async ({ page 
     .getByRole('button', { name: 'Mis mazos' })
     .click();
   await page.getByRole('button', { name: `Opciones del mazo ${deck.name}` }).click();
-  await expect(page.getByRole('button', { name: 'Editar nombre' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cambiar nombre' })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('button', { name: 'Editar nombre' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Cambiar nombre' })).toBeHidden();
   await expect(page).toHaveURL('/');
 });
 
@@ -53,7 +53,7 @@ test('atrás cierra un desplegable, y lo elegido se conserva', async ({ page }) 
   await fixture(page);
   await page.goto('/browser');
   const layer = () => page.evaluate(() => history.state?.layer ?? 0);
-  const tag = page.getByRole('button', { name: 'Etiqueta: Todas' });
+  const tag = page.getByRole('button', { name: 'Etiqueta: Todas las etiquetas' });
   await tag.click();
   const option = page.getByRole('menuitemradio', { name: 'biología' });
   await expect(option).toBeVisible();

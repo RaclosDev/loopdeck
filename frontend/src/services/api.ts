@@ -1,6 +1,7 @@
 import {
   Deck,
   DeckStats,
+  StudyActivity,
   NotePage,
   StudyNotesChunk,
   StudyBatch,
@@ -61,12 +62,19 @@ export const decksApi = {
     const res = await api.get(`/decks/${id}/document/info`);
     return res.data;
   },
+  deleteDocument: async (id: string): Promise<void> => {
+    await api.delete(`/decks/${id}/document`);
+  },
   downloadDocument: async (id: string): Promise<Blob> => {
     const res = await api.get(`/decks/${id}/document`, { responseType: 'blob' });
     return res.data;
   },
   getStats: async (): Promise<Record<string, DeckStats>> => {
     const res = await api.get('/decks/stats');
+    return res.data;
+  },
+  getActivity: async (): Promise<StudyActivity> => {
+    const res = await api.get<StudyActivity>('/decks/activity');
     return res.data;
   },
 };
@@ -179,6 +187,7 @@ export const notesApi = {
     });
     return res.data;
   },
+  /** Buscador de tarjetas. Sin `deckId`, en todos los mazos. */
   getPage: async (
     deckId: string,
     page: number,
@@ -186,14 +195,16 @@ export const notesApi = {
     tag: string,
     signal?: AbortSignal,
   ): Promise<NotePage> => {
-    const res = await api.get<NotePage>(`/decks/${deckId}/notes/page`, {
+    const res = await api.get<NotePage>(deckId ? `/decks/${deckId}/notes/page` : '/notes/page', {
       params: { page, size: 25, search, tag },
       signal,
     });
     return res.data;
   },
   getTags: async (deckId: string, signal?: AbortSignal): Promise<string[]> => {
-    const res = await api.get<string[]>(`/decks/${deckId}/notes/tags`, { signal });
+    const res = await api.get<string[]>(deckId ? `/decks/${deckId}/notes/tags` : '/notes/tags', {
+      signal,
+    });
     return res.data;
   },
   create: async (data: NoteCreateBody, requestKey?: string): Promise<Note> => {

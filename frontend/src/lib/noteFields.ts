@@ -30,6 +30,10 @@ export function renderCloze(html: string, ordinal: number, revealed: boolean) {
   });
 }
 
+/** El texto con los huecos ya rellenos, para leerlo en una lista. */
+export const filledCloze = (text: string) =>
+  text.replace(/{{c\d+::([\s\S]*?)}}/g, (_match, content: string) => content.split('::')[0]);
+
 /**
  * Las dos caras de una nota como texto (markdown o HTML), sea cual sea su tipo. Las notas
  * cloze solo guardan `text`: el anverso es el texto con el hueco de la tarjeta indicada

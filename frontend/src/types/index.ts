@@ -16,6 +16,15 @@ export interface DeckStats {
   noteCount?: number;
 }
 
+/** Lo repasado, por día de estudio. */
+export interface StudyActivity {
+  streak: number;
+  /** Porcentaje de respuestas que no fueron «Olvidada» en 30 días; nulo si no hay ninguna. */
+  accuracy: number | null;
+  /** Los últimos siete días, el más antiguo primero. */
+  days: { date: string; reviews: number }[];
+}
+
 export interface Card {
   id: string;
   noteId: string;

@@ -5,16 +5,25 @@ import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import StudyMore from '../components/StudyMore';
-import QuizFinished from '../components/QuizFinished';
+import SessionResult from '../components/SessionResult';
 import QuizQuestion from '../components/QuizQuestion';
 import { useQuizQuestion } from '../hooks/useQuizQuestion';
 import { useStudyNotes } from '../hooks/useStudyNotes';
 import { hasQuizNotes, type QuizOption } from '../utils/quizOptions';
 import { useUnsavedWork } from '../lib/reloadGuard';
+import { missedText } from '../lib/countText';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
+/** Repetir empieza otro test: preguntas en otro orden y el marcador a cero. */
 function StudyQuiz() {
   const { deckId = '' } = useParams<{ deckId: string }>();
+  const [round, setRound] = useState(0);
+  return (
+    <QuizRound key={`${deckId}-${round}`} deckId={deckId} onRepeat={() => setRound((n) => n + 1)} />
+  );
+}
+
+function QuizRound({ deckId, onRepeat }: { deckId: string; onRepeat: () => void }) {
   const navigate = useNavigate();
   const returnToDeck = useReturnToDeck(deckId);
 
@@ -24,6 +33,11 @@ function StudyQuiz() {
   const question = useQuizQuestion(notes, hasMore);
   const { index, options, selected } = question;
   const [score, setScore] = useState(0);
+  const [missed, setMissed] = useState<number[]>([]);
+  /** Segunda vuelta solo con las falladas: sus posiciones, y por cuál va. */
+  const [retry, setRetry] = useState<number[] | null>(null);
+  const [step, setStep] = useState(0);
+  const count = retry ? retry.length : total;
   const [isFinished, setIsFinished] = useState(false);
 
   // Una recarga por versión nueva espera a que termine el test empezado.
@@ -40,47 +54,75 @@ function StudyQuiz() {
     if (selected !== null) return; // already answered
     question.setSelected(option);
     if (option.isCorrect) setScore((prev) => prev + 1);
+    else setMissed((prev) => [...prev, index]);
   };
 
-  const isLast = index + 1 >= total;
+  const isLast = step + 1 >= count;
   const handleNext = () => {
     if (isLast) {
       setIsFinished(true);
       return;
     }
-    question.show(index + 1);
-    setPosition(index + 1);
+    setStep(step + 1);
+    question.show(retry ? retry[step + 1] : index + 1);
+    if (!retry) setPosition(index + 1);
+  };
+  const retryMissed = () => {
+    setRetry(missed);
+    setMissed([]);
+    setScore(0);
+    setStep(0);
+    setIsFinished(false);
+    question.show(missed[0]);
   };
 
-  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
+  if (study.loadError) return <StudyLoadError deckId={deckId} title="Test" onRetry={study.retry} />;
 
   if (!deck || tooShort) {
-    return <StudyLoading deckId={deckId} title="Test de opciones" />;
+    return <StudyLoading deckId={deckId} title="Test" />;
   }
 
   // Si entre tramos se han borrado tarjetas, puede no quedar ninguna más.
   if (isFinished || index >= total)
     return (
-      <QuizFinished
-        title="¡Test terminado!"
+      <SessionResult
+        title="Test terminado"
+        note={deck.name}
+        figures={[
+          {
+            label: 'Aciertos',
+            value: `${score} de ${Math.min(step + Number(selected !== null), count)}`,
+          },
+        ]}
+        poor={missed.length > score}
         actions={
-          <button className="btn btn-primary" onClick={returnToDeck}>
-            Volver al mazo
-          </button>
+          <>
+            {missed.length > 0 && (
+              <button className="btn btn-primary" onClick={retryMissed}>
+                {missedText(missed.length)}
+              </button>
+            )}
+            <button
+              className={`btn ${missed.length > 0 ? 'btn-secondary' : 'btn-primary'}`}
+              onClick={onRepeat}
+            >
+              Repetir todo
+            </button>
+            <button className="btn btn-secondary" onClick={returnToDeck}>
+              Volver al mazo
+            </button>
+          </>
         }
-      >
-        Has acertado <strong>{score}</strong> de{' '}
-        {Math.min(index + Number(selected !== null), total)}
-      </QuizFinished>
+      />
     );
 
   return (
     <div className="study-container">
       <StudyBar
         deckId={deckId}
-        title="Test de opciones"
+        title="Test"
         onBack={returnToDeck}
-        end={<StudyCount current={index + 1} total={total} label="Pregunta" />}
+        end={<StudyCount current={step + 1} total={count} label="Pregunta" />}
       />
       {question.waiting ? (
         <StudyMore

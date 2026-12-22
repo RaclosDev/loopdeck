@@ -1,4 +1,22 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
+
+/**
+ * Las tipografías de producción, cargadas de verdad. Ni `document.fonts.ready` ni `fonts.check` avisan
+ * si una falla o ya no se declara: se mediría y se capturaría con la de reserva.
+ */
+export async function productionFonts(page: Page) {
+  const missing = await page.evaluate(async () => {
+    const fonts = ['400 16px "Anton"', '400 16px "Inter Variable"', '700 16px "Inter Variable"'];
+    const loaded = await Promise.all(
+      fonts.map((font) => document.fonts.load(font, 'Aáñ').catch(() => [])),
+    );
+    await document.fonts.ready;
+    return fonts.filter(
+      (_, index) => !loaded[index].length || loaded[index].some((face) => face.status !== 'loaded'),
+    );
+  });
+  expect(missing, 'Tipografías de producción que no se han cargado').toEqual([]);
+}
 
 /**
  * Base de las pruebas con la API simulada. Cada prueba declara las rutas que usa; aquí solo están las

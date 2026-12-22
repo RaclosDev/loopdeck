@@ -30,7 +30,7 @@ beforeEach(async () => {
     id: 'n',
     noteType: 'basic',
     fieldsJson: JSON.stringify({ front: `Frente ${HOSTILE}`, back: `Dorso ${HOSTILE}` }),
-    tags: '',
+    tags: 'Siglo XX, repaso',
   };
   vi.mocked(notesApi.getPage).mockResolvedValue({
     items: [{ note, state: 'new' }],
@@ -43,7 +43,7 @@ beforeEach(async () => {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar tarjeta' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Editar/ }));
 });
 
 const side = (name: string) => screen.getByRole('textbox', { name: `${name} de la tarjeta` });
@@ -61,7 +61,10 @@ it('does not save a card with an empty side', () => {
   fireEvent.input(back);
   save();
   expect(notesApi.update).not.toHaveBeenCalled();
-  expect(toast.error).toHaveBeenCalledWith('El frente y el dorso son obligatorios');
+  expect(screen.getByRole('alert')).toHaveTextContent('Escribe el dorso');
+  expect(side('Dorso')).toHaveFocus();
+  expect(side('Dorso')).toHaveAttribute('aria-invalid', 'true');
+  expect(side('Frente')).toHaveAttribute('aria-invalid', 'false');
 });
 
 it('says that the card was deleted elsewhere and refreshes the list', async () => {
@@ -76,4 +79,31 @@ it('says that the card was deleted elsewhere and refreshes the list', async () =
   );
   expect(screen.queryByRole('dialog')).toBeNull();
   await waitFor(() => expect(notesApi.getPage).toHaveBeenCalledTimes(2));
+});
+
+it('searches in every deck unless one is chosen', () => {
+  expect(notesApi.getPage).toHaveBeenCalledWith('', 0, '', '', expect.anything());
+});
+
+it('changes the tags and respects the ones it already had', async () => {
+  vi.mocked(notesApi.update).mockResolvedValue({} as never);
+  const tags = screen.getByLabelText('Etiquetas');
+  expect(tags).toHaveValue('Siglo XX, repaso');
+  fireEvent.change(tags, { target: { value: 'Siglo XX, Nueva' } });
+  save();
+  await waitFor(() =>
+    expect(notesApi.update).toHaveBeenCalledWith(
+      'n',
+      expect.objectContaining({ tags: 'Siglo XX,nueva' }),
+    ),
+  );
+});
+
+it('deletes the card from its editor, after confirming', async () => {
+  vi.mocked(notesApi.delete).mockResolvedValue(undefined);
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+  expect(notesApi.delete).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
+  await waitFor(() => expect(notesApi.delete).toHaveBeenCalledWith('n'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

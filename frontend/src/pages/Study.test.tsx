@@ -8,7 +8,7 @@ import { decksApi, studyApi } from '../services/api';
 import Study from './Study';
 
 vi.mock('../services/api', () => ({
-  decksApi: { getAll: vi.fn() },
+  decksApi: { getAll: vi.fn(), getStats: vi.fn() },
   studyApi: { getBatch: vi.fn(), reviewCard: vi.fn(), restoreCard: vi.fn() },
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
@@ -80,14 +80,14 @@ it('goes on studying when a save fails, says so, and only stops at the last card
     hasMore: false,
   } as never);
   fireEvent.click(await screen.findByRole('button', { name: 'Reintentar ahora' }));
-  expect(await screen.findByRole('heading', { name: '¡Sesión completada!' })).toHaveFocus();
+  expect(await screen.findByRole('heading', { name: 'Sesión completada' })).toHaveFocus();
 });
 
 it('a new version waits until the session is left', async () => {
   const reload = vi.fn();
   requestReload(reload);
   expect(reload).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Volver al centro del mazo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Volver al mazo' }));
   await screen.findByText('Centro');
   await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
 });
@@ -100,7 +100,7 @@ it('says there is nothing to review instead of celebrating a session that never 
   } as never);
   cleanup();
   open();
-  expect(await screen.findByRole('heading', { name: '¡Al día!' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Al día' })).toBeVisible();
 });
 
 it('a double tap on a rating does not show the next answer unread', () => {
@@ -128,6 +128,36 @@ it('says when the failed card comes back instead of celebrating the end', async 
     } as never);
     fireEvent.click(screen.getByRole('button', { name: /Olvidada/ }));
   }
-  expect(await screen.findByRole('heading', { name: '¡Hecho por ahora!' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Hecho por ahora' })).toBeVisible();
   expect(screen.getByText(/2 tarjetas vuelven a partir de las/)).toBeVisible();
+});
+
+it('offers the deck with the most cards left when the session ends, and starts it from zero', async () => {
+  const empty = { newCount: 0, learningCount: 0, reviewCount: 0, totalCount: 2 };
+  vi.mocked(decksApi.getAll).mockResolvedValue([
+    { id: 'deck', name: 'Mazo' },
+    { id: 'poco', name: 'Poco' },
+    { id: 'mucho', name: 'Mucho' },
+  ] as never);
+  vi.mocked(decksApi.getStats).mockResolvedValue({
+    deck: empty,
+    poco: { ...empty, newCount: 1 },
+    mucho: { ...empty, reviewCount: 9 },
+  } as never);
+  vi.mocked(studyApi.getBatch).mockResolvedValue({
+    items: [],
+    counts: { newCount: 0, learningCount: 0, reviewCount: 0 },
+    hasMore: false,
+  } as never);
+  cleanup();
+  open();
+  const next = await screen.findByRole('link', { name: 'Seguir con Mucho 9' });
+  vi.mocked(studyApi.getBatch).mockResolvedValue({
+    items: [pair('tres')],
+    counts: { newCount: 0, learningCount: 0, reviewCount: 9 },
+    hasMore: false,
+  } as never);
+  fireEvent.click(next);
+  expect(await screen.findByRole('button', { name: 'Mostrar respuesta' })).toBeInTheDocument();
+  expect(vi.mocked(studyApi.getBatch).mock.lastCall?.[0]).toBe('mucho');
 });

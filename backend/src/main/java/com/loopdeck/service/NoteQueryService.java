@@ -25,21 +25,36 @@ public class NoteQueryService {
     public record NoteItem(Note note, String state) {}
     public record NotePage(Collection<NoteItem> items, long total, int page, int size) {}
     static final RowMapper<Sized> SIZED = (rs, row) -> new Sized(rs.getString("id"), rs.getInt("content_bytes"));
-    private static final String FILTER = " FROM notes n WHERE n.deck_id = ? AND n.user_id = ? " +
-        "AND (LOWER(COALESCE(n.fields_json->>'front','')) LIKE ? ESCAPE '!' " +
-        "OR LOWER(COALESCE(n.fields_json->>'back','')) LIKE ? ESCAPE '!' " +
-        "OR LOWER(COALESCE(n.fields_json->>'text','')) LIKE ? ESCAPE '!') " +
+    /** Buscar «senalar» encuentra «Señalar» sin la tilde de las vocales. La ñ es otra letra y se respeta. */
+    private static final String ACCENTED = "áàäâãéèëêíìïîóòöôõúùüûç", PLAIN = "aaaaaeeeeiiiiooooouuuuc";
+    private static String matches(String field) {
+        return "translate(LOWER(COALESCE(n.fields_json->>'" + field + "','')), '" + ACCENTED + "', '" + PLAIN + "') LIKE ? ESCAPE '!'";
+    }
+    private static final String FILTER = " FROM notes n WHERE n.user_id = ? " +
+        "AND (" + matches("front") + " OR " + matches("back") + " OR " + matches("text") + ") " +
         "AND (? = '' OR EXISTS (SELECT 1 FROM unnest(string_to_array(COALESCE(n.tags,''),',')) tag WHERE BTRIM(tag) = ?))";
 
+    static String fold(String text) {
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        var out = new StringBuilder(lower.length());
+        lower.chars().forEach(c -> { int at = ACCENTED.indexOf(c); out.append(at < 0 ? (char) c : PLAIN.charAt(at)); });
+        return out.toString();
+    }
+
+    /** Con {@code deck} nulo busca en todos los mazos de la cuenta. */
     public NotePage page(String user, String deck, int page, int size, String search, String tag) {
-        own(user, deck);
+        if (deck != null) own(user, deck);
         if (page < 0 || page > 100000 || size < 1 || size > 50 || search == null || search.length() > 500 || tag == null || tag.length() > 1000)
             throw new InvalidInputException("Filtros o tamaño de página no válidos");
-        String pattern = "%" + search.toLowerCase(java.util.Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_") + "%";
-        Long total = jdbc.queryForObject("SELECT COUNT(*)" + FILTER, Long.class, deck,user,pattern,pattern,pattern,tag,tag);
-        List<Sized> notes = jdbc.query("SELECT n.id, n.content_bytes" + FILTER + " ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?",
-            SIZED, deck,user,pattern,pattern,pattern,tag,tag,size,page * size);
-        var states = notes.isEmpty() ? Map.<String,String>of() : NoteStates.aggregate(cards.findCardStatesForNotes(deck, notes.stream().map(Sized::id).toList()));
+        String pattern = "%" + fold(search).replace("!","!!").replace("%","!%").replace("_","!_") + "%";
+        String filter = deck == null ? FILTER : FILTER + " AND n.deck_id = ?";
+        List<Object> args = new java.util.ArrayList<>(List.of(user, pattern, pattern, pattern, tag, tag));
+        if (deck != null) args.add(deck);
+        Long total = jdbc.queryForObject("SELECT COUNT(*)" + filter, Long.class, args.toArray());
+        args.addAll(List.of(size, page * size));
+        List<Sized> notes = jdbc.query("SELECT n.id, n.content_bytes" + filter + " ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?",
+            SIZED, args.toArray());
+        var states = notes.isEmpty() ? Map.<String,String>of() : NoteStates.aggregate(cards.findCardStatesByNoteIds(notes.stream().map(Sized::id).toList()));
         return new NotePage(contents.all(user, notes, note -> new NoteItem(note, states.getOrDefault(note.getId(), "new"))), total == null ? 0 : total, page, size);
     }
 
@@ -50,11 +65,13 @@ public class NoteQueryService {
             SIZED, deck, user), note -> note);
     }
 
+    /** Con {@code deck} nulo, las de todos los mazos de la cuenta. */
     @Transactional(readOnly = true)
     public List<String> tags(String user, String deck) {
-        own(user, deck);
+        if (deck != null) own(user, deck);
         return jdbc.queryForList("SELECT DISTINCT BTRIM(tag) AS tag FROM notes n CROSS JOIN LATERAL unnest(string_to_array(COALESCE(n.tags,''),',')) tag " +
-            "WHERE n.deck_id = ? AND n.user_id = ? AND BTRIM(tag) <> '' ORDER BY tag", String.class, deck, user);
+            "WHERE n.user_id = ? AND BTRIM(tag) <> ''" + (deck == null ? "" : " AND n.deck_id = ?") + " ORDER BY tag",
+            String.class, deck == null ? new Object[] {user} : new Object[] {user, deck});
     }
     public record StudyNote(String id, String noteType, String fieldsJson, String tags) {}
     /** `next` es el `offset` del tramo siguiente; nulo si este es el último. */

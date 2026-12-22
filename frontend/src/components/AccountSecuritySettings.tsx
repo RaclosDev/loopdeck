@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { isAxiosError } from 'axios';
 import toast from 'react-hot-toast';
@@ -103,7 +104,7 @@ export default function AccountSecuritySettings({
     try {
       // El servidor cierra las demás sesiones y abre una nueva para este dispositivo.
       updateToken(await accountApi.renewSession(current, next, removePasskeys));
-      toast.success('Contraseña cambiada. Se ha cerrado la sesión en los demás dispositivos.');
+      toast.success('Contraseña cambiada');
       if (removePasskeys) onPasskeysRemoved?.();
       closePasswordDialog();
     } catch (err) {
@@ -139,23 +140,19 @@ export default function AccountSecuritySettings({
   };
 
   return (
-    <section
-      className="mt-8 pt-6 border-t border-[var(--border-subtle)]"
-      aria-labelledby="security-title"
-    >
-      <h3 id="security-title" className="font-semibold text-foreground">
-        Contraseña y sesiones
-      </h3>
-      <p className="text-sm text-muted-foreground mt-1 mb-4">
-        Cambia tu contraseña o cierra la sesión en todos tus dispositivos si has perdido uno.
-      </p>
-      <div className="flex flex-col gap-3">
-        <Button variant="secondary" className="w-full" onClick={() => setChanging(true)}>
-          Cambiar contraseña
-        </Button>
-        <Button variant="secondary" className="w-full" onClick={() => setEnding(true)}>
-          Cerrar sesión en todos los dispositivos
-        </Button>
+    <section aria-labelledby="security-title">
+      <h2 id="security-title" className="row-list-title">
+        Seguridad
+      </h2>
+      <div className="paper-sheet row-list">
+        <button type="button" className="row-item" onClick={() => setChanging(true)}>
+          <span>Cambiar contraseña</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+        <button type="button" className="row-item" onClick={() => setEnding(true)}>
+          <span>Cerrar sesión en todos los dispositivos</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
       </div>
 
       <Dialog open={changing} onOpenChange={(open) => !open && !busy && closePasswordDialog()}>
@@ -164,7 +161,7 @@ export default function AccountSecuritySettings({
             <DialogTitle>Cambiar contraseña</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
-            Al cambiarla se cierra la sesión en tus otros dispositivos; en este seguirás dentro.
+            Se cerrará la sesión en tus otros dispositivos.
           </p>
           <form onSubmit={changePassword} className="flex flex-col gap-3">
             <label htmlFor="current-password" className="text-sm text-foreground">
@@ -238,8 +235,7 @@ export default function AccountSecuritySettings({
             <DialogTitle>Cerrar sesión en todos los dispositivos</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
-            Se cerrará tu sesión aquí y en el resto de dispositivos. Un dispositivo ya conectado
-            puede tardar hasta 15 minutos en notarlo. Tendrás que volver a entrar.
+            También en este. Los demás pueden tardar hasta 15 minutos.
           </p>
           <RemovePasskeysOption
             checked={removePasskeys}

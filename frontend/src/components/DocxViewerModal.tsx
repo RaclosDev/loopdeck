@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as docx from 'docx-preview';
+import { FileUp, Maximize2, Minimize2, Trash2 } from 'lucide-react';
 import { decksApi } from '../services/api';
-import { Maximize2, Minimize2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 
 /** Un documento ajeno puede traer enlaces que ejecutan código: solo quedan los de la web, correo y notas. */
 function keepSafeLinks(container: HTMLElement) {
@@ -13,126 +14,140 @@ function keepSafeLinks(container: HTMLElement) {
 }
 
 interface DocxViewerModalProps {
-  isOpen: boolean;
+  deckId: string;
+  /** Cambia al sustituir los apuntes: se vuelven a cargar. */
+  version: number;
+  /** Se está subiendo o quitando el archivo. */
+  busy: boolean;
   onClose: () => void;
-  deckId: string | null;
+  onReplace: () => void;
+  onRemove: () => void;
 }
 
-function DocxViewerModal({ isOpen, onClose, deckId }: DocxViewerModalProps) {
+/** Los apuntes del mazo. En el móvil ocupan la pantalla; en el ordenador se pueden ampliar. */
+export default function DocxViewerModal({
+  deckId,
+  version,
+  busy,
+  onClose,
+  onReplace,
+  onRemove,
+}: DocxViewerModalProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !deckId) return;
-
-    let isMounted = true;
-    setLoading(true);
-    setError(null);
-
-    const loadDocx = async () => {
+    const container = containerRef.current;
+    let current = true;
+    setState('loading');
+    const load = async () => {
       try {
         const blob = await decksApi.downloadDocument(deckId);
-
-        if (isMounted && containerRef.current) {
-          await docx.renderAsync(blob, containerRef.current, undefined, {
-            className: 'docx-viewer',
-            inWrapper: false,
-            ignoreWidth: true,
-            ignoreHeight: true,
-            ignoreFonts: false,
-            breakPages: true,
-            useBase64URL: true,
-            // HTML incrustado en el documento: iría a un marco con los permisos de la app.
-            renderAltChunks: false,
-          });
-          keepSafeLinks(containerRef.current);
-          setLoading(false);
-        }
+        if (!current || !container) return;
+        await docx.renderAsync(blob, container, undefined, {
+          className: 'docx-viewer',
+          inWrapper: false,
+          ignoreWidth: true,
+          ignoreHeight: true,
+          ignoreFonts: false,
+          breakPages: true,
+          useBase64URL: true,
+          // HTML incrustado en el documento: iría a un marco con los permisos de la app.
+          renderAltChunks: false,
+        });
+        keepSafeLinks(container);
+        if (current) setState('ready');
       } catch {
-        if (isMounted) {
-          setError('El documento no se pudo cargar. Asegúrate de haber subido uno.');
-          setLoading(false);
-        }
+        if (current) setState('error');
       }
     };
-
-    loadDocx();
-
+    void load();
     return () => {
-      isMounted = false;
-      if (containerRef.current) {
-        containerRef.current.innerHTML = '';
-      }
+      current = false;
+      container?.replaceChildren();
     };
-  }, [isOpen, deckId]);
-
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const toggleFullscreen = () => {
-    setIsFullscreen(!isFullscreen);
-  };
-
-  if (!isOpen) return null;
+  }, [deckId, version, attempt]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className={isFullscreen ? 'p-0 w-screen max-w-none h-dvh max-h-dvh' : 'p-0 max-w-[1200px]'}
-      >
-        <div
-          className={`modal-content card docx-modal-content ${isFullscreen ? 'fullscreen' : ''}`}
-        >
-          <div className="docx-modal-header">
-            <DialogTitle asChild>
-              <h2
-                style={{
-                  flex: '1 1 auto',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  marginRight: '10px',
-                }}
-              >
-                Documento original
-              </h2>
-            </DialogTitle>
-            <div
-              className="docx-modal-actions"
-              style={{ flexShrink: 0, display: 'flex', gap: '8px', alignItems: 'center' }}
+    <>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className={`docx-dialog${isFullscreen ? ' is-fullscreen' : ''}`}>
+          <div className="docx-header">
+            <DialogTitle>Apuntes</DialogTitle>
+            <Button variant="ghost" className="docx-replace" disabled={busy} onClick={onReplace}>
+              <FileUp aria-hidden="true" /> {busy ? 'Guardando…' : 'Cambiar'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={busy}
+              title="Quitar los apuntes"
+              aria-label="Quitar los apuntes"
+              onClick={() => setRemoving(true)}
             >
-              <button
-                className="icon-btn"
-                onClick={toggleFullscreen}
-                style={{ minHeight: '44px', minWidth: '44px' }}
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="w-4 h-4 mr-1" />
-                ) : (
-                  <Maximize2 className="w-4 h-4 mr-1" />
-                )}
-                {isFullscreen ? 'Contraer' : 'Pantalla completa'}
-              </button>
-            </div>
+              <Trash2 aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="docx-expand"
+              title={isFullscreen ? 'Contraer' : 'Pantalla completa'}
+              aria-label={isFullscreen ? 'Contraer' : 'Pantalla completa'}
+              onClick={() => setIsFullscreen(!isFullscreen)}
+            >
+              {isFullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+            </Button>
           </div>
-
-          <div className="docx-modal-body">
-            {loading && (
-              <div className="docx-loading">
-                Cargando documento… <span className="spinner-sm"></span>
+          <div className="docx-body" aria-busy={state === 'loading'}>
+            {state === 'loading' && (
+              <p className="docx-notice" role="status">
+                Cargando…
+              </p>
+            )}
+            {state === 'error' && (
+              <div className="docx-notice" role="alert">
+                <p>No se han podido cargar los apuntes</p>
+                <button
+                  className="sheet-action sheet-action--primary"
+                  onClick={() => setAttempt((n) => n + 1)}
+                >
+                  Reintentar
+                </button>
               </div>
             )}
-            {error && <div className="docx-error">{error}</div>}
-            <div
-              ref={containerRef}
-              className="docx-viewer-container"
-              style={{ display: loading || error ? 'none' : 'block' }}
-            />
+            <div ref={containerRef} className="docx-page" hidden={state !== 'ready'} />
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={removing} onOpenChange={setRemoving}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Quitar los apuntes?</DialogTitle>
+          </DialogHeader>
+          <p className="text-muted-foreground text-sm my-2">
+            Se borra el archivo de este mazo. Las tarjetas se quedan.
+          </p>
+          <DialogFooter className="mt-4 flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={() => setRemoving(false)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              className="flex-1"
+              onClick={() => {
+                setRemoving(false);
+                onRemove();
+              }}
+            >
+              Quitar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
-
-export default DocxViewerModal;

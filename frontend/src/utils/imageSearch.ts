@@ -290,3 +290,19 @@ export async function findImages(term: string, signal?: AbortSignal): Promise<Im
   );
   return chosen.map(({ url, title, key }) => ({ url, title, credit: credits.get(key) }));
 }
+
+/** La imagen elegida, lista para la tarjeta. */
+export function searchedImage(image: ImageResult): string {
+  const img = document.createElement('img');
+  img.src = image.url;
+  img.alt = '';
+  // La autoría viaja con la tarjeta: también sale en la copia de los datos.
+  if (image.credit) img.title = `Foto: ${image.credit} (Wikimedia Commons)`;
+  return img.outerHTML;
+}
+
+/** Lo que se busca para una tarjeta: el primer texto que sea un término. Con una pregunta salen fotos al azar. */
+export const imageQuery = (...sides: string[]): string =>
+  sides
+    .map((side) => side.trim())
+    .find((side) => side && !/[¿?]/.test(side) && side.split(/\s+/).length <= 4) ?? '';

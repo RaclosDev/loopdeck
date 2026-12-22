@@ -154,9 +154,7 @@ body.dark-mode {
 .paper-sheet,
 .flashcard-face,
 .page-canvas .card,
-.page-canvas .kpi-card,
-body.light-mode .page-canvas .card,
-body.light-mode .page-canvas .kpi-card {
+body.light-mode .page-canvas .card {
   background-image: none;
 }
 body.light-mode .main-content-inner:not(.sheet-canvas),
@@ -168,11 +166,8 @@ body.light-mode .paper-sheet,
   box-shadow: none;
 }
 .card,
-.kpi-card,
 .page-canvas .card,
-.page-canvas .kpi-card,
-body.light-mode .page-canvas .card,
-body.light-mode .page-canvas .kpi-card {
+body.light-mode .page-canvas .card {
   background: var(--app-sheet);
   border: 1px solid var(--app-rule);
   border-radius: 12px;
@@ -210,7 +205,6 @@ body.light-mode .demo-banner {
 
 /* ---------- Botones: planos, borde fino de tinta y esquina de 10 px ---------- */
 
-.canvas-heading .canvas-create,
 .sheet-action--primary,
 .btn-primary,
 .paper-button.bg-primary,
@@ -223,18 +217,15 @@ body.light-mode .demo-banner {
     color 160ms var(--app-ease),
     transform 160ms var(--app-ease);
 }
-.canvas-heading .canvas-create,
 .sheet-action--primary {
   box-shadow: none;
 }
-.canvas-heading .canvas-create:hover,
 .sheet-action--primary:hover:not(:disabled),
 .btn-primary:hover:not(:disabled),
 .paper-button.bg-primary:hover:not(:disabled) {
   transform: none;
   box-shadow: none;
 }
-.canvas-heading .canvas-create:active,
 .sheet-action--primary:active:not(:disabled),
 .btn-primary:active:not(:disabled),
 .paper-button.bg-primary:active:not(:disabled) {
@@ -331,7 +322,7 @@ body.dark-mode .flashcard-face {
   }
 }
 .rating-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--rate, var(--ink)) 9%, transparent);
+  background: color-mix(in srgb, var(--rate, var(--ink)) 9%, var(--app-sheet));
 }
 .rating-btn:active:not(:disabled) {
   transform: scale(0.97);
@@ -367,10 +358,19 @@ body.dark-mode .flashcard-face {
   white-space: nowrap;
   font-size: 0.8125rem;
 }
-@media (min-width: 350px) {
-  .rating-later,
-  .study-session--reading [aria-label='Deshacer'] {
-    width: 44px;
+.rating-later__text {
+  display: none;
+}
+/* A 320 px no caben seis botones de 44 en una fila: «otro momento» baja a la suya. */
+@media (max-width: 349px) {
+  .rating-row .rating-later {
+    flex: 1 0 100%;
+    gap: 8px;
+  }
+  .rating-row .rating-later .rating-later__text {
+    display: inline;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 }
 @media (min-width: 640px) {
@@ -401,16 +401,7 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   box-shadow: none;
   color: inherit;
   font-size: clamp(1.9rem, 3.2vw, 2.6rem);
-  line-height: 1.05;
-}
-.canvas-heading .canvas-create {
-  background: var(--app-sheet);
-  color: var(--app-ink);
-  border: 1px solid var(--app-ink);
-  border-radius: 10px;
-}
-.canvas-heading .canvas-create:hover {
-  background: var(--bg-card-hover);
+  line-height: 1.2;
 }
 
 /* ---------- Acciones: la principal en tinta, las demás con borde fino ---------- */
@@ -437,8 +428,9 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   background: var(--app-sheet);
   border: 1px solid var(--app-ink);
 }
-/* Todos los botones comparten esquina, no solo el principal. */
+/* Todos los botones comparten esquina y cuerpo de letra, no solo el principal. */
 .paper-button {
+  font-size: 0.9375rem;
   border-radius: 10px;
 }
 /* El diálogo es una hoja más: borde fino y esquina de tarjeta. */
@@ -455,20 +447,7 @@ body.light-mode .sheet-canvas .canvas-heading h1 {
   border-radius: 12px;
   background: var(--app-sheet);
 }
-.stats-deck-due,
-.deck-study-summary .ink-status {
-  border: 1px solid var(--app-ink);
-  border-radius: 6px;
-  background: var(--app-ink);
-  color: var(--paper);
-}
-.stats-deck-due.is-clear {
-  background: none;
-  border-color: var(--app-rule);
-  color: var(--text-muted);
-}
-.paper-tabs button,
-.add-card-page .add-card-types.paper-tabs button {
+.paper-tabs button {
   border-radius: 10px;
 }
 .select-menu-btn--field,
@@ -496,9 +475,6 @@ body.dark-mode .sheet-canvas {
   --canvas-ink: #eceef2;
   --canvas-muted: #8e95a0;
 }
-body.dark-mode
-  .page-canvas
-  :is(.card, .kpi-card, [role='dialog'], .form-input, input, select, textarea),
 body.dark-mode .paper-sheet,
 body.dark-mode .main-content-inner {
   --text-primary: #eceef2;
@@ -512,7 +488,6 @@ body.dark-mode .brand span:first-child {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .canvas-heading .canvas-create,
   .sheet-action--primary,
   .btn-primary,
   .paper-button.bg-primary,
@@ -933,12 +908,10 @@ body.dark-mode .brand span:first-child {
     font-size: 16px;
   }
   .main-content .sheet-action,
-  .add-card-tool,
   .select-menu-btn,
   .add-card-page .add-card-preview-switch.paper-tabs button,
   .crs__units .paper-tabs button,
   body .fam-access .fam-access__forgot,
-  .stats-deck-name,
   #add-card-tags {
     min-height: 44px;
   }
@@ -952,12 +925,6 @@ body.dark-mode .brand span:first-child {
     margin-block: -12px;
     padding-inline: 8px;
   }
-  .stats-deck-name,
-  .deck-sheet-heading h2 a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
   /* Los botones de información siguen siendo pequeños a la vista, pero se tocan en 44 px. */
   .add-card-info-btn {
     position: relative;
@@ -966,24 +933,6 @@ body.dark-mode .brand span:first-child {
     content: '';
     position: absolute;
     inset: -8px;
-  }
-  .add-card-tags {
-    gap: 8px;
-  }
-  .add-card-chip {
-    padding-block: 0;
-  }
-  .add-card-chip button {
-    position: relative;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-  }
-  .add-card-chip button::after {
-    content: '';
-    position: absolute;
-    inset: -4px;
   }
   .sidebar .theme-toggle-btn {
     width: 44px;
@@ -1048,22 +997,6 @@ body.dark-mode .brand span:first-child {
 
 /* Explorador en el móvil: la búsqueda arriba y los dos filtros uno junto al otro, para que la lista
    empiece en la primera pantalla. */
-@media (max-width: 768px) {
-  .main-content .browser-filters {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 12px;
-    padding: 14px;
-  }
-  .main-content .browser-filters .browser-filter-field {
-    min-width: 0;
-    margin: 0;
-  }
-  .main-content .browser-filters .browser-filter-field:last-child {
-    grid-column: 1 / -1;
-    order: -1;
-  }
-}
 
 /* Hueco de «Para hoy» mientras cargan los recuentos (misma altura que la tarjeta). */
 .today-sheet--loading {
@@ -1117,17 +1050,8 @@ body.dark-mode .brand span:first-child {
   text-align: center;
   font-size: 1.2rem;
 }
-.quiz-question:focus,
-.quiz-finished h1:focus {
+.quiz-question:focus {
   outline: none;
-}
-.quiz-question__label {
-  margin-bottom: 0.75rem;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-transform: uppercase;
 }
 .quiz-options {
   display: grid;
@@ -1194,38 +1118,6 @@ body.dark-mode .brand span:first-child {
   padding-inline: 3rem;
   font-size: 1.1rem;
 }
-.quiz-finished {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-.quiz-finished__icon {
-  margin-bottom: 16px;
-  color: var(--color-success);
-}
-.quiz-finished h1 {
-  margin-bottom: 0.5rem;
-  color: var(--text-primary);
-}
-.quiz-finished p {
-  margin-bottom: 2rem;
-  color: var(--text-muted);
-  font-size: 1.2rem;
-}
-.quiz-finished p strong {
-  color: var(--accent-primary);
-}
-.quiz-finished__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem;
-}
-.quiz-finished__actions .btn {
-  min-height: 52px;
-  padding-inline: 2rem;
-  font-size: 1.1rem;
-}
 /* En el móvil las pantallas de estudio van sobre la pared, sin folio. */
 @media (max-width: 768px) {
   .main-content.study-mode {
@@ -1263,9 +1155,6 @@ body.dark-mode .brand span:first-child {
   .explore-stage .flashcard-frame {
     min-height: max(180px, calc(100dvh - 110px));
   }
-  .explore-hint {
-    margin-top: 8px;
-  }
 }
 /* En horizontal, la tarjeta a la izquierda y los botones a su derecha: todo cabe sin desplazarse.
    Los estilos de Study.tsx van en línea; de ahí los !important. */
@@ -1291,14 +1180,6 @@ body.dark-mode .brand span:first-child {
   }
   .study-session .flashcard-frame {
     min-height: 180px;
-  }
-  .rating-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
-    gap: 8px;
-    margin-top: 0;
-  }
-  .rating-grid > .col-span-2 {
-    grid-column: 1 / -1;
   }
 }
 /* Menú lateral: con poca altura, sus seis apartados caben sin desplazarlo. */

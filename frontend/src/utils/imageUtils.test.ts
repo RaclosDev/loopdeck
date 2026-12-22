@@ -1,16 +1,22 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { compressImageFromPaste, handleImagePaste } from './imageUtils';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { compressImageFromPaste, handleCardPaste } from './imageUtils';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
+const insert = vi.fn();
+beforeEach(() => {
+  insert.mockReset();
+  document.execCommand = insert;
+});
+
 const paste = (text: string, html = '') => {
   const getAsFile = vi.fn().mockReturnValue(null);
   const preventDefault = vi.fn();
   const data = { 'text/plain': text, 'text/html': html };
-  void handleImagePaste({
+  void handleCardPaste({
     preventDefault,
     clipboardData: {
       getData: (type: keyof typeof data) => data[type],
@@ -22,10 +28,24 @@ const paste = (text: string, html = '') => {
 
 it('pastes the text of Excel or Word, not the picture they add of it', () => {
   expect(paste('Capital\tParís')).toBe(false);
-  expect(paste('', '<table><td>París</td></table>')).toBe(false);
+  paste('París', '<table><tr><td>París</td></tr></table>');
+  expect(insert).toHaveBeenCalledOnce();
+  expect(insert.mock.calls[0][2]).toContain('<td>París</td>');
   // Una imagen copiada del navegador trae solo su etiqueta.
   expect(paste('', '<img src="https://x.test/a.png">')).toBe(true);
   expect(paste('')).toBe(true);
+});
+
+it('leaves behind the colours and the letter of the document it comes from', () => {
+  paste(
+    'Uno dos',
+    '<style>p{color:red}</style><p class="Mso" style="font-family:Calibri;font-size:12pt;color:#000;background:#fff">Uno <span style="font-weight:700;color:rgb(20,20,20)">dos</span></p><ul><li>tres</li></ul>',
+  );
+  expect(insert).toHaveBeenCalledWith(
+    'insertHTML',
+    false,
+    '<p>Uno <span style="font-weight: 700;">dos</span></p><ul><li>tres</li></ul>',
+  );
 });
 
 it('paints a white background first, because JPEG has no transparency', async () => {

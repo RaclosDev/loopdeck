@@ -68,9 +68,13 @@ afterEach(() => {
 });
 
 it.each([
-  ['/browser', () => vi.mocked(notesApi.getPage), 'No se han podido cargar las tarjetas del mazo'],
+  ['/browser', () => vi.mocked(notesApi.getPage), 'No se han podido cargar las tarjetas'],
   ['/templates', () => vi.mocked(templatesApi.getAll), 'No se han podido cargar las plantillas'],
-  ['/hub/deck/guide', () => vi.mocked(notesApi.getStudyChunk), 'No se ha podido cargar el estudio'],
+  [
+    '/hub/deck/guide',
+    () => vi.mocked(notesApi.getStudyChunk),
+    'No se han podido cargar las tarjetas',
+  ],
 ])(
   '%s without network or copy shows an error to retry, not an empty list',
   async (path, api, text) => {
@@ -78,7 +82,7 @@ it.each([
     api().mockRejectedValue(noNetwork());
     open(path);
     expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.queryByText(/^0 notas|No se encontraron|No hay plantillas/)).toBeNull();
+    expect(screen.queryByText(/Sin resultados|Aún no hay|No hay plantillas/)).toBeNull();
     setOnline(true);
     api().mockResolvedValue(
       ({
@@ -129,7 +133,7 @@ it('a deck created offline fails at once, says why and can be repeated with the 
   setOnline(true);
   vi.mocked(decksApi.create).mockResolvedValue({ id: 'nuevo', name: 'Química' } as never);
   fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
-  await waitFor(() => expect(toast.success).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const [first, second] = vi.mocked(decksApi.create).mock.calls;
   expect(first[1]).toBeTruthy();
   expect(second[1]).toBe(first[1]);
@@ -151,18 +155,18 @@ it('asks before discarding an edited note and keeps it if refused', async () => 
     total: 1,
   } as never);
   open('/browser');
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar tarjeta' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Editar/ }));
   const front = await screen.findByRole('textbox', { name: 'Frente de la tarjeta' });
   front.innerHTML = 'Otra pregunta';
   fireEvent.input(front);
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   expect(await screen.findByText('¿Descartar los cambios?')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
   await waitFor(() => expect(screen.queryByText('¿Descartar los cambios?')).toBeNull());
   expect(screen.getByRole('textbox', { name: 'Frente de la tarjeta' }).innerHTML).toBe(
     'Otra pregunta',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
   await waitFor(() => expect(screen.queryByText('Editar tarjeta')).toBeNull());
   expect(notesApi.update).not.toHaveBeenCalled();

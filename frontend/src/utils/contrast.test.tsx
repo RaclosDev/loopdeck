@@ -165,9 +165,7 @@ describe.each([
 
 describe('visor de documentos', () => {
   it('pinta letra negra sobre folio blanco en los dos temas', () => {
-    const [, body] = blocks(read('index.css')).find(
-      ([selector]) => selector === '.docx-viewer-container',
-    )!;
+    const [, body] = blocks(read('screens.css')).find(([selector]) => selector === '.docx-page')!;
     const value = (name: string) => new RegExp(`(?:^|[\\s;])${name}:\\s*([^;]+);`).exec(body)![1];
     expect(contrastRatio(paint(value('background')), paint(value('color')))).toBeGreaterThan(15);
   });

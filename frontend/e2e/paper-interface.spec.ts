@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 import { deck, fixture, notes } from './collection';
-import { test, expect } from './fixtures';
+import { productionFonts, test, expect } from './fixtures';
 import { writeFile } from 'node:fs/promises';
 
 async function noOverflow(page: Page) {
+  await productionFonts(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
@@ -39,21 +40,29 @@ for (const width of [320, 390, 820, 1440]) {
       const sheets = page.getByRole('article');
       await expect(sheets).toHaveCount(3);
       const biology = sheets.filter({ has: page.getByRole('heading', { name: deck.name }) });
-      await expect(biology.getByText('Aprendiendo', { exact: true })).toBeVisible();
-      await expect(biology.locator('dd')).toHaveText(['4', '2', '3']);
+      await expect(biology.locator('.study-tally__item')).toHaveText([
+        'Nuevas: 4',
+        'Aprendiendo: 2',
+        'Revisión: 3',
+      ]);
       await expect(biology).toContainText('29 tarjetas');
       await expect(sheets.filter({ hasText: 'Historia' })).toContainText('Al día');
-      await expect(sheets.filter({ hasText: 'Inglés' })).toContainText('Sin tarjetas');
+      const empty = sheets.filter({ hasText: 'Inglés' });
+      await expect(empty).toContainText('0 tarjetas');
+      await expect(empty.getByRole('link', { name: /Añadir/ })).toHaveAttribute(
+        'href',
+        '/add/empty',
+      );
       const first = await sheets.nth(0).boundingBox();
       const second = await sheets.nth(1).boundingBox();
       expect(
         first!.height,
         'El mazo debe poder escanearse sin ocupar una pantalla',
-      ).toBeLessThanOrEqual(300);
+      ).toBeLessThanOrEqual(130);
       const stacked = second!.y >= first!.y + first!.height;
       expect(
         stacked ? second!.y - first!.y - first!.height : second!.x - first!.x - first!.width,
-      ).toBeGreaterThanOrEqual(20);
+      ).toBeGreaterThanOrEqual(8);
       await noOverflow(page);
       await textContrast(page);
       if (process.env.LOOPDECK_SCREENSHOTS)
@@ -70,17 +79,17 @@ for (const width of [320, 390, 820, 1440]) {
     await page
       .getByRole('article')
       .first()
-      .getByRole('link', { name: /Elegir método/ })
+      .getByRole('link', { name: deck.name, exact: true })
       .focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/hub\/paper-deck$/);
     await expect(page.getByRole('heading', { name: deck.name, level: 1 })).toBeVisible();
     await expect(page.getByText('Aprendiendo', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Repaso espaciado/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Repasar 9 tarjetas' })).toHaveAttribute(
       'href',
       '/study/paper-deck',
     );
-    await expect(page.getByRole('link', { name: /Guía de estudio/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Guía', exact: true })).toHaveAttribute(
       'href',
       '/hub/paper-deck/guide',
     );
@@ -111,7 +120,7 @@ test('unavailable counts never claim the deck is up to date', async ({ page }) =
     }),
   );
   await page.getByRole('button', { name: 'Reintentar recuentos' }).click();
-  await expect(page.getByText('9 pendientes', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Repasar 9 tarjetas' })).toBeVisible();
   await expect(page.locator('.study-counts dd')).toHaveText(['4', '2', '3']);
 });
 
@@ -122,19 +131,15 @@ test('deck sheet actions and menu target the selected deck', async ({ page }) =>
   // la pantalla. Se lleva al contenido antes de pulsar.
   await page.mouse.move(640, 360);
   const sheet = page.getByRole('article', { name: deck.name });
-  await expect(sheet.getByRole('link', { name: 'Repasar (9)' })).toHaveAttribute(
+  await expect(sheet.getByRole('link', { name: `Repasar 9 de ${deck.name}` })).toHaveAttribute(
     'href',
     '/study/paper-deck',
   );
-  await expect(sheet.getByRole('link', { name: `Añadir tarjeta a ${deck.name}` })).toHaveAttribute(
-    'href',
-    '/add/paper-deck',
-  );
-  await expect(
-    sheet.getByRole('link', { name: `Explorar tarjetas de ${deck.name}` }),
-  ).toHaveAttribute('href', '/browser?deck=paper-deck');
-  let updatedName = '';
   let deleted = false;
+  let updatedName = '';
+  await page.route('**/api/decks', (route) =>
+    route.fulfill({ json: deleted ? [] : [{ ...deck, name: updatedName || deck.name }] }),
+  );
   await page.route('**/api/decks/paper-deck', async (route) => {
     if (route.request().method() === 'PUT') {
       updatedName = route.request().postDataJSON().name;
@@ -145,12 +150,18 @@ test('deck sheet actions and menu target the selected deck', async ({ page }) =>
     }
   });
   await sheet.getByRole('button', { name: /Opciones del mazo/ }).click();
-  await page.getByRole('button', { name: 'Editar nombre' }).click();
+  for (const [name, href] of [
+    ['Modos de estudio', '/hub/paper-deck'],
+    ['Añadir tarjeta', '/add/paper-deck'],
+    ['Ver tarjetas', '/browser?deck=paper-deck'],
+  ])
+    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+  await page.getByRole('button', { name: 'Cambiar nombre' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Nombre del mazo' }).fill('  Biología actualizada  ');
   await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText('Nombre actualizado', { exact: true })).toBeVisible();
-  expect(updatedName).toBe('Biología actualizada');
+  await expect(page.getByRole('heading', { name: 'Biología actualizada' })).toBeVisible();
+  await expect.poll(() => updatedName).toBe('Biología actualizada');
   await page
     .getByRole('article')
     .getByRole('button', { name: /Opciones del mazo/ })
@@ -225,8 +236,10 @@ test('empty and unavailable collections have a way forward', async ({ page }) =>
   await page.route('**/api/decks', (route) => route.fulfill({ json: [] }));
   for (const path of ['/browser', '/add']) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: 'Todavía no tienes mazos' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Ir a Mis mazos' })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('heading', { name: 'Crea tu primer mazo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Crear mazo' }).click();
+    await expect(page.getByRole('dialog', { name: 'Nuevo mazo' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.locator('.animate-pulse')).toHaveCount(0);
   }
   await page.route('**/api/decks', (route) => route.fulfill({ status: 500, json: {} }));
@@ -279,8 +292,11 @@ test('statistics describe available cards without mislabelling the whole collect
     }),
   );
   await page.goto('/stats');
-  await expect(page.getByRole('heading', { name: 'Para hoy', exact: true })).toBeVisible();
-  await expect(page.locator('.stats-available .study-counts dd')).toHaveText(['4', '2', '3']);
+  await expect(page.getByRole('region', { name: 'Repasos' })).toContainText('30 hoy');
+  const decks = page.getByRole('region', { name: 'Mazos' });
+  // Las de con reversa cuentan una vez, como en la lista de tarjetas.
+  await expect(decks.getByRole('listitem')).toContainText('20 tarjetas');
+  await expect(decks.locator('.study-counts dd')).toHaveText(['4', '2', '3']);
   await page.route('**/api/decks/stats', (route) => route.fulfill({ status: 500, json: {} }));
   await page.reload();
   await expect(page.getByText('No se han podido cargar los recuentos.')).toBeVisible();
@@ -314,13 +330,10 @@ test('study modes recover from failed loads', async ({ page }) => {
   ]) {
     await page.goto(path);
     await expect(
-      page.getByRole('heading', { name: 'No se ha podido cargar el estudio' }),
+      page.getByRole('heading', { name: 'No se han podido cargar las tarjetas' }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reintentar', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Volver al mazo' })).toHaveAttribute(
-      'href',
-      '/hub/paper-deck',
-    );
+    await expect(page.getByRole('button', { name: 'Volver al mazo' })).toBeVisible();
   }
   await page.unroute('**/api/decks/paper-deck/notes');
   await page.unroute('**/api/decks/paper-deck/study**');
@@ -336,12 +349,13 @@ test('empty deck offers adding cards before choosing study modes', async ({ page
     }),
   );
   await page.goto('/hub/paper-deck');
-  await expect(page.getByRole('heading', { name: 'Tu mazo está vacío' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Añade tus primeras tarjetas' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Añadir tarjetas', exact: true })).toHaveAttribute(
     'href',
     '/add/paper-deck',
   );
-  await expect(page.getByRole('link', { name: /Repaso espaciado/ })).toHaveCount(0);
+  for (const name of [/Repasar/, 'Guía', 'Test'])
+    await expect(page.getByRole('link', { name })).toHaveCount(0);
 });
 
 test('browser filters exact tags and keeps the selected deck in its URL', async ({ page }) => {
@@ -369,7 +383,7 @@ test('browser filters exact tags and keeps the selected deck in its URL', async 
   await page.goto('/browser?deck=paper-deck');
   await page.getByRole('button', { name: /^Etiqueta:/ }).click();
   await page.getByRole('menuitemradio', { name: 'bio', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('1 nota');
+  await expect(page.getByRole('status')).toHaveText('1 resultado');
   await expect(page.getByText('Concepto 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Concepto 2', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /^Mazo:/ }).click();
@@ -410,15 +424,14 @@ for (const width of [390, 1440]) {
       await noOverflow(page);
       await textContrast(page);
       expect(errors, path).toEqual([]);
-      // Las páginas abiertas van sobre el lienzo; el resto, sobre una hoja de papel. En el móvil, las de
-      // estudio usan todo el ancho, sin hoja alrededor.
+      // Todas van sobre la pared, sin una hoja grande que envuelva las demás.
       const surface = await page.locator('.main-content-inner').evaluate((el) => ({
         canvas: el.classList.contains('sheet-canvas'),
         study: !!el.closest('.main-content.study-mode'),
         background: getComputedStyle(el).backgroundColor,
       }));
-      const open = surface.canvas || (surface.study && width <= 768);
-      expect(surface.background, path).toBe(open ? 'rgba(0, 0, 0, 0)' : 'rgb(255, 255, 255)');
+      expect(surface.canvas || surface.study, path).toBe(true);
+      expect(surface.background, path).toBe('rgba(0, 0, 0, 0)');
       if (process.env.LOOPDECK_SCREENSHOTS)
         await page.screenshot({
           path: `${process.env.LOOPDECK_SCREENSHOTS}/${width}-${path.replaceAll('/', '_') || 'dashboard'}.png`,
@@ -437,7 +450,7 @@ test('login, registration and safe errors', async ({ page }) => {
   await page.getByLabel('Contraseña', { exact: true }).fill('fixture-only');
   await page.locator('button[type=submit]').click();
   // Puede ser la primera vez: se ofrece crear la cuenta en vez de darlo por error.
-  const offer = page.getByRole('group', { name: /No encontramos una cuenta con estos datos/ });
+  const offer = page.getByRole('group', { name: /No hay ninguna cuenta con estos datos/ });
   await expect(offer).toBeFocused();
   await expect(offer.getByRole('button', { name: 'Crear cuenta nueva' })).toBeVisible();
   await noOverflow(page);
@@ -459,8 +472,9 @@ test('dialog keyboard, themes and reduced motion', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Nuevo mazo' })).toBeFocused();
   await page.getByRole('button', { name: `Opciones del mazo ${deck.name}` }).click();
   await page.keyboard.press('Escape');
+  // Cerrar retrocede en el historial: navegar antes de que termine cortaría la carga.
+  await expect.poll(() => page.evaluate(() => window.history.state?.layer)).toBeUndefined();
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Apariencia', exact: true }).click();
   await page.getByRole('button', { name: /Claro/ }).click();
   await expect(page.locator('body')).toHaveClass('light-mode');
   await textContrast(page);
@@ -476,13 +490,74 @@ test('mobile bottom navigation reaches every section without a menu', async ({ p
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Navegación inferior' });
   await expect(page.getByRole('button', { name: 'Más opciones' })).toHaveCount(0);
-  await nav.getByRole('button', { name: 'Explorar tarjetas' }).click();
+  await nav.getByRole('button', { name: 'Tarjetas', exact: true }).click();
   await expect(page).toHaveURL(/\/browser$/);
-  await expect(nav.getByRole('button', { name: 'Explorar tarjetas' })).toHaveAttribute(
+  await expect(nav.getByRole('button', { name: 'Tarjetas', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );
   await noOverflow(page);
+});
+
+test.describe('tablet with touch', () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+  test('touching the side menu does not leave it open over the page', async ({ page }) => {
+    await fixture(page);
+    await page.goto('/');
+    const menu = page.getByRole('navigation', { name: 'Secciones' });
+    await menu.getByRole('button', { name: 'Progreso' }).tap();
+    await expect(page).toHaveURL(/\/stats$/);
+    await expect(page.getByRole('region', { name: 'Repasos' })).toBeVisible();
+    // Lo que tardaría en abrirse.
+    await page.waitForTimeout(500);
+    const main = (await page.getByRole('main').boundingBox())!;
+    expect(main.x + main.width).toBeLessThanOrEqual(820);
+    expect((await page.locator('.sidebar').boundingBox())!.width).toBeLessThanOrEqual(76);
+  });
+});
+
+test('the side menu opens over the page, opaque and readable in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fixture(page);
+  for (const theme of ['Claro', 'Oscuro']) {
+    await page.goto('/settings');
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    const heading = page.getByRole('heading', { name: 'Ajustes', level: 1 });
+    const before = await heading.boundingBox();
+    const item = page.locator('.sidebar').getByRole('button', { name: 'Añadir tarjeta' });
+    await item.hover();
+    const menu = page.locator('.sidebar');
+    await expect.poll(async () => (await menu.boundingBox())!.width).toBeGreaterThan(200);
+    expect(await heading.boundingBox()).toEqual(before);
+    expect(await menu.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
+    await textContrast(page);
+    await page.mouse.move(900, 400);
+  }
+});
+
+test('the keys keep working after using a button with the mouse', async ({ page }) => {
+  await fixture(page);
+  await page.route('**/api/cards/*/review', (route) =>
+    route.fulfill({ json: { card: { id: 'card-0' }, reviewId: 'saved' } }),
+  );
+  await page.goto('/hub/paper-deck/explore');
+  await page.getByRole('button', { name: 'Tarjeta siguiente' }).click();
+  await expect(page.getByLabel('Tarjeta 2 de 4')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByLabel('Tarjeta 3 de 4')).toBeVisible();
+
+  await page.goto('/study/paper-deck');
+  await page.getByRole('button', { name: 'Mostrar respuesta', exact: true }).click();
+  await page.getByRole('button', { name: /Elegir otro momento/ }).click();
+  // Dentro del diálogo un número no califica la tarjeta de debajo.
+  await page.getByRole('button', { name: 'Uno más' }).press('3');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Explicación del concepto 1', { exact: true })).toBeVisible();
+  await page.keyboard.press('3');
+  await expect(page.getByText('Concepto 2', { exact: true })).toBeVisible();
 });
 
 test('mobile account menu opens from the avatar with settings and logout', async ({ page }) => {
@@ -496,7 +571,7 @@ test('mobile account menu opens from the avatar with settings and logout', async
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await avatar.click();
-  await menu.getByRole('menuitem', { name: 'Configuración' }).click();
+  await menu.getByRole('menuitem', { name: 'Ajustes' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(menu).toHaveCount(0);
 });
@@ -519,7 +594,13 @@ test('study cards retain readable dimensions and keyboard interaction', async ({
   ).toBeLessThanOrEqual(0.01);
   await card.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Tarjeta volteada' })).toBeVisible();
+  const back = page.getByRole('button', { name: 'Volver al frente' });
+  await expect(back).toBeVisible();
+  // En el paseo no hay nada que valorar: se puede volver a mirar la pregunta.
+  await page.locator('.flashcard-frame').click();
+  await expect(card).toBeVisible();
+  await page.locator('.flashcard-frame').click();
+  await expect(back).toBeVisible();
   await page.getByRole('button', { name: 'Tarjeta siguiente' }).click();
   await expect(page.getByRole('button', { name: 'Voltear tarjeta', exact: true })).toBeVisible();
   await noOverflow(page);
@@ -541,7 +622,7 @@ test('loading, empty and error surfaces remain usable', async ({ page }) => {
   await expect(page.getByText('Crea tu primer mazo', { exact: true })).toBeVisible();
   await page.route('**/api/decks', (route) => route.fulfill({ status: 500, json: {} }));
   await page.reload();
-  await expect(page.getByText('Error cargando mazos.')).toBeVisible();
+  await expect(page.getByText('No se han podido cargar tus mazos')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nuevo mazo' })).toBeVisible();
 });
 
@@ -557,8 +638,9 @@ test('deck creation, notification and study rating use local fixtures', async ({
   await page.getByRole('button', { name: 'Nuevo mazo' }).click();
   await page.getByRole('textbox', { name: 'Nombre del mazo' }).fill('Mazo de prueba');
   await page.getByRole('button', { name: 'Crear', exact: true }).click();
-  await expect(page.getByText('Mazo creado', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Mazo de prueba' })).toBeVisible();
+  // Un mazo nuevo está vacío: se pasa directamente a escribir su primera tarjeta.
+  await expect(page).toHaveURL(/\/add\/created$/);
+  await expect(page.getByRole('button', { name: 'Mazo: Mazo de prueba' })).toBeVisible();
   await page.goto('/study/paper-deck');
   const card = page.getByRole('button', { name: 'Voltear tarjeta', exact: true });
   await card.click();
@@ -581,12 +663,12 @@ test('image search dialog uses paper and closes with keyboard', async ({ page })
   await page.route('https://commons.wikimedia.org/**', (route) => route.fulfill({ json: {} }));
   await page.route('https://es.wikipedia.org/**', (route) => route.fulfill({ json: {} }));
   await page.goto('/add/paper-deck');
-  await page.getByRole('button', { name: 'Buscar', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Buscar una imagen para el frente' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Buscar imágenes' }).fill('biología');
   await dialog.getByRole('button', { name: 'Buscar', exact: true }).click();
-  await expect(dialog.getByText(/No se encontraron/)).toBeVisible();
+  await expect(dialog.getByText(/No hay imágenes/)).toBeVisible();
   await noOverflow(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -619,7 +701,7 @@ test('auto image offers several photos and builds an image card', async ({ page 
   );
   await page.goto('/add/paper-deck');
   await page.locator('[contenteditable="true"]').first().fill('perro');
-  await page.getByRole('button', { name: 'Elegir una foto del término para el frente' }).click();
+  await page.getByRole('button', { name: 'Foto', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Elige una foto de «perro»' });
   await expect(dialog.getByRole('button', { name: /Seleccionar imagen/ })).toHaveCount(2);
   await noOverflow(page);
@@ -636,24 +718,50 @@ test('auto image offers several photos and builds an image card', async ({ page 
   await expect(editors.nth(1).locator('strong')).toHaveText('PERRO');
 });
 
-test('document dialog has paper, fullscreen and a recoverable local error', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('the notes of a deck fill the screen on a phone and can be retried, replaced or removed', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await fixture(page);
+  const calls: string[] = [];
   await page.route('**/api/decks/paper-deck/document/info', (route) =>
     route.fulfill({ json: { hasDocument: true } }),
   );
-  await page.route('**/api/decks/paper-deck/document', (route) =>
-    route.fulfill({ status: 404, body: '' }),
-  );
+  await page.route('**/api/decks/paper-deck/document', (route) => {
+    const method = route.request().method();
+    calls.push(method);
+    if (method === 'GET') return route.fulfill({ status: 404, body: '' });
+    return method === 'POST'
+      ? route.fulfill({ json: { hasDocument: true } })
+      : route.fulfill({ status: 204 });
+  });
   await page.goto('/hub/paper-deck');
-  await page.getByRole('button', { name: /Ver documento original/i }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/El documento no se pudo cargar/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Pantalla Completa' }).click();
-  await expect(dialog.getByRole('button', { name: 'Contraer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Apuntes', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Apuntes' });
+  await expect(dialog.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+  expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 320, height: 568 });
+  const title = dialog.getByRole('heading', { name: 'Apuntes' });
+  expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await noOverflow(page);
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Cambiar' }).click();
+  await (
+    await chooser
+  ).setFiles({ name: 'otro.docx', mimeType: 'application/zip', buffer: Buffer.from('PK') });
+  await expect(page.getByText('Apuntes cambiados')).toBeVisible();
+  // Al cambiarlos se vuelven a descargar.
+  await expect.poll(() => calls.slice(-2)).toEqual(['POST', 'GET']);
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await dialog.getByRole('button', { name: 'Pantalla completa' }).click();
+  await expect(dialog.getByRole('button', { name: 'Contraer' })).toBeVisible();
+  await expect.poll(async () => (await dialog.boundingBox())!.width).toBe(1366);
+
+  await dialog.getByRole('button', { name: 'Quitar los apuntes' }).click();
+  await page.getByRole('button', { name: 'Quitar', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Añadir apuntes/ })).toBeVisible();
+  expect(calls.at(-1)).toBe('DELETE');
 });
 
 test('browser requests bounded pages and searches the whole deck on the server', async ({
@@ -682,17 +790,23 @@ test('browser requests bounded pages and searches the whole deck on the server',
     });
   });
   await page.goto('/browser?deck=paper-deck');
-  await expect(page.getByRole('button', { name: 'Editar tarjeta', exact: true })).toHaveCount(25);
+  await expect(page.getByRole('button', { name: /^Editar «/ })).toHaveCount(25);
   const pagination = page.getByRole('navigation', { name: 'Páginas de notas' });
   expect((await pagination.getByRole('status').boundingBox())!.height).toBeLessThan(40);
   await noOverflow(page);
   await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(page.getByText('Pregunta 26', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/page=1/);
-  await page.getByLabel('Buscar', { exact: true }).fill('Pregunta 68');
+  // La página nueva empieza por arriba, no donde estaba el botón.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole('searchbox', { name: 'Buscar tarjetas' }).fill('Pregunta 68');
   await expect(page.getByText('Pregunta 68', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Editar tarjeta', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Editar «/ })).toHaveCount(1);
   await expect(page).not.toHaveURL(/page=/);
+  await page.getByRole('searchbox', { name: 'Buscar tarjetas' }).fill('no existe');
+  await page.getByRole('button', { name: 'Quitar filtros' }).click();
+  await expect(page.getByRole('button', { name: /^Editar «/ })).not.toHaveCount(0);
+  await expect(page.getByRole('searchbox', { name: 'Buscar tarjetas' })).toHaveValue('');
 });
 
 test('study continues after fifty cards and completes only after the last confirmed write', async ({
@@ -735,7 +849,7 @@ test('study continues after fifty cards and completes only after the last confir
     await page.getByRole('button', { name: 'Mostrar respuesta', exact: true }).click();
     await page.getByRole('button', { name: /Fácil/ }).click();
   }
-  await expect(page.getByRole('heading', { name: '¡Sesión completada!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sesión completada' })).toBeVisible();
   expect(actions.size).toBe(51);
   expect(batchRequests).toBe(3);
 });
@@ -928,7 +1042,7 @@ test('review returns to decks and advances before a delayed save completes', asy
   await expect(page.getByText('Concepto 2', { exact: true })).toBeVisible();
   await expect(page.getByText('Guardando revisión…')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Volver a Mazos', exact: true }).click();
+  await page.getByRole('button', { name: 'Volver a mis mazos', exact: true }).click();
   await expect(page).toHaveURL('/');
   release();
   await expect.poll(() => writes).toBe(1);
@@ -937,7 +1051,7 @@ test('review returns to decks and advances before a delayed save completes', asy
 test('review entered from studying returns to its deck hub with Escape', async ({ page }) => {
   await fixture(page);
   await page.goto('/hub/paper-deck');
-  await page.getByRole('link', { name: /Repaso espaciado/ }).click();
+  await page.getByRole('link', { name: 'Repasar 9 tarjetas' }).click();
   await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/hub/paper-deck');
@@ -965,4 +1079,146 @@ test('a failed background save retries by itself without stopping the session', 
   expect(requests[1]).toEqual(requests[0]);
   await expect(notice).toBeHidden();
   await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeEnabled();
+});
+
+test('wide or long content never hides the buttons of the edit dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/demo/browser');
+  await page
+    .getByRole('button', { name: /^Editar «/ })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Editar tarjeta' });
+  await dialog.getByRole('textbox', { name: 'Frente de la tarjeta' }).evaluate((editor) => {
+    editor.innerHTML = `https://x.test/${'a'.repeat(200)}<pre>${'const x = 1; '.repeat(30)}</pre>${'<p>más</p>'.repeat(40)}`;
+  });
+  await expect(dialog.getByRole('button', { name: 'Guardar' })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: 'Eliminar' })).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
+test('a long talk with the tutor scrolls inside, with the header always in place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/demo');
+  await page
+    .getByRole('link', { name: /Phrasal verbs/ })
+    .first()
+    .click();
+  await page.getByRole('link', { name: 'Tutor IA' }).click();
+  const field = page.getByLabel('Pregunta al tutor IA');
+  for (let turn = 1; turn <= 4; turn++) {
+    await field.fill('Resume el mazo');
+    await field.press('Enter');
+    await expect(page.getByRole('button', { name: 'Denunciar respuesta' })).toHaveCount(turn);
+  }
+  await expect(page.getByRole('heading', { name: /Tutor IA/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Denunciar respuesta' }).last()).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+  ).toBeLessThanOrEqual(0);
+});
+
+test('with a mouse the deck menu opens next to its button', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/demo');
+  const button = page.getByRole('button', { name: /Opciones del mazo/ }).last();
+  const from = (await button.boundingBox())!;
+  await button.click();
+  const menu = (await page.getByRole('dialog').boundingBox())!;
+  expect(menu.width).toBeLessThan(300);
+  expect(Math.abs(menu.x + menu.width - (from.x + from.width))).toBeLessThan(2);
+  expect(menu.y).toBeGreaterThanOrEqual(0);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(768);
+});
+
+test('a saved card gets a photo from its own editor', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://*.wikipedia.org/**', (route) => route.fulfill({ json: {} }));
+  await page.route('https://commons.wikimedia.org/**', (route) => {
+    const url = 'https://upload.wikimedia.org/perro.jpg';
+    const info = { url, thumburl: url, mime: 'image/jpeg', width: 1200, extmetadata: {} };
+    return route.fulfill({
+      json: { query: { pages: { a: { title: 'File:Perro.jpg', imageinfo: [info] } } } },
+    });
+  });
+  await page.route('https://upload.wikimedia.org/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    }),
+  );
+  await page.goto('/demo/browser');
+  await page
+    .getByRole('button', { name: /^Editar «/ })
+    .first()
+    .click();
+  const editor = page.getByRole('dialog', { name: 'Editar tarjeta' });
+  const search = editor.getByRole('button', { name: 'Buscar una imagen para el dorso' });
+  // Escape cierra solo la búsqueda: lo que se estaba editando sigue ahí.
+  await search.click();
+  await expect(page.getByRole('dialog', { name: 'Buscar imagen' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Buscar imagen' })).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  await search.click();
+  // La tarjeta es una pregunta: no se busca entera, se espera a que se escriba qué se quiere.
+  const field = page.getByRole('textbox', { name: 'Buscar imágenes' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('');
+  await field.fill('perro');
+  await field.press('Enter');
+  await page
+    .getByRole('button', { name: /Seleccionar imagen/ })
+    .first()
+    .click();
+  await expect(editor.getByRole('textbox', { name: 'Dorso' }).locator('img')).toHaveCount(1);
+  await editor.getByRole('button', { name: 'Guardar' }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('.note-row').first().locator('img')).toHaveCount(1);
+});
+
+test('adding a card from a deck goes back to that deck', async ({ page }) => {
+  await page.goto('/demo');
+  await page
+    .getByRole('link', { name: /Phrasal verbs/ })
+    .first()
+    .click();
+  const deckPage = page.url();
+  await page.getByRole('link', { name: 'Añadir', exact: true }).last().click();
+  await page.getByRole('textbox', { name: 'Frente de la tarjeta' }).fill('to carry on');
+  await page.getByRole('textbox', { name: 'Dorso de la tarjeta' }).fill('Continuar');
+  await page.getByRole('button', { name: 'Añadir y cerrar' }).click();
+  await expect(page).toHaveURL(deckPage);
+});
+
+test('a wide table scrolls inside its card and keeps the words whole', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const table =
+    '| Infinitivo | Pasado | Participio | Traducción |\n| - | - | - | - |\n| understand | understood | understood | comprender |';
+  await fixture(page);
+  await page.route('**/api/decks/paper-deck/study-notes**', (route) =>
+    route.fulfill({
+      json: {
+        notes: [1, 2, 3, 4].map((id) => ({
+          id: `n${id}`,
+          noteType: 'basic',
+          fieldsJson: JSON.stringify({ front: `${id}\n\n${table}`, back: `${id}\n\n${table}` }),
+          tags: '',
+        })),
+        total: 4,
+        next: null,
+      },
+    }),
+  );
+  for (const mode of ['guide', 'quiz', 'chunked', 'explore']) {
+    await page.goto(`/hub/paper-deck/${mode}`);
+    const cell = page.locator('td:visible', { hasText: /^understand$/ }).first();
+    await expect(cell).toBeVisible();
+    await noOverflow(page);
+    // Una sola línea: la palabra no se parte.
+    expect((await cell.boundingBox())!.height).toBeLessThan(48);
+  }
 });

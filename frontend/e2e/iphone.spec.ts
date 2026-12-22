@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 import { deck, fixture } from './collection';
-import { test, expect } from './fixtures';
+import { productionFonts, test, expect } from './fixtures';
 
 /** Los cuatro recorridos principales con el motor de Safari y el tamaño de un iPhone. */
 async function fits(page: Page) {
+  await productionFonts(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 

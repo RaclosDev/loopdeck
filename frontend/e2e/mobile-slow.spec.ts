@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { productionFonts, test, expect } from './fixtures';
 
 /**
  * Primera visita desde un móvil de gama media con mala cobertura: procesador cuatro veces más lento
@@ -76,13 +76,8 @@ test('first visit on a slow phone stays within its weight and time budgets', asy
   expect(lcp, 'lo principal de la portada tarda demasiado en verse').toBeLessThan(LCP_BUDGET_MS);
 
   // Las tipografías salen de la propia app. Lo único ajeno que carga la portada es el acceso con Google.
-  await page.evaluate(() => document.fonts.ready);
+  await productionFonts(page);
   expect([...new Set(external)].filter((origin) => origin !== GOOGLE_SIGN_IN)).toEqual([]);
-  expect(
-    await page.evaluate(() =>
-      ['16px "Inter Variable"', '16px "Anton"'].map((f) => document.fonts.check(f)),
-    ),
-  ).toEqual([true, true]);
 
   await page.waitForLoadState('networkidle');
   await Promise.all(weighing);

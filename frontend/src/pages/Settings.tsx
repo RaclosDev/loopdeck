@@ -1,5 +1,6 @@
 import { DEMO } from '../demo/mode';
 import useStore from '../store/useStore';
+import { ChevronRight, Download, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
 import { useAuth } from '../context/AuthContext';
@@ -38,7 +39,6 @@ const PRESETS = [
 export default function Settings() {
   const { user, logout } = useAuth();
   const { settings, updateSettings } = useStore();
-  const [activeTab, setActiveTab] = useState('study');
   const [customColor, setCustomColor] = useState(
     localStorage.getItem('loopdeck_custom_color') || '#0b5f74',
   );
@@ -124,41 +124,96 @@ export default function Settings() {
     setShowClearModal(true);
   };
 
-  const tabs = [
-    { value: 'study', label: 'Estudio' },
-    { value: 'appearance', label: 'Apariencia' },
-    { value: 'account', label: 'Cuenta' },
-  ];
+  /** Uno que no está entre los de la lista. */
+  const ownColor = !PRESETS.some(({ color }) => color.toLowerCase() === customColor.toLowerCase());
 
   return (
-    <div className="fade-in pb-12">
-      <SegmentedControl
-        options={tabs}
-        value={activeTab}
-        onChange={setActiveTab}
-        className="mb-6 overflow-x-auto"
-      />
+    <div className="fade-in settings-page">
+      {user && (
+        <div className="settings-user">
+          <span className="settings-avatar" aria-hidden="true">
+            {user.picture ? (
+              <img src={user.picture} alt="" referrerPolicy="no-referrer" />
+            ) : (
+              user.name?.charAt(0).toUpperCase() || '?'
+            )}
+          </span>
+          <div>
+            <p>{user.name}</p>
+            <p>{user.email}</p>
+          </div>
+        </div>
+      )}
 
-      {activeTab === 'study' && (
-        <div className="card">
-          <h2 className="text-xl font-bold mb-6">Opciones de estudio</h2>
-
-          <label
-            htmlFor="timer-checkbox"
-            className="settings-toggle flex justify-between items-center bg-[var(--bg-glass-strong)] border border-[var(--border-subtle)] p-4 rounded-xl"
-          >
-            <div>
-              <div className="font-semibold text-foreground">Cronómetro de sesión</div>
-              <div className="text-sm text-muted-foreground mt-1">
-                Mostrar el tiempo durante el estudio
-              </div>
+      <section aria-labelledby="settings-appearance">
+        <h2 id="settings-appearance" className="row-list-title">
+          Apariencia
+        </h2>
+        <div className="paper-sheet row-list">
+          <div className="row-item">
+            <span>Tema</span>
+            <SegmentedControl
+              aria-label="Tema"
+              className="settings-theme"
+              options={[
+                { value: 'light', label: 'Claro' },
+                { value: 'dark', label: 'Oscuro' },
+              ]}
+              value={currentTheme}
+              onChange={(value) => handleThemeChange(value === 'dark' ? 'dark' : 'light')}
+            />
+          </div>
+          <div className="row-item settings-colors">
+            <span id="settings-color">Color</span>
+            <div role="group" aria-labelledby="settings-color">
+              {PRESETS.map(({ color, name }) => (
+                <button
+                  key={color}
+                  type="button"
+                  className="settings-color"
+                  onClick={() => handleColorChange(color)}
+                  style={{ background: color }}
+                  title={name}
+                  aria-label={`Color ${name}`}
+                  aria-pressed={customColor.toLowerCase() === color.toLowerCase()}
+                />
+              ))}
+              <input
+                type="color"
+                className={`settings-color settings-color--custom${ownColor ? ' is-selected' : ''}`}
+                aria-label={ownColor ? 'Otro color, elegido' : 'Otro color'}
+                title="Otro color"
+                value={customColor}
+                onChange={(e) => handleColorChange(e.target.value)}
+              />
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-study">
+        <h2 id="settings-study" className="row-list-title">
+          Estudio
+        </h2>
+        <div className="paper-sheet row-list">
+          <label className="row-item">
+            <span>Giro de las tarjetas</span>
             <span className="ld-switch">
               <input
                 type="checkbox"
                 role="switch"
-                id="timer-checkbox"
-                aria-label="Mostrar cronómetro de sesión"
+                checked={settings.animationsEnabled ?? true}
+                onChange={(e) => updateSettings({ animationsEnabled: e.target.checked })}
+              />
+              <span aria-hidden="true" />
+            </span>
+          </label>
+          <label className="row-item">
+            <span>Cronómetro</span>
+            <span className="ld-switch">
+              <input
+                type="checkbox"
+                role="switch"
                 checked={settings.showTimer}
                 onChange={(e) => updateSettings({ showTimer: e.target.checked })}
               />
@@ -166,188 +221,57 @@ export default function Settings() {
             </span>
           </label>
         </div>
+      </section>
+
+      {!DEMO && <PasskeySettings key={passkeysVersion} />}
+      {!DEMO && (
+        <AccountSecuritySettings onPasskeysRemoved={() => setPasskeysVersion((v) => v + 1)} />
       )}
 
-      {activeTab === 'appearance' && (
-        <div className="card">
-          <h2 className="text-xl font-bold mb-6">Apariencia</h2>
-
-          <div className="mb-8">
-            <span
-              id="settings-theme"
-              className="form-label mb-3 block uppercase tracking-wide text-xs"
-            >
-              Tema
-            </span>
-            <div className="flex flex-wrap gap-3" role="group" aria-labelledby="settings-theme">
-              <Button
-                type="button"
-                variant={currentTheme === 'dark' ? 'default' : 'secondary'}
-                aria-pressed={currentTheme === 'dark'}
-                onClick={() => handleThemeChange('dark')}
-                className="flex-1"
-              >
-                Oscuro
-              </Button>
-              <Button
-                type="button"
-                variant={currentTheme === 'light' ? 'default' : 'secondary'}
-                aria-pressed={currentTheme === 'light'}
-                onClick={() => handleThemeChange('light')}
-                className="flex-1"
-              >
-                Claro
-              </Button>
-            </div>
-          </div>
-
-          <div className="mb-8">
-            <label
-              htmlFor="settings-accent-color"
-              className="form-label mb-3 block uppercase tracking-wide text-xs"
-            >
-              Color principal
-            </label>
-            <div className="flex items-center gap-4 mb-3">
-              <input
-                id="settings-accent-color"
-                type="color"
-                aria-label="Seleccionar color de acento personalizado"
-                value={customColor}
-                onChange={(e) => handleColorChange(e.target.value)}
-                className="w-12 h-12 shrink-0 p-0 border-0 rounded-xl cursor-pointer bg-transparent"
-              />
-              <div className="flex gap-2 flex-wrap items-center">
-                {PRESETS.map(({ color, name }) => (
-                  <button
-                    key={color}
-                    type="button"
-                    onClick={() => handleColorChange(color)}
-                    className="w-11 h-11 rounded-full cursor-pointer p-0 transition-transform hover:scale-110"
-                    style={{
-                      background: color,
-                      border:
-                        customColor.toLowerCase() === color.toLowerCase()
-                          ? '3px solid var(--text-primary)'
-                          : '2px solid transparent',
-                    }}
-                    title={name}
-                    aria-label={`Color ${name}`}
-                    aria-pressed={customColor.toLowerCase() === color.toLowerCase()}
-                  />
-                ))}
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              El color se aplicará instantáneamente a toda la interfaz.
-            </p>
-          </div>
-
-          <label
-            htmlFor="animations-checkbox"
-            className="settings-toggle flex justify-between items-center border-t border-[var(--border-subtle)] pt-6"
-          >
-            <div>
-              <div className="font-semibold text-foreground">Animaciones 3D</div>
-              <div className="text-sm text-muted-foreground mt-1">
-                Efecto de giro al voltear tarjetas
-              </div>
-            </div>
-            <span className="ld-switch">
-              <input
-                type="checkbox"
-                role="switch"
-                id="animations-checkbox"
-                aria-label="Animaciones 3D de giro de tarjetas"
-                checked={settings.animationsEnabled ?? true}
-                onChange={(e) => updateSettings({ animationsEnabled: e.target.checked })}
-              />
-              <span aria-hidden="true" />
-            </span>
-          </label>
-        </div>
-      )}
-
-      {activeTab === 'account' && (
-        <div className="card">
-          <h2 className="text-xl font-bold mb-6">Tu cuenta</h2>
-
-          {user && (
-            <div className="flex items-center gap-4 p-5 bg-[var(--bg-glass-strong)] rounded-xl mb-6 border border-[var(--border-subtle)]">
-              <div className="w-14 h-14 shrink-0 rounded-full bg-[var(--accent-primary)] flex items-center justify-center text-2xl font-black text-primary-foreground">
-                {user.name?.charAt(0).toUpperCase() || '?'}
-              </div>
-              <div className="min-w-0 [overflow-wrap:anywhere]">
-                <div className="font-bold text-lg text-foreground">{user.name}</div>
-                <div className="text-sm text-muted-foreground mt-1">{user.email}</div>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3">
-            <Button variant="secondary" onClick={openClearModal} className="w-full">
-              Limpiar datos locales
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => setShowLogoutModal(true)}
-              className="w-full"
-            >
-              Cerrar sesión
-            </Button>
-          </div>
-
-          {!DEMO && <PasskeySettings key={passkeysVersion} />}
-
+      <section aria-labelledby="settings-data">
+        <h2 id="settings-data" className="row-list-title">
+          Datos
+        </h2>
+        <div className="paper-sheet row-list">
           {!DEMO && (
-            <AccountSecuritySettings onPasskeysRemoved={() => setPasskeysVersion((v) => v + 1)} />
+            <button type="button" className="row-item" onClick={handleExport} disabled={exporting}>
+              <span>{exporting ? 'Preparando la descarga…' : 'Descargar mis datos'}</span>
+              <Download size={18} aria-hidden="true" />
+            </button>
           )}
-
+          <button type="button" className="row-item" onClick={openClearModal}>
+            <span>Limpiar datos de este dispositivo</span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
           {!DEMO && (
-            <div className="mt-8 pt-6 border-t border-[var(--border-subtle)]">
-              <h3 className="font-semibold text-foreground">Tus datos</h3>
-              <p className="text-sm text-muted-foreground mt-1 mb-4">
-                Descarga todo lo que LoopDeck guarda de ti, o borra tu cuenta para siempre.
-              </p>
-              <div className="flex flex-col gap-3">
-                <Button
-                  variant="secondary"
-                  onClick={handleExport}
-                  disabled={exporting}
-                  className="w-full"
-                >
-                  {exporting ? 'Preparando la descarga…' : 'Descargar mis datos'}
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    setDeleteConfirmation('');
-                    setShowDeleteModal(true);
-                  }}
-                  className="w-full"
-                >
-                  Borrar mi cuenta
-                </Button>
-              </div>
-              <p className="text-sm text-muted-foreground mt-4">
-                {/* El menú intercepta los enlaces internos y navega sin recargar. */}
-                <a className="underline underline-offset-2" href={PRIVACY_PATH}>
-                  Política de privacidad
-                </a>
-                {' · '}
-                <a className="underline underline-offset-2" href={TERMS_PATH}>
-                  Condiciones de uso
-                </a>
-                {' · '}
-                {/* Un archivo, no una pantalla de la app. */}
-                <a className="underline underline-offset-2" href="/licencias.txt" data-reload>
-                  Licencias
-                </a>
-              </p>
-            </div>
+            <button
+              type="button"
+              className="row-item is-danger"
+              onClick={() => {
+                setDeleteConfirmation('');
+                setShowDeleteModal(true);
+              }}
+            >
+              <span>Borrar mi cuenta</span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
           )}
         </div>
-      )}
+      </section>
+
+      <Button variant="outline" onClick={() => setShowLogoutModal(true)}>
+        <LogOut aria-hidden="true" /> Cerrar sesión
+      </Button>
+
+      <p className="settings-legal">
+        {/* El menú intercepta los enlaces internos y navega sin recargar. */}
+        <a href={PRIVACY_PATH}>Privacidad</a>
+        <a href={TERMS_PATH}>Condiciones</a>
+        {/* Un archivo, no una pantalla de la app. */}
+        <a href="/licencias.txt" data-reload>
+          Licencias
+        </a>
+      </p>
 
       <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
         <DialogContent>
@@ -355,8 +279,8 @@ export default function Settings() {
             <DialogTitle>Borrar cuenta</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
-            Se borrarán tu cuenta, tus mazos, tarjetas, repasos y documentos. No se puede deshacer.
-            Si quieres conservarlos, descarga antes tus datos.
+            Se borrarán tu cuenta y todos tus mazos, tarjetas, repasos y apuntes. No se puede
+            deshacer.
           </p>
           <label htmlFor="delete-account-confirmation" className="text-sm text-foreground mt-2">
             Escribe <strong>BORRAR</strong> para confirmar
@@ -403,10 +327,10 @@ export default function Settings() {
       <Dialog open={showClearModal} onOpenChange={(open) => !clearing && setShowClearModal(open)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Limpiar datos locales</DialogTitle>
+            <DialogTitle>Limpiar este dispositivo</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
-            ¿Seguro que quieres limpiar los datos locales? Tendrás que volver a iniciar sesión.
+            Se cerrará tu sesión. Tus mazos siguen en tu cuenta.
           </p>
           {unsentReviews > 0 && (
             <p role="alert" className="text-sm font-semibold text-destructive">

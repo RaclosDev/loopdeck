@@ -82,6 +82,16 @@ export async function fixture(page: Page, authenticated = true) {
         hasMore: false,
       };
     else if (path.endsWith('/notes')) body = notes;
+    else if (path === '/decks/activity')
+      body = {
+        streak: 3,
+        accuracy: 88,
+        days: Array.from({ length: 7 }, (_, index) => ({
+          date: `2026-10-${24 + index}`,
+          reviews: index * 5,
+        })),
+      };
+    else if (path === '/users/me/passkeys') body = [];
     // Los modos de estudio leen el mazo por tramos.
     else if (path.endsWith('/study-notes')) body = { notes, total: notes.length, next: null };
     else if (path.endsWith('/card-states')) body = {};

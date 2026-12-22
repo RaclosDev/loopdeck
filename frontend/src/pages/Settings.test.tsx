@@ -46,7 +46,6 @@ describe('Settings logout', () => {
     let finish!: () => void;
     logout.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
     render(<Settings />);
-    fireEvent.click(screen.getByText('Cuenta'));
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
     await vi.waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
@@ -66,8 +65,7 @@ describe('Settings logout', () => {
     });
     logout.mockResolvedValue(undefined);
     render(<Settings />);
-    fireEvent.click(screen.getByText('Cuenta'));
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar datos locales' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar datos de este dispositivo' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Limpiar' }));
   };
 
@@ -103,7 +101,6 @@ describe('Settings logout', () => {
     reviewCard.mockReset().mockRejectedValue(new AxiosError('offline', 'ERR_NETWORK'));
     logout.mockResolvedValue(undefined);
     render(<Settings />);
-    fireEvent.click(screen.getByText('Cuenta'));
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Queda 1 repaso sin enviar');
@@ -117,7 +114,6 @@ describe('Settings logout', () => {
   it('asks for the passkeys again when they are all removed', () => {
     listPasskeys.mockClear();
     render(<Settings />);
-    fireEvent.click(screen.getByText('Cuenta'));
     expect(listPasskeys).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Quitar llaves'));
     expect(listPasskeys).toHaveBeenCalledTimes(2);
@@ -132,7 +128,6 @@ describe('Settings logout', () => {
       )
       .mockResolvedValueOnce(undefined);
     render(<Settings />);
-    fireEvent.click(screen.getByText('Cuenta'));
     fireEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
     fireEvent.change(await screen.findByLabelText(/Escribe/), { target: { value: 'borrar' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));

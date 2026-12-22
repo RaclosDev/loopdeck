@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { AUTH_PATHS } from '../lib/authRedirect';
@@ -23,6 +24,9 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
+  /** La contraseña no sirve; lo demás puede arreglarse con un enlace nuevo. */
+  const [wrong, setWrong] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     navigate({ pathname: AUTH_PATHS.reset, search: '' }, { replace: true });
@@ -32,8 +36,10 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     setError('');
     const problem = newPasswordProblem(password);
+    setWrong(!!problem);
     if (problem) {
       setError(problem);
+      passwordRef.current?.focus();
       return;
     }
     setLoading(true);
@@ -87,12 +93,13 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthCard title="Elige tu contraseña">
-      <form onSubmit={handleSubmit} aria-busy={loading} className="flex flex-col gap-3">
+      <form onSubmit={handleSubmit} noValidate aria-busy={loading} className="flex flex-col gap-3">
         <label htmlFor="reset-password" className="fam-label">
           Contraseña nueva
         </label>
         <div className="fam-password">
           <input
+            ref={passwordRef}
             id="reset-password"
             type={showPassword ? 'text' : 'password'}
             name="password"
@@ -102,8 +109,9 @@ export default function ResetPasswordPage() {
             required
             minLength={MIN_PASSWORD_LENGTH}
             maxLength={100}
+            aria-invalid={wrong}
+            aria-describedby={wrong ? 'reset-error' : 'reset-hint'}
             className="fam-input"
-            placeholder="Mínimo 6 caracteres"
           />
           <button
             type="button"
@@ -112,15 +120,27 @@ export default function ResetPasswordPage() {
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             onClick={() => setShowPassword((shown) => !shown)}
           >
+            {showPassword ? (
+              <EyeOff size={16} aria-hidden="true" />
+            ) : (
+              <Eye size={16} aria-hidden="true" />
+            )}
             {showPassword ? 'Ocultar' : 'Mostrar'}
           </button>
         </div>
+        {!wrong && (
+          <p id="reset-hint" className="fam-card__sub" style={{ margin: 0 }}>
+            Mínimo {MIN_PASSWORD_LENGTH} caracteres.
+          </p>
+        )}
         {error && (
-          <p role="alert" className="text-sm text-[var(--fam-danger)]">
+          <p role="alert" id="reset-error" className="text-sm text-[var(--fam-danger)]">
             {error}{' '}
-            <Link className="fam-textlink fam-textlink--sm" to={AUTH_PATHS.forgot}>
-              Pedir un enlace nuevo
-            </Link>
+            {!wrong && (
+              <Link className="fam-textlink fam-textlink--sm" to={AUTH_PATHS.forgot}>
+                Pedir un enlace nuevo
+              </Link>
+            )}
           </p>
         )}
         <button

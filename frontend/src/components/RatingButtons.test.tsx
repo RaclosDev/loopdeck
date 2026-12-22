@@ -38,6 +38,7 @@ describe('RatingButtons Component', () => {
     const onCustomSchedule = vi.fn();
     render(
       <RatingButtons
+        compact
         intervals={mockIntervals}
         onRate={() => {}}
         onCustomSchedule={onCustomSchedule}

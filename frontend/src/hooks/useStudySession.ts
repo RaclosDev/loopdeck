@@ -508,7 +508,6 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       setLoadError(false);
       setIsFlipped(false);
       started.current = Date.now();
-      toast('Deshecho');
       await loadNext(version);
     } catch {
       if (version === generation.current)

@@ -27,10 +27,10 @@ test('registro, mazo, tarjeta, repaso y recarga contra el servidor real', async 
   await page.getByRole('button', { name: 'Nuevo mazo' }).click();
   await page.getByRole('textbox', { name: 'Nombre del mazo' }).fill('Biología');
   await page.getByRole('button', { name: 'Crear', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Biología' })).toBeVisible();
+  await expect(page).toHaveURL(/\/add\/[^/]+$/);
+  await expect(page.getByRole('button', { name: 'Mazo: Biología' })).toBeVisible();
 
   // Tarjeta.
-  // El mazo se ve en cuanto se pulsa «Crear», antes de que el servidor lo haya guardado.
   let deckId = '';
   await expect
     .poll(() => {
@@ -50,12 +50,12 @@ test('registro, mazo, tarjeta, repaso y recarga contra el servidor real', async 
   await page.goto(`/study/${deckId}`);
   await expect(page.getByText('¿Qué es la mitosis?')).toBeVisible();
   await valorar(page, /Fácil/);
-  await expect(page.getByRole('heading', { name: '¡Sesión completada!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sesión completada' })).toBeVisible();
   expect(repasosPorTarjeta(deckId)).toEqual([1]);
 
   // Recarga: la sesión sigue abierta y el repaso, guardado una sola vez.
   await page.reload();
-  await expect(page.getByRole('heading', { name: /¡Al día!|¡Sesión completada!/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Al día|Sesión completada)$/ })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Biología' })).toBeVisible();
   expect(repasosPorTarjeta(deckId)).toEqual([1]);

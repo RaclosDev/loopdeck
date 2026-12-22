@@ -13,6 +13,7 @@ import './ux-polish.css';
 import './app-paper.css';
 import './sidebar-rail.css';
 import './app-clean.css';
+import './screens.css';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { hideBootSplash } from './lib/bootSplash';

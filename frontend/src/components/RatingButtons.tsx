@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 
 const UNITS: Record<string, string> = { m: 'min', h: 'h', d: 'd' };
 /** El servidor manda «10m»; se enseña «10 min», como en el resto de la app. */
@@ -11,6 +11,7 @@ const readable = (interval: string | undefined) =>
 interface RatingButtonsProps {
   intervals: Record<number, string> | null;
   onRate: (rating: number) => void;
+  /** Solo en la fila compacta; en la normal, la acción va aparte, con «Deshacer». */
   onCustomSchedule?: () => void;
   disabled?: boolean;
   /** Una sola fila de botones pequeños, para dejar sitio a tarjetas largas. */
@@ -62,9 +63,10 @@ function RatingButtons({
             }}
             aria-label="Elegir otro momento para repasar esta tarjeta"
             title="Elegir otro momento"
-            className="rating-later flex h-11 w-9 shrink-0 items-center justify-center rounded-md border border-dashed sm:w-11 border-[var(--border-medium)] bg-card text-muted-foreground transition-colors hover:bg-[var(--bg-card-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="rating-later flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-[var(--border-medium)] bg-card text-muted-foreground transition-colors hover:bg-[var(--bg-card-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Pencil size={16} aria-hidden="true" />
+            <CalendarClock size={16} aria-hidden="true" />
+            <span className="rating-later__text">Otro momento</span>
           </button>
         )}
       </div>
@@ -72,7 +74,7 @@ function RatingButtons({
   }
 
   return (
-    <div className="rating-grid grid grid-cols-2 gap-3 sm:gap-4 w-full mt-4">
+    <div className="rating-grid">
       {buttons.map((btn) => {
         return (
           <button
@@ -92,21 +94,6 @@ function RatingButtons({
           </button>
         );
       })}
-      {onCustomSchedule && (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={(event) => {
-            event.stopPropagation();
-            onCustomSchedule();
-          }}
-          aria-label="Elegir otro momento para repasar esta tarjeta"
-          className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-md border border-dashed border-[var(--border-medium)] bg-card px-4 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-[var(--bg-card-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Pencil size={16} aria-hidden="true" />
-          Elegir otro momento
-        </button>
-      )}
     </div>
   );
 }

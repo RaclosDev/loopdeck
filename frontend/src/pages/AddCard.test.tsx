@@ -121,13 +121,15 @@ describe('tags', () => {
     type('Frente', 'Término');
     type('Dorso', 'Significado');
     const input = document.getElementById('add-card-tags') as HTMLInputElement;
-    for (const tag of ['Español', 'programación', 'c++']) {
+    for (const tag of ['Español', '#programación', 'C++', 'derecho  civil']) {
       fireEvent.change(input, { target: { value: tag } });
       fireEvent.keyDown(input, { key: 'Enter' });
     }
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(notesApi.create).toHaveBeenCalled());
-    expect(vi.mocked(notesApi.create).mock.calls[0][0].tags).toBe('español,programación,c');
+    expect(vi.mocked(notesApi.create).mock.calls[0][0].tags).toBe(
+      'español,programación,c++,derecho civil',
+    );
   });
 });
 
@@ -140,7 +142,7 @@ describe('looking up a definition', () => {
     open();
     type('Frente', 'gato');
     type('Dorso', 'Mi propia respuesta');
-    fireEvent.click(screen.getByRole('button', { name: /Def\. IA/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Definición' }));
     expect(await screen.findByText('¿Sustituir el dorso?')).toBeTruthy();
     expect(side('Dorso').innerHTML).toBe('Mi propia respuesta');
     fireEvent.click(screen.getByRole('button', { name: 'Conservar lo escrito' }));
@@ -153,7 +155,7 @@ describe('looking up a definition', () => {
     open();
     type('Frente', 'gato');
     type('Dorso', 'Mi propia respuesta');
-    fireEvent.click(screen.getByRole('button', { name: /Def\. IA/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Definición' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Sustituir' }));
     await waitFor(() => expect(side('Frente').textContent).toBe('Un animal doméstico'));
     expect(side('Dorso').textContent).toBe('GATO');
@@ -162,7 +164,7 @@ describe('looking up a definition', () => {
   it('fills the sides without asking when the back is empty', async () => {
     open();
     type('Frente', 'gato');
-    fireEvent.click(screen.getByRole('button', { name: /Def\. IA/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Definición' }));
     await waitFor(() => expect(side('Frente').textContent).toBe('Un animal doméstico'));
     expect(screen.queryByText('¿Sustituir el dorso?')).toBeNull();
     expect(side('Dorso').textContent).toBe('GATO');
@@ -177,7 +179,7 @@ describe('not losing what is written', () => {
     open();
     type('Frente', 'Término');
     type('Dorso', 'Significado');
-    fireEvent.click(screen.getByRole('button', { name: 'Básica + Reversa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Con reversa' }));
     expect(side('Frente').innerHTML).toBe('Término');
     expect(side('Dorso').innerHTML).toBe('Significado');
   });
@@ -194,7 +196,7 @@ describe('not losing what is written', () => {
     expect(side('Frente').innerHTML).toBe('');
     second.unmount();
     open();
-    expect(screen.queryByText(/Hemos recuperado/)).toBeNull();
+    expect(screen.queryByText(/Borrador recuperado/)).toBeNull();
   });
 
   it('does not run code that got into a stored draft', () => {
@@ -286,13 +288,13 @@ describe('a definition that arrives late', () => {
     vi.mocked(lookupDefinition).mockImplementation(pending);
     open();
     type('Frente', 'gato');
-    fireEvent.click(screen.getByRole('button', { name: /Def\. IA/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Definición' }));
     type('Dorso', 'Lo escribo yo');
     await act(async () => answer({ definition: 'Un animal' }));
     expect(side('Dorso').innerHTML).toBe('Lo escribo yo');
     fireEvent.click(await screen.findByRole('button', { name: 'Conservar lo escrito' }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Def\. IA/, hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Definición', hidden: true }));
     type('Frente', 'perro');
     await act(async () => answer({ definition: 'Un animal' }));
     expect(side('Frente').innerHTML).toBe('perro');
@@ -300,14 +302,47 @@ describe('a definition that arrives late', () => {
   });
 });
 
+it('says which side is missing next to it, and remembers the deck for the next visit', async () => {
+  vi.mocked(notesApi.create).mockResolvedValue({} as never);
+  open();
+  type('Frente', 'Uno');
+  save();
+  expect(screen.getByRole('alert')).toHaveTextContent('Escribe el dorso');
+  expect(side('Dorso')).toHaveFocus();
+  expect(notesApi.create).not.toHaveBeenCalled();
+  type('Dorso', 'A');
+  expect(screen.queryByRole('alert')).toBeNull();
+  save();
+  await waitFor(() => expect(side('Frente').innerHTML).toBe(''));
+  expect(localStorage.getItem('loopdeck_last_deck')).toBe('deck');
+});
+
 describe('importing in bulk', () => {
+  it('makes one card per line, commas included, with the tags on screen', async () => {
+    vi.mocked(aiApi.massDefine).mockResolvedValue([{ front: 'Uno', back: 'A' }] as never);
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    fireEvent.change(screen.getByLabelText(/^Conceptos/), {
+      target: { value: 'Revolución rusa, 1917\n\n Primera Guerra Mundial ' },
+    });
+    fireEvent.change(screen.getByLabelText('Etiquetas'), { target: { value: 'historia' } });
+    fireEvent.click(screen.getByRole('button', { name: /Crear tarjetas con IA/ }));
+    expect(await screen.findByRole('link', { name: 'Ver tarjetas creadas' })).toHaveAttribute(
+      'href',
+      '/browser?deck=deck',
+    );
+    expect(aiApi.massDefine).toHaveBeenCalledWith('Revolución rusa, 1917\nPrimera Guerra Mundial');
+    expect(JSON.stringify(vi.mocked(notesApi.importBulk).mock.calls[0])).toContain('historia');
+  });
+
   it('continues a half saved import after coming back instead of generating it again', async () => {
     vi.mocked(aiApi.massDefine).mockResolvedValue([{ front: 'Uno', back: 'A' }] as never);
     vi.mocked(notesApi.importBulk).mockRejectedValueOnce(new Error('perdida'));
     const first = open();
     fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
-    fireEvent.change(screen.getByLabelText('Lista de conceptos'), { target: { value: 'Uno' } });
-    fireEvent.click(screen.getByRole('button', { name: /Generar y añadir/ }));
+    fireEvent.change(screen.getByLabelText(/^Conceptos/), { target: { value: 'Uno' } });
+    fireEvent.click(screen.getByRole('button', { name: /Crear tarjetas con IA/ }));
     await screen.findByRole('button', { name: 'Reintentar guardado' });
     first.unmount();
     open();
@@ -328,18 +363,18 @@ describe('importing in bulk', () => {
     vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
     const first = open();
     fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
-    fireEvent.change(screen.getByLabelText('Lista de conceptos'), { target: { value: 'Uno' } });
-    fireEvent.click(screen.getByRole('button', { name: /Generar y añadir/ }));
+    fireEvent.change(screen.getByLabelText(/^Conceptos/), { target: { value: 'Uno' } });
+    fireEvent.click(screen.getByRole('button', { name: /Crear tarjetas con IA/ }));
     first.unmount();
     open();
-    const list = screen.getByLabelText('Lista de conceptos');
+    const list = screen.getByLabelText(/^Conceptos/);
     expect(list).toHaveValue('Uno');
-    for (const button of screen.queryAllByRole('button', { name: /Generar y añadir/ }))
+    for (const button of screen.queryAllByRole('button', { name: /Crear tarjetas con IA/ }))
       expect(button).toBeDisabled();
     await act(async () => answer([{ front: 'Uno', back: 'A' }]));
     await waitFor(() => expect(list).toHaveValue(''));
     expect(aiApi.massDefine).toHaveBeenCalledTimes(1);
     expect(notesApi.importBulk).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: /Generar y añadir/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Crear tarjetas con IA/ })).toBeInTheDocument();
   });
 });

@@ -2,13 +2,14 @@ import { useContext, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { QueryClientContext } from '@tanstack/react-query';
 import type { Deck } from '../types';
+import { useEscape } from '../hooks/useEscape';
 
 interface StudyBarProps {
   /** Mazo del que se muestra el nombre encima del título. */
   deckId?: string;
   /** Nombre del mazo si la página ya lo tiene; si no, se toma de la lista de mazos ya cargada. */
   deckName?: string;
-  /** Nombre del modo (Repaso espaciado, Modo paseo…), o el del mazo si no hay modo. */
+  /** Nombre del modo (Repaso, Paseo…), o el del mazo si no hay modo. */
   title: ReactNode;
   onBack: () => void;
   backLabel?: string;
@@ -32,6 +33,7 @@ export function StudyBar({
   end,
   compact,
 }: StudyBarProps) {
+  useEscape(onBack);
   const client = useContext(QueryClientContext);
   const name =
     deckName ??

@@ -1,36 +1,25 @@
 /*
- * Menú lateral de escritorio como raíl: solo iconos hasta que el puntero llega al borde
- * izquierdo (o entra el foco del teclado); entonces se abre a todo el ancho y aparta la página. El
- * empuje es un transform, así las listas no se recolocan en cada fotograma.
+ * Menú lateral de escritorio como raíl: solo iconos hasta que el puntero llega al borde izquierdo (o
+ * entra el foco del teclado); entonces se abre por encima de la página, que no se mueve.
  */
 @media (min-width: 769px) {
   .app-container.has-rail {
     --rail-width: 76px;
     --rail-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-    /* La página se aparta con un transform: lo que sobresale por la derecha se recorta, sin barra. */
-    overflow-x: clip;
   }
 
   .has-rail > .sidebar {
     width: var(--rail-width);
     overflow: hidden;
     /* Al cerrar espera un instante: pasar rápido por el borde no hace parpadear el menú. */
-    transition: width 0.28s var(--rail-ease) 0.22s;
-  }
-  .has-rail > .sidebar:hover,
-  .has-rail > .sidebar:has(:focus-visible) {
-    width: var(--sidebar-width);
-    transition-delay: 0.06s;
+    transition:
+      width 0.28s var(--rail-ease) 0.22s,
+      box-shadow 0.28s var(--rail-ease) 0.22s;
   }
 
   .has-rail > .main-content,
   .has-rail > .main-content.study-mode {
     margin-left: var(--rail-width);
-    transition: transform 0.28s var(--rail-ease) 0.22s;
-  }
-  .has-rail:has(> .sidebar:hover, > .sidebar :focus-visible) > .main-content {
-    transform: translateX(calc(var(--sidebar-width) - var(--rail-width)));
-    transition-delay: 0.06s;
   }
 
   /* Cabecera: un monograma en el raíl, la marca entera y el botón de tema al abrir. */
@@ -68,6 +57,19 @@
     overflow-x: hidden;
   }
 
+  .nav-short {
+    display: none;
+  }
+}
+
+/* Se abre solo con un puntero de verdad: con el dedo, el «hover» se queda puesto tras tocar. */
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+  .has-rail > .sidebar:hover,
+  .has-rail > .sidebar:has(:focus-visible) {
+    width: var(--sidebar-width);
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.18);
+    transition-delay: 0.06s;
+  }
   .has-rail > .sidebar:hover .nav-label,
   .has-rail > .sidebar:has(:focus-visible) .nav-label,
   .has-rail > .sidebar:hover .theme-toggle-btn,
@@ -84,6 +86,34 @@
   }
 }
 
+/* Con el dedo no se abre: cada icono lleva su rótulo corto debajo. */
+@media (min-width: 769px) and (hover: none), (min-width: 769px) and (pointer: coarse) {
+  .has-rail .nav-label,
+  .has-rail .sidebar-brand-container,
+  .has-rail .sidebar-header .theme-toggle-btn {
+    display: none;
+  }
+  .has-rail .sidebar-header {
+    width: var(--rail-width);
+  }
+  .has-rail .sidebar .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 0;
+  }
+  .has-rail .sidebar-nav,
+  .has-rail .sidebar-foot {
+    padding-inline: 6px;
+  }
+  .nav-short {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+}
+
 .sidebar-mono {
   display: none;
 }
@@ -95,7 +125,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .has-rail > .sidebar,
-  .has-rail > .main-content,
   .has-rail .nav-label,
   .has-rail .sidebar-mono,
   .has-rail .theme-toggle-btn,

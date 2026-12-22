@@ -36,18 +36,18 @@ Es un proyecto personal de **Carlos Sanz Tomero**, desarrollado desde el modelo 
   </tr>
   <tr>
     <td width="33%"><img src="docs/screenshots/decks-mobile.png" alt="Mis mazos con 57 tarjetas pendientes hoy, el reparto entre nuevas, en aprendizaje y en revisión y el mazo de inglés listo para repasar"></td>
-    <td width="33%"><img src="docs/screenshots/study-hub-mobile.png" alt="Centro de estudio del mazo de biología con 11 tarjetas pendientes, apuntes DOCX y el repaso espaciado como primer modo de estudio"></td>
+    <td width="33%"><img src="docs/screenshots/study-hub-mobile.png" alt="Centro de estudio del mazo de biología con 11 tarjetas pendientes, apuntes DOCX y el repaso como acción principal"></td>
     <td width="33%"><img src="docs/screenshots/study-mobile.png" alt="Tarjeta con huecos sobre la mitocondria con la respuesta a la vista y cuatro valoraciones con su próximo intervalo"></td>
   </tr>
   <tr>
     <th>Test de cuatro opciones</th>
     <th>Tutor IA del mazo</th>
-    <th>Estadísticas</th>
+    <th>Progreso</th>
   </tr>
   <tr>
     <td width="33%"><img src="docs/screenshots/quiz-mobile.png" alt="Test de historia de España con la respuesta correcta marcada"></td>
     <td width="33%"><img src="docs/screenshots/tutor-mobile.png" alt="Tutor IA del mazo de biología respondiendo sobre el aparato de Golgi a partir de las tarjetas"></td>
-    <td width="33%"><img src="docs/screenshots/stats-mobile.png" alt="Estadísticas con 5 mazos, 58 notas y 74 tarjetas, lo pendiente para hoy y el detalle por mazo"></td>
+    <td width="33%"><img src="docs/screenshots/stats-mobile.png" alt="Progreso con la racha, los aciertos, los repasos de la semana y las tarjetas de cada mazo"></td>
   </tr>
 </table>
 
@@ -57,7 +57,7 @@ _Capturas de la [demo pública](https://loopdeck.raclos.es/demo) en producción,
 
 | Recorrido | Funcionalidades |
 | --- | --- |
-| **Preparar el temario** | Crea mazos y tarjetas de pregunta/respuesta, reversibles o con huecos (*cloze*). Añade imágenes y etiquetas, busca en el explorador y vincula apuntes DOCX. |
+| **Preparar el temario** | Crea mazos y tarjetas de pregunta/respuesta, reversibles o con huecos (*cloze*). Añade imágenes y etiquetas, búscalas en todos los mazos y vincula apuntes DOCX. |
 | **Elegir cómo estudiar** | Lee la guía, recorre tarjetas sin calificarlas, practica por bloques o responde tests de cuatro opciones. El tutor IA responde sobre el contenido del mazo. |
 | **Repasar con continuidad** | Valora el recuerdo para que FSRS-6 programe la siguiente revisión. Puedes elegir otro intervalo y deshacer el último repaso. |
 | **Preparar material con IA** | Genera definiciones y tarjetas a partir de listas de términos con Google Gemini. También hay plantillas de capitales y banderas para empezar. |

@@ -15,7 +15,6 @@
   --color-success: #166544;
   --color-success-foreground: #ffffff;
   --color-card-foreground: var(--text-primary);
-  --color-overlay: rgb(15 23 42 / 70%);
   --color-secondary: var(--bg-secondary);
   --color-secondary-foreground: var(--text-primary);
   --color-destructive: var(--color-danger);

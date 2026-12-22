@@ -1,24 +1,34 @@
-import { Link } from 'react-router-dom';
+import { useReturnTo } from '../hooks/useReturnTo';
+import { StudyBar } from './StudyBar';
 
+/** Un modo de estudio que no ha cargado: la misma cabecera, con su salida, y la acción de reintentar. */
 export default function StudyLoadError({
   deckId,
+  title,
   onRetry,
-  returnTo,
+  returnTo = deckId ? `/hub/${deckId}` : '/',
 }: {
   deckId?: string;
+  /** El modo: «Repaso», «Guía»… */
+  title: string;
   onRetry: () => void;
   returnTo?: string;
 }) {
+  const goTo = useReturnTo();
   return (
-    <div className="page-state" role="alert">
-      <h1 className="study-title">No se ha podido cargar el estudio</h1>
-      <p>Tus tarjetas siguen guardadas. Puedes volver a intentarlo.</p>
-      <button className="sheet-action" onClick={onRetry}>
-        Reintentar
-      </button>
-      <Link className="sheet-action" to={returnTo ?? (deckId ? `/hub/${deckId}` : '/')}>
-        {returnTo === '/' ? 'Volver a Mazos' : 'Volver al mazo'}
-      </Link>
+    <div className="study-container">
+      <StudyBar
+        deckId={deckId}
+        title={title}
+        onBack={() => goTo(returnTo)}
+        backLabel={returnTo === '/' ? 'Volver a mis mazos' : 'Volver al mazo'}
+      />
+      <div className="paper-sheet sheet-empty" role="alert">
+        <h2>No se han podido cargar las tarjetas</h2>
+        <button className="sheet-action sheet-action--primary" onClick={onRetry}>
+          Reintentar
+        </button>
+      </div>
     </div>
   );
 }

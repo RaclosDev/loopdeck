@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { KeyRound, Trash2 } from 'lucide-react';
+import { KeyRound, Trash2, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
@@ -44,7 +44,7 @@ export default function PasskeySettings() {
       const saved = await passkeysApi.addOnThisDevice(proof);
       setPasskeys((list) => [...(list ?? []), saved]);
       if (loadError) load();
-      toast.success('Llave de acceso añadida. La próxima vez entra con ella.');
+      toast.success('Llave de acceso añadida');
     } catch (err) {
       const message = reauthMessage(err);
       if (message) return message;
@@ -63,7 +63,7 @@ export default function PasskeySettings() {
     setBusy(true);
     try {
       setPasskeys(await passkeysApi.remove(passkey.id));
-      toast.success(`Llave «${passkey.name}» borrada.`);
+      toast.success('Llave borrada');
     } catch {
       toast.error('No se ha podido borrar la llave de acceso.');
     } finally {
@@ -73,63 +73,54 @@ export default function PasskeySettings() {
   };
 
   return (
-    <section
-      className="mt-8 pt-6 border-t border-[var(--border-subtle)]"
-      aria-labelledby="passkeys-title"
-    >
-      <h3 id="passkeys-title" className="font-semibold text-foreground">
+    <section aria-labelledby="passkeys-title">
+      <h2 id="passkeys-title" className="row-list-title">
         Llaves de acceso
-      </h3>
-      <p className="text-sm text-muted-foreground mt-1 mb-4">
-        Entra con tu huella, tu cara o el PIN del dispositivo, sin escribir la contraseña.
-      </p>
-      {loadError && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-destructive">No se han podido cargar tus llaves de acceso.</span>
-          <Button variant="outline" size="sm" onClick={load}>
-            Reintentar
-          </Button>
-        </div>
-      )}
-      {passkeys && passkeys.length > 0 && (
-        <ul className="mb-4 flex list-none flex-col gap-2 p-0">
-          {passkeys.map((passkey) => (
-            <li
-              key={passkey.id}
-              className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] px-4 py-3"
+      </h2>
+      <ul className="paper-sheet row-list">
+        {loadError && (
+          <li role="alert" className="row-item">
+            <span>No se han podido cargar</span>
+            <Button variant="outline" size="sm" onClick={load}>
+              Reintentar
+            </Button>
+          </li>
+        )}
+        {passkeys?.map((passkey) => (
+          <li key={passkey.id} className="row-item">
+            <KeyRound size={18} aria-hidden="true" />
+            <div>
+              {passkey.name}
+              <small>
+                {passkey.lastUsedAt
+                  ? `Usada el ${dateFormat.format(new Date(passkey.lastUsedAt))}`
+                  : `Añadida el ${dateFormat.format(new Date(passkey.createdAt))}`}
+              </small>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Borrar la llave ${passkey.name}`}
+              title="Borrar"
+              disabled={busy}
+              onClick={() => setRemoving(passkey)}
             >
-              <KeyRound size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-foreground">{passkey.name}</span>
-                <span className="block text-xs text-muted-foreground">
-                  Añadida el {dateFormat.format(new Date(passkey.createdAt))}
-                  {passkey.lastUsedAt &&
-                    ` · usada el ${dateFormat.format(new Date(passkey.lastUsedAt))}`}
-                </span>
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Borrar la llave ${passkey.name}`}
-                title="Borrar"
-                disabled={busy}
-                onClick={() => setRemoving(passkey)}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Button
-        variant="secondary"
-        className="w-full"
-        disabled={busy}
-        onClick={() => setConfirming(true)}
-      >
-        <KeyRound size={16} aria-hidden="true" />
-        Añadir llave en este dispositivo
-      </Button>
+              <Trash2 size={16} aria-hidden="true" />
+            </Button>
+          </li>
+        ))}
+        <li>
+          <button
+            type="button"
+            className="row-item"
+            disabled={busy}
+            onClick={() => setConfirming(true)}
+          >
+            <span>Añadir llave en este dispositivo</span>
+            <Plus size={18} aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
       <ReauthDialog
         open={confirming}
         title="Confirma que eres tú"

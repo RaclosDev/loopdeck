@@ -4,6 +4,28 @@ export function pendingCards(stats: DeckStats) {
   return stats.newCount + stats.learningCount + stats.reviewCount;
 }
 
+/** Los tres estados en pequeño: el punto de su color y la cifra. La leyenda está en «Para hoy». */
+export function StudyTally({
+  counts,
+}: {
+  counts: Pick<DeckStats, 'newCount' | 'learningCount' | 'reviewCount'>;
+}) {
+  return (
+    <span className="study-tally">
+      {[
+        { label: 'Nuevas', count: counts.newCount, tone: 'new' },
+        { label: 'Aprendiendo', count: counts.learningCount, tone: 'learning' },
+        { label: 'Revisión', count: counts.reviewCount, tone: 'review' },
+      ].map(({ label, count, tone }) => (
+        <span className={`study-tally__item study-tally__item--${tone}`} key={tone} title={label}>
+          <span className="sr-only">{label}: </span>
+          {count.toLocaleString('es-ES')}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export default function StudyCounts({
   stats,
   compact = false,

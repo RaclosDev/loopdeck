@@ -372,8 +372,8 @@ body.light-mode .theme-toggle-btn {
   gap: 2px;
   background: var(--paper);
   color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
-  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
   box-shadow: 0 12px 30px #0004;
 }
 
@@ -384,7 +384,7 @@ body.light-mode .theme-toggle-btn {
   min-height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -532,19 +532,6 @@ body.light-mode .theme-toggle-btn {
   border-color: var(--border-medium);
 }
 
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: var(--space-md);
-}
-
-.kpi-card {
-  padding: var(--space-md);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 /* El hueco de una tarjeta que aún no ha llegado. */
 .study-more {
   display: flex;
@@ -554,19 +541,6 @@ body.light-mode .theme-toggle-btn {
   padding: 48px 16px;
   text-align: center;
   color: var(--text-muted);
-}
-
-.kpi-label {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.kpi-value {
-  color: var(--text-primary);
-  line-height: 1.2;
 }
 
 /* ==========================================================================
@@ -654,11 +628,6 @@ body.light-mode .theme-toggle-btn {
    Modals & Dialogs
    ========================================================================== */
 
-.modal {
-  overflow: hidden;
-  box-shadow: var(--shadow-lg);
-}
-
 .modal-header {
   display: flex;
   align-items: center;
@@ -682,8 +651,7 @@ body.light-mode .theme-toggle-btn {
 .bottom-sheet-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+  background: var(--overlay);
   z-index: 1000;
   display: flex;
   align-items: flex-end;
@@ -696,7 +664,6 @@ body.light-mode .theme-toggle-btn {
     max(1.25rem, var(--safe-left));
   overscroll-behavior: contain;
   animation: slideUpSheet 0.3s cubic-bezier(0.32, 0.72, 0, 1);
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
 }
 
 .bottom-sheet-drag-handle {
@@ -783,58 +750,6 @@ body.light-mode .theme-toggle-btn {
 
 .flashcard-content p:last-child {
   margin-bottom: 0;
-}
-
-/* ==========================================================================
-   DOCX Modal
-   ========================================================================== */
-
-.docx-modal-content {
-  width: 100%;
-  max-width: 900px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.docx-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.docx-modal-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.docx-modal-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1.5rem;
-}
-
-.docx-viewer-container {
-  /* Un documento de Word sin color propio trae letra negra: el folio es blanco en los dos temas. */
-  background: #ffffff;
-  color: #000000;
-  color-scheme: light;
-  padding: 1rem;
-  border-radius: var(--radius-md);
-  min-height: 400px;
-}
-
-.docx-loading,
-.docx-error {
-  padding: 2rem;
-  text-align: center;
-  color: var(--text-muted);
-}
-
-.docx-error {
-  color: var(--color-danger);
 }
 
 /* ==========================================================================
@@ -1024,7 +939,7 @@ body.light-mode .theme-toggle-btn {
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   box-shadow: 0 12px 30px #0004;
 }
 .select-menu:popover-open {

@@ -25,7 +25,7 @@ El script sobrescribe las seis capturas de esta carpeta. Comprueba que las tipog
 | `study-mobile.png`     | Respuesta de una tarjeta y controles de repaso.      |
 | `quiz-mobile.png`      | Test de cuatro opciones con la respuesta elegida.    |
 | `tutor-mobile.png`     | Conversación con el tutor IA sobre el mazo.          |
-| `stats-mobile.png`     | Estadísticas generales y por mazo.                   |
+| `stats-mobile.png`     | Racha, aciertos, repasos de la semana y mazos.       |
 
 Las seis imágenes capturan una pantalla, sin extender la página ni ocultar elementos de la interfaz.
 

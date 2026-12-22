@@ -1,3 +1,4 @@
+import { cardsText } from '../lib/countText';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -14,6 +15,8 @@ interface MassImport {
   progress: { saved: number; total: number } | null;
   /** Sube al terminar cada una, para que la pantalla que esté abierta vacíe la lista. */
   finished: number;
+  /** Mazo de la última que ha terminado. */
+  finishedDeck: string | null;
 }
 
 // Fuera del componente: salir de Añadir no detiene la importación, así que al volver hay que verla en
@@ -24,6 +27,7 @@ let state: MassImport = {
   pending: null,
   progress: null,
   finished: 0,
+  finishedDeck: null,
 };
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
@@ -48,7 +52,10 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
     if (state.running && state.account === account) return;
     state = { ...state, account, running: false, pending: resumed, progress: progressOf(resumed) };
   });
-  const { running, pending, progress, finished } = useSyncExternalStore(subscribe, () => state);
+  const { running, pending, progress, finished, finishedDeck } = useSyncExternalStore(
+    subscribe,
+    () => state,
+  );
 
   /** Continúa la pendiente o empieza la que devuelva `prepare`. */
   const run = async (prepare: () => Promise<ImportJob>): Promise<void> => {
@@ -65,10 +72,20 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
         if (mine()) set({ progress: progressOf(current) });
       });
       await invalidateStudyData(client, current.deckId);
-      toast.success(`Guardadas ${current.notes.length} tarjetas`);
+      toast.success(
+        current.notes.length === 1
+          ? 'Tarjeta añadida'
+          : `${cardsText(current.notes.length)} añadidas`,
+      );
       updateMassDraft(account, { massInput: '', importJob: null });
       if (mine())
-        set({ running: false, pending: null, progress: null, finished: state.finished + 1 });
+        set({
+          running: false,
+          pending: null,
+          progress: null,
+          finished: state.finished + 1,
+          finishedDeck: current.deckId,
+        });
     } catch (error) {
       if (job?.saved) await invalidateStudyData(client, job.deckId);
       if (job) updateMassDraft(account, { importJob: job });
@@ -79,5 +96,5 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
 
   const discard = useCallback(() => set({ pending: null, progress: null }), []);
 
-  return { pending, running, progress, finished, run, discard };
+  return { pending, running, progress, finished, finishedDeck, run, discard };
 }

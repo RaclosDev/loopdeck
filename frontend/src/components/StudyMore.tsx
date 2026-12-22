@@ -17,7 +17,7 @@ export default function StudyMore({
     );
   return (
     <div className="study-more" role="alert">
-      <p>No se han podido cargar más tarjetas. Lo que llevas hecho sigue aquí.</p>
+      <p>No se han podido cargar más tarjetas.</p>
       <button type="button" className="btn btn-primary" onClick={onRetry}>
         Reintentar
       </button>

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useBackToClose } from '../hooks/useBackToClose';
 import { moveMenuFocus } from '../utils/menuKeys';
@@ -7,13 +7,15 @@ interface BottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  /** Lo que la abre: con sitio de sobra, las opciones salen junto a él y no desde abajo. */
+  anchor?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }
 
 /** Píxeles que hay que arrastrar la hoja para cerrarla. */
 const CLOSE_DISTANCE = 80;
 
-const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, children }) => {
+const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, anchor, children }) => {
   const [dragY, setDragY] = useState(0);
   const startY = useRef<number | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -26,6 +28,21 @@ const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, child
   }, [isOpen]);
 
   useBackToClose(isOpen, onClose);
+
+  // Debajo del botón, o encima si no cabe. La posición solo la usa el estilo de escritorio.
+  useLayoutEffect(() => {
+    const sheet = contentRef.current;
+    const box = anchor?.current?.getBoundingClientRect();
+    if (!isOpen || !sheet || !box) return;
+    const below = box.bottom + 6;
+    const top =
+      below + sheet.offsetHeight > innerHeight - 8 ? box.top - 6 - sheet.offsetHeight : below;
+    sheet.style.setProperty('--menu-top', `${Math.max(8, top)}px`);
+    sheet.style.setProperty(
+      '--menu-right',
+      `${document.documentElement.clientWidth - box.right}px`,
+    );
+  }, [isOpen, anchor]);
 
   if (!isOpen) return null;
 
@@ -66,7 +83,7 @@ const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title, child
       <Dialog.Portal>
         <Dialog.Overlay asChild>
           <div
-            className="bottom-sheet-overlay"
+            className={`bottom-sheet-overlay${anchor ? ' is-anchored' : ''}`}
             role="presentation"
             onClick={(e) => e.stopPropagation()}
             style={{ opacity: dragY > 0 ? Math.max(0, 1 - dragY / 300) : 1 }}

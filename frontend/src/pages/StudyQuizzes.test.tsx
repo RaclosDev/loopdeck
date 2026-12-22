@@ -161,6 +161,9 @@ describe.each([
   });
 });
 
+/** La cifra que acompaña a «Aciertos» en el resultado. */
+const hits = () => screen.getByText('Aciertos').parentElement!;
+
 describe('changing the size of a block halfway', () => {
   it('moves to the smaller block of the current question instead of showing «11 / 5»', async () => {
     open(<StudyChunkedQuiz />, many(24));
@@ -178,12 +181,13 @@ describe('changing the size of a block halfway', () => {
       await answer(i > 0);
       fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Finalizar bloque)$/ }));
     }
-    const finished = await screen.findByRole('heading', { name: '¡Bloque completado!' });
+    const finished = await screen.findByRole('heading', { name: 'Bloque completado' });
     expect(finished).toHaveFocus();
-    expect(screen.getByText(/Aciertos en este bloque/)).toHaveTextContent('4 de 5');
+    expect(hits()).toHaveTextContent('4 de 5');
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente bloque' }));
     expect(screen.getByLabelText('Pregunta 1 de 5')).toBeTruthy();
-    expect(screen.getByText('16 de 24 en total')).toBeTruthy();
+    await optionButtons();
+    expect(screen.getByText('Pregunta 16.')).toBeTruthy();
   });
 
   it('starts the score again when the block is repeated', async () => {
@@ -192,16 +196,93 @@ describe('changing the size of a block halfway', () => {
       await answer(right);
       fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Finalizar bloque)$/ }));
     }
-    fireEvent.click(await screen.findByRole('button', { name: 'Repetir estas 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Repetir bloque' }));
     for (const right of [false, true]) {
       await answer(right);
       fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Finalizar bloque)$/ }));
     }
-    expect(screen.getByRole('heading', { name: '¡Mazo completado!' })).toBeTruthy();
-    expect(screen.getByText(/Aciertos en este bloque/)).toHaveTextContent('1 de 2');
+    expect(screen.getByRole('heading', { name: 'Mazo completado' })).toBeTruthy();
+    expect(hits()).toHaveTextContent('1 de 2');
     fireEvent.click(screen.getByRole('button', { name: 'Volver al mazo' }));
     await waitFor(() => expect(screen.getByText('Pantalla del mazo')).toBeTruthy());
   });
+});
+
+it('repeats the test from the first question with the score at zero', async () => {
+  open(<StudyQuiz />, many(2));
+  for (let i = 0; i < 2; i++) {
+    await answer();
+    fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Ver resultado)$/ }));
+  }
+  expect(hits()).toHaveTextContent('2 de 2');
+  fireEvent.click(screen.getByRole('button', { name: 'Repetir todo' }));
+  await optionButtons();
+  expect(screen.getByLabelText('Pregunta 1 de 2')).toBeTruthy();
+  for (const right of [false, true]) {
+    await answer(right);
+    fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Ver resultado)$/ }));
+  }
+  expect(hits()).toHaveTextContent('1 de 2');
+});
+
+it('offers another round with only the missed questions', async () => {
+  open(<StudyQuiz />, many(4));
+  const asked: string[] = [];
+  for (const right of [true, false, true, false]) {
+    await optionButtons();
+    if (!right) asked.push(document.querySelector('.quiz-question')!.textContent!);
+    await answer(right);
+    fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Ver resultado)$/ }));
+  }
+  expect(hits()).toHaveTextContent('2 de 4');
+  fireEvent.click(screen.getByRole('button', { name: 'Repetir las 2 falladas' }));
+  for (const question of asked) {
+    await optionButtons();
+    expect(document.querySelector('.quiz-question')!.textContent).toBe(question);
+    await answer(question !== asked[0]);
+    fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Ver resultado)$/ }));
+  }
+  expect(hits()).toHaveTextContent('1 de 2');
+  fireEvent.click(screen.getByRole('button', { name: 'Repetir la fallada' }));
+  await answer();
+  fireEvent.click(screen.getByRole('button', { name: 'Ver resultado' }));
+  expect(hits()).toHaveTextContent('1 de 1');
+  expect(screen.queryByRole('button', { name: /fallada/ })).toBeNull();
+});
+
+it('is answered with 1 to 4 and left with Escape', async () => {
+  open(<StudyQuiz />, many(4));
+  const buttons = await optionButtons();
+  // La pregunta se ve un instante antes de que escuche el teclado.
+  await act(async () => {});
+  fireEvent.keyDown(document.body, { key: '9' });
+  expect(buttons[1]).toHaveAttribute('aria-disabled', 'false');
+  fireEvent.keyDown(document.body, { key: '2' });
+  expect(buttons[1].className).toMatch(/is-(correct|wrong)/);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Siguiente' }), { key: 'Escape' });
+  expect(await screen.findByText('Pantalla del mazo')).toBeTruthy();
+});
+
+it('repeats only the missed questions of a block', async () => {
+  open(<StudyChunkedQuiz />, many(3));
+  for (const right of [true, false, false]) {
+    await answer(right);
+    fireEvent.click(screen.getByRole('button', { name: /^(Siguiente|Finalizar bloque)$/ }));
+  }
+  expect(hits()).toHaveTextContent('1 de 3');
+  fireEvent.click(screen.getByRole('button', { name: 'Repetir las 2 falladas' }));
+  await optionButtons();
+  expect(screen.getByLabelText('Pregunta 1 de 2')).toBeTruthy();
+  expect(screen.getByText('Pregunta 2.')).toBeTruthy();
+  await answer();
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await answer(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Finalizar bloque' }));
+  expect(hits()).toHaveTextContent('1 de 2');
+  expect(screen.getByRole('button', { name: 'Repetir la fallada' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Repetir bloque' }));
+  await optionButtons();
+  expect(screen.getByLabelText('Pregunta 1 de 3')).toBeTruthy();
 });
 
 describe('a deck that comes in chunks', () => {
@@ -239,7 +320,8 @@ describe('a deck that comes in chunks', () => {
     await act(async () => arrive());
     expect(await texts()).toEqual(before);
     for (let i = 0; i < 7; i++) await advance();
-    expect(await screen.findByText(/Has acertado/)).toHaveTextContent('Has acertado 7 de 7');
+    expect(await screen.findByText('Aciertos')).toBeTruthy();
+    expect(hits()).toHaveTextContent('7 de 7');
   });
 
   it.each([
@@ -260,11 +342,10 @@ describe('a deck that comes in chunks', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
       await optionButtons();
       expect(screen.queryByRole('alert')).toBeNull();
-      expect(document.querySelector('.quiz-question')).toHaveFocus();
+      await waitFor(() => expect(document.querySelector('.quiz-question')).toHaveFocus());
       for (let i = 0; i < 2; i++) await advance();
-      expect(await screen.findByText(/Has acertado|Aciertos en este bloque/)).toHaveTextContent(
-        '7 de 7',
-      );
+      await screen.findByText('Aciertos');
+      expect(hits()).toHaveTextContent('7 de 7');
     },
   );
 });

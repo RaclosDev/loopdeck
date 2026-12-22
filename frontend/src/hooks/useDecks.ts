@@ -36,6 +36,17 @@ export function useDeckStats() {
   return { ...query, isError: query.isLoadingError };
 }
 
+/** Racha, aciertos y repasos por día. */
+export function useActivity() {
+  const { user } = useAuth();
+  const query = useQuery({
+    queryKey: ['activity', user?.id],
+    queryFn: () => decksApi.getActivity(),
+    staleTime: 60 * 1000,
+  });
+  return { ...query, isError: query.isLoadingError };
+}
+
 export function useCreateDeck() {
   const { user } = useAuth();
   const decksKey = ['decks', user?.id];

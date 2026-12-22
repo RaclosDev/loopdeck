@@ -67,7 +67,7 @@ async function ask(question: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.scrollTo = vi.fn();
   vi.mocked(decksApi.getAll).mockResolvedValue([{ id: 'deck', name: 'Mazo' }] as never);
 });
 
@@ -150,7 +150,7 @@ describe('tutor cancellation', () => {
       target: { value: 'Hola' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
-    expect(await screen.findByText(/hubo un error al conectar/)).toBeTruthy();
+    expect(await screen.findByText(/No he podido responder/)).toBeTruthy();
   });
 });
 
@@ -254,22 +254,27 @@ describe('a deck that comes in chunks', () => {
     open(<StudyExplore />);
     await screen.findByText('Frente 1.');
     expect(screen.getByLabelText('Tarjeta 1 de 9')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Tarjeta anterior' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tarjeta anterior' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     const next = screen.getByRole('button', { name: 'Tarjeta siguiente' });
     for (let i = 0; i < 6; i++) fireEvent.click(next);
     expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar más');
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
     down = false;
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText('Frente 7.')).toBeTruthy();
-    for (let i = 0; i < 3; i++) fireEvent.click(next);
-    expect(screen.getByLabelText('Tarjeta 1 de 9')).toBeTruthy();
+    // En la última se queda: volver a la primera sin avisar parecía otra tarjeta más.
+    for (let i = 0; i < 5; i++) fireEvent.click(next);
+    expect(screen.getByLabelText('Tarjeta 9 de 9')).toBeTruthy();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('the guide shows the total and every card, oldest first', async () => {
     serve(120, 50);
     open(<StudyGuide />);
-    expect(await screen.findByText('120 conceptos')).toBeTruthy();
+    expect(await screen.findByText('120 tarjetas')).toBeTruthy();
     await screen.findByText('Frente 120.', undefined, { timeout: 5000 });
     expect(screen.getAllByText(/^Frente \d+\.$/).map((item) => item.textContent)).toEqual(
       Array.from({ length: 120 }, (_, i) => `Frente ${i + 1}.`),
