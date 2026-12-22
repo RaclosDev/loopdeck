@@ -99,7 +99,7 @@ La CI comprueba el alcance modificado, con tests de dominio, integración sobre 
 
 ## Ejecutarlo en local
 
-Necesitas **Node.js 22+, Java 21 y Docker** para la base de datos y los tests de integración.
+Necesitas **Node.js 26 (la de [`frontend/.nvmrc`](frontend/.nvmrc); como mínimo, 22.22.2), Java 21 y Docker** para la base de datos y los tests de integración.
 
 ```bash
 git clone https://github.com/RaclosDev/loopdeck.git

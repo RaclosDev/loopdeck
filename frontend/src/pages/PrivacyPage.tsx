@@ -74,7 +74,11 @@ export default function PrivacyPage() {
             <li>
               <strong>Uso de la IA:</strong> cuánto la usa tu cuenta cada día, para aplicar los
               límites. Es solo un número: no guardamos lo que preguntas ni lo que responde, salvo
-              las tarjetas que decidas crear con ello.
+              las tarjetas que decidas crear con ello y las respuestas que denuncies.
+            </li>
+            <li>
+              <strong>Denuncias de la IA:</strong> si denuncias una respuesta del tutor, guardamos
+              esa respuesta y el motivo que escribas, junto a tu cuenta, para revisarla.
             </li>
             <li>
               <strong>Claves de petición:</strong> un código aleatorio por cada mazo, tarjeta o
@@ -85,7 +89,8 @@ export default function PrivacyPage() {
               intentos de acceso y peticiones, y no se guarda con tu cuenta. El servidor registra
               las peticiones lentas o con error (tipo de petición, resultado y duración), y el uso
               de las llaves de acceso con el identificador interno de tu cuenta, sin el contenido de
-              tus tarjetas.
+              tus tarjetas. Render y Cloudflare, que alojan y protegen la web, llevan además sus
+              propios registros de conexiones.
             </li>
             <li>
               <strong>Velocidad de carga:</strong> cuánto tarda en cargar cada pantalla, sin
@@ -104,6 +109,19 @@ export default function PrivacyPage() {
             usan para darte el servicio: guardar tu material, programar tus repasos y mantener tu
             sesión.
           </p>
+
+          <h2>Por qué podemos usarlos</h2>
+          <ul>
+            <li>
+              <strong>Para prestarte el servicio que pides</strong> al crear tu cuenta (contrato):
+              la cuenta, lo que estudias, la sesión y las funciones de IA cuando las usas.
+            </li>
+            <li>
+              <strong>Por interés legítimo</strong> en que la app funcione y sea segura: los límites
+              de uso, los registros técnicos, los errores, la velocidad de carga, las denuncias y
+              las copias de seguridad.
+            </li>
+          </ul>
 
           <h2>Con quién se comparten</h2>
           <ul>
@@ -139,8 +157,13 @@ export default function PrivacyPage() {
           <ul>
             <li>Las sesiones, a los 30 días sin usar la app y siempre a los 60.</li>
             <li>El uso diario de la IA y las claves de petición, a los 30 días.</li>
-            <li>Los recuentos de velocidad de carga, a los 180 días.</li>
+            <li>Los recuentos de velocidad de carga y las denuncias de la IA, a los 180 días.</li>
           </ul>
+          <p>
+            Para poder recuperar los datos si algo falla, puede haber copias de seguridad. Lo que
+            borras puede seguir en ellas hasta 30 días, sin que lo usemos para nada más. Si hubiera
+            que restaurar una, volveríamos a borrar las cuentas eliminadas que podamos identificar.
+          </p>
 
           <h2 id="borrar-cuenta">Tus derechos</h2>
           <p>
