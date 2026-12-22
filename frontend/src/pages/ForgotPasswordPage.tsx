@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { AUTH_PATHS } from '../lib/authRedirect';
+import { emailProblem } from '../lib/fieldProblem';
 import { errorMessage } from '../lib/errorMessage';
 import AuthCard from './landing/AuthCard';
 
@@ -11,10 +12,15 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [wrong, setWrong] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setError('');
+    const problem = emailProblem(emailRef.current);
+    setWrong(!!problem);
+    setError(problem ?? '');
+    if (problem) return emailRef.current?.focus();
     setLoading(true);
     try {
       await api.post('/auth/password-reset/request', { email: email.trim() });
@@ -44,7 +50,12 @@ export default function ForgotPasswordPage() {
           </p>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} aria-busy={loading} className="flex flex-col gap-3">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          aria-busy={loading}
+          className="flex flex-col gap-3"
+        >
           <p className="fam-card__sub" style={{ margin: 0 }}>
             Escribe el email de tu cuenta y te mandamos un enlace para elegir una contraseña nueva.
           </p>
@@ -52,6 +63,7 @@ export default function ForgotPasswordPage() {
             Email
           </label>
           <input
+            ref={emailRef}
             id="forgot-email"
             type="email"
             name="email"
@@ -60,10 +72,12 @@ export default function ForgotPasswordPage() {
             onChange={(event) => setEmail(event.target.value)}
             required
             maxLength={255}
+            aria-invalid={wrong}
+            aria-describedby={error ? 'forgot-error' : undefined}
             className="fam-input"
           />
           {error && (
-            <p role="alert" className="text-sm text-[var(--fam-danger)]">
+            <p role="alert" id="forgot-error" className="text-sm text-[var(--fam-danger)]">
               {error}
             </p>
           )}

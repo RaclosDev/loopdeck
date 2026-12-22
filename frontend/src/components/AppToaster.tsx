@@ -1,4 +1,5 @@
-import { ToastBar, Toaster, type ToastType } from 'react-hot-toast';
+import { useEffect } from 'react';
+import toast, { ToastBar, Toaster, useToasterStore, type ToastType } from 'react-hot-toast';
 import { CircleAlert, CircleCheck, Info, LoaderCircle, type LucideIcon } from 'lucide-react';
 import './app-toaster.css';
 
@@ -15,6 +16,15 @@ const ICONS: Record<ToastType, LucideIcon> = {
  * borde fino y sombra suave, y el icono del color del tipo.
  */
 export default function AppToaster() {
+  // Solo el último: apilados tapan la pantalla, y un error ya resuelto no debe seguir ahí. El que pide
+  // algo («Reintentar», que no caduca solo) se queda.
+  const { toasts } = useToasterStore();
+  useEffect(() => {
+    toasts
+      .filter((item) => item.visible && item.duration !== Infinity)
+      .slice(1)
+      .forEach((item) => toast.dismiss(item.id));
+  }, [toasts]);
   return (
     // `aria-live="off"`: Radix oculta a los lectores todo lo que queda fuera de un diálogo menos lo
     // que lleva aria-live. Así los avisos se siguen anunciando con un diálogo abierto.
@@ -23,9 +33,16 @@ export default function AppToaster() {
         position="top-center"
         gutter={8}
         // Por encima de los diálogos (z-index 99999 en ui/dialog.tsx).
-        containerStyle={{ top: 70, left: 12, right: 12, zIndex: 100000 }}
+        containerStyle={{
+          top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
+          left: 12,
+          right: 12,
+          zIndex: 100000,
+        }}
         toastOptions={{
           duration: 3000,
+          // Una confirmación se lee de un vistazo y tapa la cabecera.
+          success: { duration: 1800 },
           className: 'app-toast',
           // ToastBar pone sus estilos en línea: solo así se sustituyen.
           style: {

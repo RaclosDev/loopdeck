@@ -37,8 +37,8 @@ const navItems = [
   {
     path: '/stats',
     icon: <BarChart2 className="w-5 h-5" />,
-    label: 'Estadísticas',
-    shortLabel: 'Estadísticas',
+    label: 'Progreso',
+    shortLabel: 'Progreso',
   },
   {
     path: '/templates',
@@ -49,13 +49,13 @@ const navItems = [
   {
     path: '/browser',
     icon: <Search className="w-5 h-5" />,
-    label: 'Explorar tarjetas',
-    shortLabel: 'Explorar',
+    label: 'Tarjetas',
+    shortLabel: 'Tarjetas',
   },
   {
     path: '/settings',
     icon: <Settings className="w-5 h-5" />,
-    label: 'Configuración',
+    label: 'Ajustes',
     shortLabel: 'Ajustes',
   },
 ];
@@ -146,13 +146,13 @@ export default function Layout() {
   }, [accountMenuOpen]);
 
   const renderNavItem = (item: (typeof navItems)[number]) => {
-    const isActive =
-      item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path);
+    const isActive = isNavItemActive(item.path);
     return (
       <button
         key={item.path}
         type="button"
         className={`nav-item ${isActive ? 'active' : ''}`}
+        aria-label={item.label}
         aria-current={isActive ? 'page' : undefined}
         onClick={(e) => {
           e.preventDefault();
@@ -162,6 +162,9 @@ export default function Layout() {
       >
         <span className="nav-icon">{item.icon}</span>
         <span className="nav-label">{item.label}</span>
+        <span className="nav-short" aria-hidden="true">
+          {item.shortLabel}
+        </span>
       </button>
     );
   };
@@ -236,11 +239,19 @@ export default function Layout() {
           </nav>
           <div className="sidebar-foot">
             {navItems.filter((i) => footNavPaths.includes(i.path)).map(renderNavItem)}
-            <button type="button" className="nav-item text-destructive" onClick={askLogout}>
+            <button
+              type="button"
+              className="nav-item text-destructive"
+              aria-label="Cerrar sesión"
+              onClick={askLogout}
+            >
               <span className="nav-icon">
                 <LogOut className="w-5 h-5" />
               </span>
               <span className="nav-label">Cerrar sesión</span>
+              <span className="nav-short" aria-hidden="true">
+                Salir
+              </span>
             </button>
           </div>
         </aside>
@@ -255,7 +266,7 @@ export default function Layout() {
                 </span>
               </span>{' '}
               <a href="/" data-reload>
-                Salir<span className="demo-banner__long"> y crear una cuenta</span>
+                Salir<span className="demo-banner__long">&nbsp;y crear una cuenta</span>
               </a>
             </p>
           )}
@@ -315,7 +326,7 @@ export default function Layout() {
                       }}
                     >
                       <Settings className="w-4 h-4" aria-hidden="true" />
-                      Configuración
+                      Ajustes
                     </button>
                     {canInstall && (
                       <button
@@ -420,11 +431,11 @@ export default function Layout() {
                 }}
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
-                title={item.shortLabel}
               >
                 <span className="mobile-bottom-icon" aria-hidden="true">
                   {item.icon}
                 </span>
+                <span className="mobile-bottom-label">{item.shortLabel}</span>
               </button>
             );
           })}

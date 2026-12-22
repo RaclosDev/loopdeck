@@ -5,18 +5,6 @@ import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'rea
  * decide cuándo empiezan. Cada animación ocurre una sola vez y, con «reducir movimiento», todo
  * aparece ya en su sitio.
  */
-const REDUCED = '(prefers-reduced-motion: reduce)';
-
-const subscribeReduced = (notify: () => void) => {
-  const query = window.matchMedia?.(REDUCED);
-  query?.addEventListener?.('change', notify);
-  return () => query?.removeEventListener?.('change', notify);
-};
-const readReduced = () => window.matchMedia?.(REDUCED).matches ?? false;
-
-export const useReducedMotion = () =>
-  useSyncExternalStore(subscribeReduced, readReduced, () => false);
-
 const splashGone = () => !document.getElementById('boot-splash');
 
 const subscribeSplash = (notify: () => void) => {

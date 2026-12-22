@@ -9,10 +9,17 @@ export interface SegmentedControlProps {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  'aria-label'?: string;
 }
-export function SegmentedControl({ options, value, onChange, className }: SegmentedControlProps) {
+export function SegmentedControl({
+  options,
+  value,
+  onChange,
+  className,
+  'aria-label': ariaLabel,
+}: SegmentedControlProps) {
   return (
-    <div className={cn('paper-tabs', className)}>
+    <div role="group" aria-label={ariaLabel} className={cn('paper-tabs', className)}>
       {options.map((option) => (
         <button
           key={option.value}

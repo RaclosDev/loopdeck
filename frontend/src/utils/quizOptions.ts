@@ -1,6 +1,5 @@
-import { marked } from 'marked';
+import { cardHtml } from '../lib/cardHtml';
 import { noteSides } from '../lib/noteFields';
-import { sanitizeHtml } from '../lib/utils';
 import type { StudyNote } from '../types';
 
 export interface QuizOption {
@@ -23,8 +22,6 @@ export function shuffleArray<T>(array: T[]): T[] {
   }
   return copy;
 }
-
-export const renderSide = (text: string) => sanitizeHtml(marked.parse(text) as string);
 
 const parseHtml = (html: string) => new DOMParser().parseFromString(html, 'text/html').body;
 
@@ -54,16 +51,16 @@ export function createQuizOptions(notes: StudyNote[], targetIndex: number): Quiz
   const target = notes[targetIndex];
   if (!target) return [];
   const sides = noteSides(target);
-  const question = visibleAnswer(renderSide(sides.front));
-  const correct = renderSide(sides.back);
+  const question = visibleAnswer(cardHtml(sides.front));
+  const correct = cardHtml(sides.back);
   const seen = new Set([visibleAnswer(correct), '']);
   const options: QuizOption[] = [{ html: withoutLinks(correct), isCorrect: true }];
   for (const note of shuffleArray(notes.filter((_, index) => index !== targetIndex))) {
     if (options.length > WRONG_OPTIONS) break;
     const other = noteSides(note);
-    const html = renderSide(other.back);
+    const html = cardHtml(other.back);
     const answer = visibleAnswer(html);
-    if (seen.has(answer) || visibleAnswer(renderSide(other.front)) === question) continue;
+    if (seen.has(answer) || visibleAnswer(cardHtml(other.front)) === question) continue;
     seen.add(answer);
     options.push({ html: withoutLinks(html), isCorrect: false });
   }

@@ -1,4 +1,4 @@
-import { htmlToText } from '../lib/utils';
+import { cleanPastedHtml, htmlToText } from '../lib/utils';
 
 /**
  * Utility to compress images pasted from clipboard before inserting them as Base64.
@@ -48,9 +48,10 @@ export const compressImageFromPaste = (
 };
 
 /**
- * Handles paste event on a contenteditable element to compress images.
+ * Pegar en el editor de una tarjeta: el texto entra sin los colores ni la letra de donde se copió, y
+ * las imágenes, comprimidas.
  */
-export const handleImagePaste = async (
+export const handleCardPaste = async (
   e: React.ClipboardEvent<HTMLDivElement> | ClipboardEvent,
   onImageInsert?: () => void,
 ) => {
@@ -62,11 +63,13 @@ export const handleImagePaste = async (
     (e as ClipboardEvent).clipboardData;
   if (!clipboardData) return;
   // Excel y Word copian el texto y, además, una imagen de cómo se ve: vale el texto.
-  if (
-    clipboardData.getData('text/plain').trim() ||
-    htmlToText(clipboardData.getData('text/html')).trim()
-  )
+  const html = clipboardData.getData('text/html');
+  if (htmlToText(html).trim()) {
+    e.preventDefault();
+    document.execCommand('insertHTML', false, cleanPastedHtml(html));
     return;
+  }
+  if (clipboardData.getData('text/plain').trim()) return;
   const items = clipboardData.items;
 
   for (let index = 0; index < items.length; index++) {

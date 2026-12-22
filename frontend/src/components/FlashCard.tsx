@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import useStore from '../store/useStore';
-import { sanitizeHtml } from '../lib/utils';
+import { cardExcerpt } from '../lib/cardHtml';
+import { htmlToText, sanitizeHtml } from '../lib/utils';
 import { isLongCardContent } from '../lib/noteFields';
 
 interface FlashCardProps {
@@ -11,6 +12,10 @@ interface FlashCardProps {
   cardState: string;
   /** Tarjeta con mucho texto: ocupa todo el ancho y usa letra de lectura. */
   reading?: boolean;
+  /** Se puede volver al frente. En un repaso no: tras ver la respuesta toca valorarla. */
+  reversible?: boolean;
+  /** Recuerda la pregunta, en pequeño, encima de la respuesta. */
+  recall?: boolean;
 }
 
 export default function FlashCard({
@@ -20,6 +25,8 @@ export default function FlashCard({
   onFlip,
   cardState,
   reading = false,
+  reversible = false,
+  recall = false,
 }: FlashCardProps) {
   const animated = useStore((s) => s.settings.animationsEnabled !== false);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -30,7 +37,7 @@ export default function FlashCard({
 
   // Al girar o cambiar de tarjeta desaparece el botón que se ha pulsado y el foco se queda en
   // ninguna parte. Se lleva a la cara visible, y así el lector de pantalla la lee. Si el foco sigue
-  // en otro control (las flechas del Modo paseo), no se toca.
+  // en otro control (las flechas del paseo), no se toca.
   useEffect(() => {
     if (shown.current.cardKey === cardKey && shown.current.isFlipped === isFlipped) return;
     shown.current = { cardKey, isFlipped };
@@ -48,6 +55,11 @@ export default function FlashCard({
     if (cardState === 'review') return 'var(--srs-review)';
     return 'var(--ink)';
   };
+
+  const question = useMemo(
+    () => (recall ? htmlToText(cardExcerpt(front)).trim() : ''),
+    [recall, front],
+  );
 
   const face = (side: 'front' | 'back', html: string) => {
     const visible = (side === 'back') === isFlipped;
@@ -71,6 +83,11 @@ export default function FlashCard({
           zIndex: visible ? 1 : 0,
         }}
       >
+        {side === 'back' && isFlipped && question && (
+          <div className="flashcard-recall">
+            <p dangerouslySetInnerHTML={{ __html: question }} />
+          </div>
+        )}
         <div className="flashcard-scroll">
           <div
             className={`flashcard-text${prose ? ' card-reading' : ''}`}
@@ -81,6 +98,17 @@ export default function FlashCard({
     );
   };
 
+  const canFlip = !isFlipped || reversible;
+  const handleClick = (event: MouseEvent) => {
+    if (!canFlip) return;
+    // En el dorso se puede abrir un enlace o seleccionar texto sin que la tarjeta gire.
+    if (isFlipped) {
+      if ((event.target as Element).closest('a, summary, audio, video')) return;
+      if (window.getSelection()?.toString()) return;
+    }
+    onFlip();
+  };
+
   return (
     <div
       ref={frameRef}
@@ -88,22 +116,24 @@ export default function FlashCard({
       style={{
         perspective: '1200px',
         maxWidth: reading ? 'none' : '32rem',
-        cursor: !isFlipped ? 'pointer' : 'default',
+        cursor: canFlip ? 'pointer' : 'default',
       }}
       // Un `role="button"` aquí volvería el contenido «presentacional» y los lectores de pantalla
       // solo dirían «Voltear tarjeta». El marco es neutro, las caras son texto normal y el botón
       // de abajo es el único control (también para teclado: Intro y Espacio).
       role="presentation"
-      onClick={() => !isFlipped && onFlip()}
+      onClick={handleClick}
     >
       {face('front', front)}
       {face('back', back)}
 
       <button
         type="button"
-        className="flashcard-flip"
-        aria-label={isFlipped ? 'Tarjeta volteada' : 'Voltear tarjeta'}
-        aria-disabled={isFlipped}
+        className={`flashcard-flip${isFlipped ? ' is-behind' : ''}`}
+        aria-label={
+          !isFlipped ? 'Voltear tarjeta' : reversible ? 'Volver al frente' : 'Tarjeta volteada'
+        }
+        aria-disabled={!canFlip}
       />
     </div>
   );

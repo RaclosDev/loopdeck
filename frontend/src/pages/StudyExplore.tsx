@@ -1,15 +1,14 @@
-import { noteSides } from '../lib/noteFields';
+import { isLongCardContent, noteSides } from '../lib/noteFields';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
-import { marked } from 'marked';
+import { cardHtml } from '../lib/cardHtml';
 import { useStudyNotes } from '../hooks/useStudyNotes';
 import StudyMore from '../components/StudyMore';
 import FlashCard from '../components/FlashCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { sanitizeHtml } from '../lib/utils';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
@@ -27,15 +26,13 @@ function StudyExplore() {
   const currentIndex = hasMore ? place : Math.min(place, Math.max(notes.length - 1, 0));
 
   // La cara y la tarjeta cambian a la vez: la nueva entra ya por el frente, sin enseñar su dorso.
-  // Con el mazo entero se da la vuelta por los dos extremos; si faltan tramos, no hay a qué última ir y
-  // detrás de la última cargada se espera a la siguiente.
-  const canGoBack = currentIndex > 0 || !hasMore;
-  const canGoOn = currentIndex < notes.length;
+  // Si faltan tramos, detrás de la última cargada se espera a la siguiente.
+  const canGoBack = currentIndex > 0;
+  const canGoOn = currentIndex < (hasMore ? notes.length : notes.length - 1);
   const move = (step: 1 | -1) => {
     if (step > 0 ? !canGoOn : !canGoBack) return;
     setIsFlipped(false);
-    const target = currentIndex + step;
-    setPlace(hasMore ? target : (target + notes.length) % notes.length);
+    setPlace(currentIndex + step);
   };
   const handleNext = () => move(1);
   const handlePrev = () => move(-1);
@@ -45,9 +42,12 @@ function StudyExplore() {
       if (
         e.defaultPrevented ||
         (e.target instanceof Element &&
-          e.target.closest('button, input, textarea, select, [contenteditable="true"]'))
+          e.target.closest('input, textarea, select, [contenteditable="true"]'))
       )
         return;
+      // Con el foco en un botón, Espacio e Intro son suyos; las flechas siguen pasando tarjetas.
+      const onButton = e.target instanceof Element && e.target.closest('button, a');
+      if (onButton && (e.key === ' ' || e.key === 'Enter')) return;
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         setIsFlipped((prev) => !prev);
@@ -68,13 +68,14 @@ function StudyExplore() {
     () => (currentNote ? noteSides(currentNote) : { front: '', back: '' }),
     [currentNote],
   );
-  const frontHtml = useMemo(() => sanitizeHtml(marked.parse(sides.front) as string), [sides.front]);
-  const backHtml = useMemo(() => sanitizeHtml(marked.parse(sides.back) as string), [sides.back]);
+  const frontHtml = useMemo(() => cardHtml(sides.front), [sides.front]);
+  const backHtml = useMemo(() => cardHtml(sides.back), [sides.back]);
 
-  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
+  if (study.loadError)
+    return <StudyLoadError deckId={deckId} title="Paseo" onRetry={study.retry} />;
 
   if (!deck) {
-    return <StudyLoading deckId={deckId} title="Modo paseo" />;
+    return <StudyLoading deckId={deckId} title="Paseo" />;
   }
 
   if (notes.length === 0) {
@@ -101,7 +102,7 @@ function StudyExplore() {
       <StudyBar
         deckId={deckId}
         deckName={deck.name}
-        title="Modo paseo"
+        title="Paseo"
         onBack={returnToDeck}
         end={<StudyCount current={currentIndex + 1} total={total} />}
       />
@@ -111,7 +112,7 @@ function StudyExplore() {
           <button
             className="icon-btn icon-btn--round"
             onClick={handlePrev}
-            disabled={!canGoBack}
+            aria-disabled={!canGoBack}
             aria-label="Tarjeta anterior"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -123,7 +124,9 @@ function StudyExplore() {
                 front={frontHtml}
                 back={backHtml}
                 isFlipped={isFlipped}
-                onFlip={() => setIsFlipped(!isFlipped)}
+                reversible
+                reading={isLongCardContent(frontHtml) || isLongCardContent(backHtml)}
+                onFlip={() => setIsFlipped((flipped) => !flipped)}
                 cardState="new"
               />
             ) : (
@@ -132,26 +135,22 @@ function StudyExplore() {
           </div>
 
           <button
+            type="button"
+            className="btn btn-primary explore-flip"
+            disabled={!currentNote}
+            onClick={() => setIsFlipped((flipped) => !flipped)}
+          >
+            Girar
+          </button>
+
+          <button
             className="icon-btn icon-btn--round"
             onClick={handleNext}
-            disabled={!canGoOn}
+            aria-disabled={!canGoOn}
             aria-label="Tarjeta siguiente"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
-        </div>
-
-        <div className="explore-hint">
-          Toca la tarjeta
-          <span className="kbd-hint">
-            {' '}
-            o pulsa <kbd>Espacio</kbd>
-          </span>{' '}
-          para girar
-          <span className="kbd-hint">
-            <br />
-            Usa <kbd>flecha izquierda</kbd> y <kbd>flecha derecha</kbd> para navegar
-          </span>
         </div>
       </div>
     </div>

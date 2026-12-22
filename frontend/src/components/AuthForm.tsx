@@ -7,6 +7,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { usePasskeyButton, useConditionalPasskey } from '../hooks/usePasskeySignIn';
 import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
+import { emailProblem } from '../lib/fieldProblem';
 import { errorMessage } from '../lib/errorMessage';
 import { newPasswordProblem } from '../lib/newPassword';
 import { deviceHasPasskey } from '../lib/passkeyDevice';
@@ -51,6 +52,12 @@ export default function AuthForm({
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  /** El servidor no ha aceptado estos datos; un fallo de red no los marca como erróneos. */
+  const [refused, setRefused] = useState(false);
+  /** Campo vacío o mal escrito, visto antes de enviar nada. */
+  const [wrong, setWrong] = useState<'email' | 'password' | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   /** No se ha podido entrar con estos datos: se ofrece crear una cuenta con ellos. */
   const [offerAccount, setOfferAccount] = useState(false);
   const offerRef = useRef<HTMLDivElement>(null);
@@ -93,6 +100,11 @@ export default function AuthForm({
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [event.target.name]: event.target.value });
+    setRefused(false);
+    if (wrong) {
+      setWrong(null);
+      setError('');
+    }
     setOfferAccount(false);
   };
 
@@ -100,6 +112,8 @@ export default function AuthForm({
   const openSession = async (path: string, data: Record<string, string>): Promise<boolean> => {
     stopPasskeyAutofill();
     setError('');
+    setWrong(null);
+    setRefused(false);
     setOfferAccount(false);
     setLoading(true);
     try {
@@ -107,7 +121,10 @@ export default function AuthForm({
       login(res.data.token);
       return true;
     } catch (failure) {
-      if (rejected(failure)) return false;
+      if (rejected(failure)) {
+        setRefused(true);
+        return false;
+      }
       setError(errorMessage(failure, 'No se ha podido entrar ahora mismo.'));
       return true;
     } finally {
@@ -118,6 +135,15 @@ export default function AuthForm({
   /** Si el servidor no acepta los datos no dice si el email existe, y aquí tampoco se da a entender. */
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    const emailInput = emailRef.current;
+    const emailWrong = emailProblem(emailInput);
+    if (emailWrong || !form.password) {
+      setOfferAccount(false);
+      setWrong(emailWrong ? 'email' : 'password');
+      setError(emailWrong ?? 'Escribe tu contraseña.');
+      (emailWrong ? emailInput : passwordRef.current)?.focus();
+      return;
+    }
     const { password } = form;
     if (await openSession('/auth/login', { email: form.email.trim(), password })) return;
     const problem = newPasswordProblem(password);
@@ -143,6 +169,13 @@ export default function AuthForm({
     </button>
   );
 
+  /** Junto al campo si es de uno; si es de los dos, al final. */
+  const problem = error && (
+    <p role="alert" id="auth-error" className="fam-access__error">
+      {error}
+    </p>
+  );
+
   // Va dentro de la tarjeta `.fam-access` (acceso común de las cuatro apps): cada pieza es hija
   // directa para que tome sus medidas y su separación.
   return (
@@ -150,10 +183,11 @@ export default function AuthForm({
       {passkeyFirst && passkeyButton}
       {googleEnabled && <GoogleSignInButton onCredential={handleGoogleSuccess} />}
       {(googleEnabled || passkeyFirst) && <p className="fam-access__divider">o con tu email</p>}
-      <form onSubmit={handleSubmit} aria-busy={loading} className="fam-access__form">
+      <form onSubmit={handleSubmit} noValidate aria-busy={loading} className="fam-access__form">
         <label className="fam-access__field">
           Email
           <input
+            ref={emailRef}
             type="email"
             name="email"
             inputMode="email"
@@ -164,16 +198,18 @@ export default function AuthForm({
             onChange={handleChange}
             required
             maxLength={255}
-            aria-invalid={!!error}
+            aria-invalid={refused || wrong === 'email'}
             aria-describedby={error ? 'auth-error' : undefined}
             className="fam-access__input"
           />
         </label>
+        {wrong === 'email' && problem}
         <label className="fam-access__field">
           {/* El nombre del campo es solo «Contraseña», sin el texto del botón que va dentro. */}
           <span id="auth-password-label">Contraseña</span>
           <span className="fam-access__password">
             <input
+              ref={passwordRef}
               type={showPassword ? 'text' : 'password'}
               name="password"
               autoComplete="current-password"
@@ -182,7 +218,7 @@ export default function AuthForm({
               required
               maxLength={100}
               aria-labelledby="auth-password-label"
-              aria-invalid={!!error}
+              aria-invalid={refused || wrong === 'password'}
               aria-describedby={error ? 'auth-error' : undefined}
               className="fam-access__input"
             />
@@ -202,6 +238,7 @@ export default function AuthForm({
             </button>
           </span>
         </label>
+        {wrong === 'password' && problem}
         <button
           type="button"
           className="fam-access__forgot"
@@ -209,11 +246,7 @@ export default function AuthForm({
         >
           ¿Has olvidado tu contraseña?
         </button>
-        {error && (
-          <p role="alert" id="auth-error" className="fam-access__error">
-            {error}
-          </p>
-        )}
+        {!wrong && problem}
         {offerAccount && (
           <div
             ref={offerRef}
@@ -223,8 +256,8 @@ export default function AuthForm({
             className="fam-access__offer"
           >
             <p id="auth-offer">
-              No encontramos una cuenta con estos datos. Si es tu primera vez, comprueba el email y
-              créala: <strong className="break-all">{form.email.trim()}</strong>
+              No hay ninguna cuenta con estos datos. ¿Creamos una?{' '}
+              <strong className="break-all">{form.email.trim()}</strong>
             </p>
             <button
               type="button"

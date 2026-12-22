@@ -200,7 +200,7 @@ export default function CustomReviewScheduleDialog({
               />
             </div>
           </div>
-          <p className="crs__when" aria-live="polite">
+          <p className={`crs__when${isValid ? '' : ' is-invalid'}`} aria-live="polite">
             {isValid ? (
               <>
                 Vuelve <strong>{longWhen(now, minutes)}</strong>

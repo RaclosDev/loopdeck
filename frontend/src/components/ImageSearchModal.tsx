@@ -22,6 +22,7 @@ export default function ImageSearchModal({
   const [results, setResults] = useState<ImageResult[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<AbortController | null>(null);
 
@@ -33,13 +34,14 @@ export default function ImageSearchModal({
     searchRef.current = controller;
     setLoading(true);
     setError(null);
+    setNotFound(false);
     setResults([]);
     try {
       const images = await findImages(searchQuery, controller.signal);
       if (controller.signal.aborted) return;
       setResults(images);
       if (images.length === 0) {
-        setError('No se encontraron imágenes para esta búsqueda. Prueba con otra palabra.');
+        setNotFound(true);
       }
     } catch {
       if (controller.signal.aborted) return;
@@ -77,6 +79,7 @@ export default function ImageSearchModal({
       setQuery('');
       setResults([]);
       setError(null);
+      setNotFound(false);
     }
   }, [isOpen, initialQuery, handleSearch, onClose]);
 
@@ -89,7 +92,15 @@ export default function ImageSearchModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="p-0 max-w-[700px]">
+      <DialogContent
+        className="p-0 max-w-[700px]"
+        // Con la búsqueda ya hecha no se enfoca el campo: el teclado del móvil taparía las fotos.
+        onOpenAutoFocus={(event) => {
+          if (!initialQuery) return;
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+        }}
+      >
         <div
           className="animate-slide-up"
           style={{
@@ -124,7 +135,7 @@ export default function ImageSearchModal({
                 aria-label="Buscar imágenes"
                 className="glass-input"
                 type="text"
-                placeholder="Ej: Ceviche, Perro, Madrid…"
+                placeholder="Buscar"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 style={{ flex: 1, minWidth: '150px' }}
@@ -154,6 +165,12 @@ export default function ImageSearchModal({
               >
                 {error}
               </div>
+            )}
+
+            {notFound && !loading && (
+              <p role="status" className="docx-notice">
+                No hay imágenes con ese nombre. Prueba con otra palabra.
+              </p>
             )}
 
             {loading && results.length === 0 && (

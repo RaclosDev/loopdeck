@@ -6,7 +6,6 @@ import { PASSKEY_TRIED_STATE, quickPasskeyWanted } from '../../lib/passkeyDevice
 import { useAuthLinkState } from './authOverlay';
 
 const SECTIONS = [
-  { href: '#como-funciona', label: 'Cómo funciona' },
   { href: '#pruebalo', label: 'Pruébalo' },
   { href: '#metodos', label: 'Métodos' },
 ];

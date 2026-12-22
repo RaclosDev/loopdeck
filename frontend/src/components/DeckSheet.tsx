@@ -1,55 +1,50 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { Check, Play, Plus } from 'lucide-react';
 import type { Deck, DeckStats } from '../types';
-import StudyCounts, { pendingCards } from './StudyCounts';
+import { cardsText, deckSize } from '../lib/countText';
+import DeckMenu from './DeckMenu';
+import { StudyTally, pendingCards } from './StudyCounts';
 
-export default function DeckSheet({
-  deck,
-  stats,
-  menu,
-  children,
-}: {
-  deck: Deck;
-  stats?: DeckStats;
-  menu?: ReactNode;
-  children: ReactNode;
-}) {
-  const due = stats && pendingCards(stats);
+/** Un mazo de la lista: tocar la hoja lo abre y el botón empieza el repaso. */
+export default function DeckSheet({ deck, stats }: { deck: Deck; stats?: DeckStats }) {
+  const due = stats ? pendingCards(stats) : 0;
   return (
     <article
       className="paper-sheet deck-sheet"
       aria-labelledby={`deck-${deck.id}`}
       data-deck-id={deck.id}
     >
-      <header className="deck-sheet-heading">
-        <div>
-          <h2 id={`deck-${deck.id}`}>
-            <Link to={`/hub/${deck.id}`}>{deck.name}</Link>
-          </h2>
+      <div className="deck-sheet-main">
+        <h2 id={`deck-${deck.id}`}>
+          <Link className="deck-sheet-link" to={`/hub/${deck.id}`}>
+            {deck.name}
+          </Link>
+        </h2>
+        <div className="deck-sheet-meta">
+          <span>{stats ? cardsText(deckSize(stats)) : 'Recuento no disponible'}</span>
+          {stats && due > 0 && <StudyTally counts={stats} />}
+          {stats && stats.totalCount > 0 && due === 0 && (
+            <span className="deck-up-to-date">
+              <Check size={14} aria-hidden="true" /> Al día
+            </span>
+          )}
         </div>
-        {menu}
-      </header>
-      <div className="deck-sheet-meta">
-        <span>
-          {stats
-            ? `${stats.totalCount.toLocaleString('es-ES')} ${stats.totalCount === 1 ? 'tarjeta' : 'tarjetas'}`
-            : 'Recuento no disponible'}
-        </span>
-        {stats && (
-          <span className={due === 0 && stats.totalCount > 0 ? 'deck-up-to-date' : ''}>
-            {stats.totalCount === 0 ? (
-              'Sin tarjetas'
-            ) : due === 0 ? (
-              <>
-                <CheckCircle2 size={14} aria-hidden="true" /> Al día
-              </>
-            ) : null}
-          </span>
-        )}
       </div>
-      <StudyCounts stats={stats} compact />
-      <footer className="deck-sheet-actions">{children}</footer>
+      {stats?.totalCount === 0 && (
+        <Link className="deck-sheet-go" to={`/add/${deck.id}`}>
+          <Plus size={18} aria-hidden="true" /> Añadir
+          <span className="sr-only"> tarjetas a {deck.name}</span>
+        </Link>
+      )}
+      {due > 0 && (
+        <Link className="deck-sheet-go" to={`/study/${deck.id}`} state={{ returnTo: '/' }}>
+          <Play size={14} fill="currentColor" aria-hidden="true" />
+          <span className="sr-only">Repasar </span>
+          {due.toLocaleString('es-ES')}
+          <span className="sr-only"> de {deck.name}</span>
+        </Link>
+      )}
+      <DeckMenu deck={deck} />
     </article>
   );
 }
@@ -57,9 +52,8 @@ export default function DeckSheet({
 export function DeckSheetsLoading() {
   return (
     <div className="deck-grid" role="status" aria-label="Cargando mazos">
-      {[1, 2, 3].map((n) => (
-        <div className="paper-sheet sheet-loading" key={n}>
-          <div className="animate-pulse sheet-placeholder" />
+      {[1, 2, 3, 4].map((n) => (
+        <div className="paper-sheet deck-sheet sheet-loading" key={n}>
           <div className="animate-pulse sheet-placeholder" />
           <div className="animate-pulse sheet-placeholder" />
         </div>

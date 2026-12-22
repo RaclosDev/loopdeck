@@ -34,29 +34,6 @@ body.light-mode .sheet-canvas {
 .canvas-heading > button {
   flex-shrink: 0;
 }
-.canvas-heading .canvas-create {
-  min-height: 44px;
-  padding: 12px 18px;
-}
-.canvas-section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  color: var(--canvas-ink);
-  margin-bottom: 22px;
-}
-.canvas-section-heading h2 {
-  font-size: 1.25rem;
-  letter-spacing: 0.04em;
-}
-.canvas-section-heading span {
-  color: var(--canvas-muted);
-  font-size: 0.8125rem;
-}
-.study-canvas-page > .canvas-section-heading {
-  margin-bottom: -6px;
-}
 .paper-sheet {
   position: relative;
   min-width: 0;
@@ -68,25 +45,6 @@ body.light-mode .sheet-canvas {
   gap: 24px;
   align-items: stretch;
 }
-.deck-sheet {
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.deck-sheet-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  justify-content: space-between;
-}
-.deck-sheet-heading > div {
-  min-width: 0;
-}
-.deck-sheet-heading > button {
-  flex-shrink: 0;
-  margin: -8px -10px 0 0;
-}
 .sheet-eyebrow {
   font-size: 0.6875rem;
   font-weight: 700;
@@ -94,34 +52,6 @@ body.light-mode .sheet-canvas {
   text-transform: uppercase;
   color: var(--text-muted);
   margin-bottom: 6px;
-}
-.deck-sheet h2 {
-  font-size: 1.25rem;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.deck-sheet h2 a {
-  color: var(--accent-primary);
-  text-decoration: none;
-}
-.deck-sheet h2 a:hover {
-  text-decoration: underline;
-  text-underline-offset: 5px;
-}
-.deck-sheet-meta {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-.deck-up-to-date {
-  color: var(--srs-review);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 600;
 }
 .study-counts {
   display: grid;
@@ -172,12 +102,6 @@ body.light-mode .sheet-canvas {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.deck-sheet-actions {
-  margin-top: auto;
-  padding-top: 6px;
-  display: flex;
-  gap: 8px;
-}
 .sheet-action {
   display: inline-flex;
   justify-content: center;
@@ -203,11 +127,6 @@ body.light-mode .sheet-canvas {
 .sheet-action--primary:hover {
   background: var(--accent-primary-dark);
   color: var(--paper);
-}
-.sheet-action--icon {
-  width: 44px;
-  flex-shrink: 0;
-  padding: 8px;
 }
 .sheet-action:disabled {
   opacity: 0.65;
@@ -297,28 +216,6 @@ body.light-mode .sheet-canvas {
     margin: 0;
   }
 }
-.sheet-empty h2 {
-  margin-bottom: 12px;
-  font-size: 1.5rem;
-}
-.sheet-empty p {
-  color: var(--text-muted);
-  margin-bottom: 20px;
-  line-height: 1.6;
-}
-.sheet-empty .sheet-action {
-  width: fit-content;
-}
-.sheet-loading {
-  display: grid;
-  gap: 16px;
-  min-height: 300px;
-}
-.sheet-placeholder {
-  min-height: 30px;
-  background: color-mix(in srgb, var(--ink) 7.8%, transparent);
-  border-radius: 3px;
-}
 .counts-notice {
   display: flex;
   align-items: center;
@@ -350,12 +247,6 @@ body.light-mode .sheet-canvas {
 .deck-study-summary {
   display: grid;
 }
-.deck-study-summary-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
 .deck-study-summary h2 {
   font-size: 1.5rem;
   margin-bottom: 6px;
@@ -363,70 +254,6 @@ body.light-mode .sheet-canvas {
 .deck-study-summary p {
   font-size: 0.875rem;
   color: var(--text-muted);
-}
-.ink-status {
-  border: 1px solid color-mix(in srgb, var(--accent-primary) 50%, transparent);
-  color: var(--accent-primary);
-  padding: 7px 10px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-.deck-document-action {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-top: 18px;
-  border-top: 1px solid color-mix(in srgb, var(--ink) 18.8%, transparent);
-  font-size: 0.875rem;
-}
-.deck-document-action > span {
-  flex: 1;
-}
-.study-method-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-}
-.study-method {
-  padding: 18px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 16px;
-  text-decoration: none;
-}
-.study-method > svg {
-  color: var(--accent-primary);
-}
-.study-method h3 {
-  font-size: 1.125rem;
-  line-height: 1.4;
-  margin-bottom: 8px;
-}
-.study-method p:not(.sheet-eyebrow) {
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  line-height: 1.6;
-}
-.study-method:hover {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-.study-method--primary {
-  grid-column: 1 / -1;
-  align-items: center;
-  border-top: 4px solid var(--accent-primary);
-}
-.method-link-label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--accent-primary);
-  font-weight: 700;
-  font-size: 0.9375rem;
 }
 .sheet-canvas :focus-visible {
   outline-color: var(--accent-primary);
@@ -437,17 +264,6 @@ body.light-mode .sheet-canvas {
 body.light-mode .sheet-canvas :focus-visible {
   outline-color: var(--accent-primary);
 }
-@media (max-width: 900px) {
-  .study-method-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .study-method--primary {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .method-link-label {
-    grid-column: 2;
-  }
-}
 @media (max-width: 560px) {
   .canvas-heading {
     align-items: center;
@@ -455,27 +271,6 @@ body.light-mode .sheet-canvas :focus-visible {
   }
   .paper-sheet {
     padding: 24px 18px;
-  }
-  .deck-sheet h2 {
-    font-size: 1.125rem;
-  }
-  .deck-study-summary-heading {
-    flex-wrap: wrap;
-  }
-  .deck-document-action > span {
-    flex: 0 1 auto;
-  }
-  .deck-document-action .sheet-action {
-    width: 100%;
-  }
-  .study-method {
-    gap: 12px;
-  }
-  .study-method h3 {
-    font-size: 1.125rem;
-  }
-  .canvas-section-heading span {
-    font-size: 0.75rem;
   }
 }
 
@@ -504,29 +299,11 @@ body.light-mode .sheet-canvas :focus-visible {
 .study-counts--compact dd {
   font-size: 0.875rem;
 }
-.create-label-narrow {
-  display: none;
-}
 @media (max-width: 560px) {
-  .deck-sheet {
-    padding: 16px;
-  }
-  .create-label-wide {
-    display: none;
-  }
-  .create-label-narrow {
-    display: inline;
-  }
-  .canvas-heading .canvas-create {
-    padding: 10px 12px;
-  }
   .canvas-heading h1 {
     font-size: 1.75rem;
   }
   .study-canvas-page {
     gap: 20px;
-  }
-  .study-method {
-    padding: 16px;
   }
 }

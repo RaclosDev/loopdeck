@@ -17,12 +17,22 @@ const LAST_ACCOUNT_KEY = 'loopdeck_last_sub';
  */
 const DECKS = /^\/api\/decks$/;
 const STATS = /^\/api\/decks\/stats$/;
+const ACTIVITY = /^\/api\/decks\/activity$/;
 const NOTES = /^\/api\/decks\/[^/]+\/notes$/;
-const NOTE_PAGES = /^\/api\/decks\/[^/]+\/notes\/page$/;
-const NOTE_TAGS = /^\/api\/decks\/[^/]+\/notes\/tags$/;
+const NOTE_PAGES = /^\/api\/(?:decks\/[^/]+\/)?notes\/page$/;
+const NOTE_TAGS = /^\/api\/(?:decks\/[^/]+\/)?notes\/tags$/;
 const CARD_STATES = /^\/api\/decks\/[^/]+\/card-states$/;
 const STUDY_NOTES = /^\/api\/decks\/[^/]+\/study-notes$/;
-const OFFLINE_API_PATHS = [DECKS, STATS, NOTES, NOTE_PAGES, NOTE_TAGS, CARD_STATES, STUDY_NOTES];
+const OFFLINE_API_PATHS = [
+  DECKS,
+  STATS,
+  ACTIVITY,
+  NOTES,
+  NOTE_PAGES,
+  NOTE_TAGS,
+  CARD_STATES,
+  STUDY_NOTES,
+];
 
 /** Escrituras que dejan antigua parte de lo guardado: un repaso no toca el contenido de las notas. */
 const REVIEW_WRITE = /^\/api\/cards\/[^/]+\/(?:review|restore)$/;
@@ -46,7 +56,7 @@ export function offlineCacheFor({
 
 /** Rutas guardadas que dejan de valer cuando se escribe en `pathname`; vacío si no afecta a ninguna. */
 export function outdatedByWrite(pathname: string): RegExp[] {
-  if (REVIEW_WRITE.test(pathname)) return [STATS, NOTE_PAGES, CARD_STATES];
+  if (REVIEW_WRITE.test(pathname)) return [STATS, ACTIVITY, NOTE_PAGES, CARD_STATES];
   return CONTENT_WRITE.test(pathname) ? OFFLINE_API_PATHS : [];
 }
 

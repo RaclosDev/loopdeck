@@ -22,6 +22,16 @@ const submit = (email: string) => {
 describe('ForgotPasswordPage', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('says what is wrong with the email without asking the server', () => {
+    renderPage();
+    submit('');
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe tu email.');
+    submit('ana@');
+    expect(screen.getByRole('alert')).toHaveTextContent('Ese email no es válido.');
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('asks for the email and shows the same neutral confirmation', async () => {
     post.mockResolvedValue({ status: 202, data: {} });
     renderPage();

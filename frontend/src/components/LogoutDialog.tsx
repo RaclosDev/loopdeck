@@ -48,7 +48,7 @@ export default function LogoutDialog({ open, onOpenChange }: LogoutDialogProps) 
           <DialogTitle>Cerrar sesión</DialogTitle>
         </DialogHeader>
         <p className="text-muted-foreground text-sm my-2">
-          ¿Seguro que quieres cerrar la sesión en este dispositivo?
+          Tendrás que volver a entrar en este dispositivo.
         </p>
         {unsent > 0 && (
           <p role="alert" className="text-sm font-semibold text-destructive">

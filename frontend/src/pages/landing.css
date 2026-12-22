@@ -174,7 +174,7 @@ html body:has(.ld-page) {
 
 /* paper.css da a todos los campos un borde fino con más especificidad que .fam-input. */
 .fam-card .fam-input {
-  border: 2px solid var(--fam-ink);
+  border: 1px solid var(--border-field);
   background-color: var(--fam-sheet);
   color: var(--fam-ink);
 }
@@ -304,4 +304,36 @@ html:has(.ld-page) {
   box-sizing: border-box;
   width: 100%;
   padding-inline: 16px;
+}
+
+/* Con línea 1, la tilde de una Ñ choca con la línea de arriba. */
+.ld-page.fam :is(.fam-card__title, .fam-access__title) {
+  line-height: 1.22;
+}
+@media (hover: none) {
+  .ld-page .ld-tile kbd {
+    display: none;
+  }
+}
+.ld-page.fam :is(.fam-access__input, .fam-input)[aria-invalid='true']:focus-visible {
+  outline-color: var(--fam-danger, #b91c1c);
+  border-color: var(--fam-danger, #b91c1c);
+}
+/* «Entrar con Windows Hello o llave de acceso» no cabe en una línea a 320 px. */
+@media (max-width: 360px) {
+  .ld-page.fam .fam-access .fam-access__btn {
+    padding-inline: 10px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+/* Recuperar y elegir contraseña, con las mismas piezas que el acceso. */
+.ld-page.fam :is(.fam-input, .fam-password__toggle) {
+  border-width: 1px;
+  border-radius: 10px;
+}
+.ld-page.fam .fam-password__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }

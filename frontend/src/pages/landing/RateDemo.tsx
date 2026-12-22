@@ -1,24 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 const RATINGS = [
-  {
-    key: 'again',
-    label: 'Olvidada',
-    short: 'en 1 min',
-    bar: '1 min',
-    when: 'en 1 minuto',
-    width: 6,
-  },
-  {
-    key: 'hard',
-    label: 'Difícil',
-    short: 'en 10 min',
-    bar: '10 min',
-    when: 'en 10 minutos',
-    width: 22,
-  },
-  { key: 'good', label: 'Bien', short: 'en 1 día', bar: '1 día', when: 'mañana', width: 62 },
-  { key: 'easy', label: 'Fácil', short: 'en 4 días', bar: '4 días', when: 'en 4 días', width: 100 },
+  { key: 'again', label: 'Olvidada', bar: '10 min', when: 'en 10 minutos', width: 4 },
+  { key: 'hard', label: 'Difícil', bar: '4 días', when: 'en 4 días', width: 44 },
+  { key: 'good', label: 'Bien', bar: '7 días', when: 'en 7 días', width: 78 },
+  { key: 'easy', label: 'Fácil', bar: '9 días', when: 'en 9 días', width: 100 },
 ];
 
 /**
@@ -65,7 +51,7 @@ export default function RateDemo() {
             onClick={() => pick(i)}
           >
             <span className="ld-tile__label">{r.label}</span>
-            <span className="ld-tile__when">{r.short}</span>
+            <span className="ld-tile__when">en {r.bar}</span>
             <kbd aria-hidden="true">{i + 1}</kbd>
           </button>
         ))}
@@ -93,11 +79,6 @@ export default function RateDemo() {
           {RATINGS[picked]!.when}
         </b>
       </p>
-      <p className="ld-fine">
-        Ejemplo para una tarjeta nueva, en escala logarítmica. FSRS ajusta cada intervalo a tu
-        memoria.
-      </p>
-      <p className="ld-caption">Tarjeta de ejemplo: pulsa un botón o las teclas 1 a 4</p>
     </div>
   );
 }

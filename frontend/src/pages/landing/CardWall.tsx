@@ -12,9 +12,7 @@ function Card({ card }: { card: WallCard }) {
       <footer>
         {card.answer ? (
           <>
-            <span>
-              Tu respuesta: <b>{card.answer}</b>
-            </span>
+            <b>{card.answer}</b>
             <span className="ld-chip">vuelve en {card.next}</span>
           </>
         ) : (

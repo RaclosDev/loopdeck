@@ -43,6 +43,24 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+describe('fields left empty or badly written', () => {
+  it.each([
+    ['', 'x', 'Escribe tu email.', 'Email'],
+    ['ana@', 'x', 'Ese email no es válido.', 'Email'],
+    ['ana@example.com', '', 'Escribe tu contraseña.', 'Contraseña'],
+  ])('«%s» / «%s»: %s', (email, password, message, label) => {
+    render(withRouter(<AuthForm />));
+    fill(email, password);
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    const field = screen.getByLabelText(label);
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'otra' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('Google authentication contract', () => {
   it('exchanges the Google identity credential for an application session', async () => {
     post.mockResolvedValue({ data: { token: 'application-session' } });

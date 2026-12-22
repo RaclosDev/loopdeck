@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { productionFonts, test, expect } from './fixtures';
 
 const deck = {
   id: 'long-deck',
@@ -70,6 +70,15 @@ async function fixture(page: Page, notes: ReturnType<typeof note>[]) {
     if (path.startsWith('/auth/')) status = 401;
     else if (path === '/version') body = { version: 'fixture' };
     else if (path === '/decks') body = [deck];
+    else if (path === '/decks/stats')
+      body = {
+        [deck.id]: {
+          newCount: items.length,
+          learningCount: 0,
+          reviewCount: 0,
+          totalCount: items.length,
+        },
+      };
     else if (path.endsWith('/study/batch'))
       body = {
         items,
@@ -96,6 +105,7 @@ for (const [width, height] of [
 
     const session = page.locator('.study-session');
     await expect(session).toHaveClass(/study-session--reading/);
+    await productionFonts(page);
     await page.getByRole('button', { name: 'Mostrar respuesta' }).click();
 
     // Los cuatro botones, «otro momento» y «deshacer» comparten una sola fila.
@@ -146,7 +156,7 @@ test('al girar la tarjeta, el foco pasa a la respuesta', async ({ page }) => {
     .toContain('Da energía a la célula');
 });
 
-test('el código largo no ensancha las opciones del test ni las tarjetas de Explorar', async ({
+test('el código largo no ensancha las opciones del test ni las tarjetas del paseo', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -164,6 +174,7 @@ test('el código largo no ensancha las opciones del test ni las tarjetas de Expl
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
   await page.goto(`/hub/${deck.id}/quiz`);
+  await productionFonts(page);
   await expect(page.getByRole('group', { name: 'Opciones' }).getByRole('button')).toHaveCount(4);
   expect(await widest('[aria-label="Opciones"] button')).toBeLessThanOrEqual(390);
   expect(await fits()).toBe(true);

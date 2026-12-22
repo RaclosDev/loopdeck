@@ -2,7 +2,6 @@
 h1,
 h2,
 h3,
-.kpi-value,
 .btn {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
   font-weight: 400;
@@ -78,19 +77,10 @@ textarea::placeholder {
 .sidebar .nav-item.text-destructive {
   color: #fca5a5;
 }
-/* Rótulos del menú con la misma letra de cartel que los títulos y los botones. */
-.sidebar .nav-label {
-  font:
-    400 1rem/1 'Anton',
-    'Arial Narrow',
-    sans-serif;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
-}
 /* En oscuro, pasar por encima solo insinúa la fila; el recuadro de papel queda para la activa. */
 body:not(.light-mode) .sidebar .nav-item:not(.active):hover {
   background: #eceef21f;
-  color: var(--paper);
+  color: var(--ink);
 }
 body:not(.light-mode) .sidebar .nav-item.text-destructive:hover {
   background: #fca5a51f;
@@ -105,7 +95,7 @@ body:not(.light-mode) .sidebar .nav-item.text-destructive:hover {
   border-top: 1px solid #ffffff26;
 }
 body.light-mode .sidebar-foot {
-  border-top-color: var(--app-ink);
+  border-top-color: var(--app-rule);
 }
 body.light-mode .nav-item {
   color: var(--ink);
@@ -118,12 +108,6 @@ body.light-mode .mobile-avatar-btn {
 }
 body.light-mode .sidebar .nav-item.text-destructive {
   color: var(--color-danger);
-}
-.kpi-value {
-  font-size: 2rem;
-}
-.kpi-value.success {
-  color: var(--color-success);
 }
 .btn,
 .paper-button {
@@ -157,10 +141,8 @@ body.light-mode .sidebar .nav-item.text-destructive {
   color: var(--paper);
 }
 .paper-dialog,
-.modal,
 .modal-content,
-.bottom-sheet-content,
-.docx-modal-content {
+.bottom-sheet-content {
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--ink);
@@ -169,11 +151,9 @@ body.light-mode .sidebar .nav-item.text-destructive {
 .paper-dialog {
   overflow-y: auto;
 }
-.docx-modal-header {
-  padding-right: 60px;
-}
 .bottom-sheet-content {
-  border-radius: 8px 8px 0 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
 }
 .bottom-sheet-content {
   position: relative;
@@ -289,7 +269,7 @@ body.light-mode .sidebar .nav-item.text-destructive {
   font-weight: 500;
 }
 .flashcard-face--back .flashcard-text {
-  font-size: 1.25rem;
+  font-size: clamp(1.25rem, 1rem + 1.6vw, 1.5rem);
 }
 .flashcard-face--front.is-reading .flashcard-text {
   font-size: 1.35rem;
@@ -315,7 +295,7 @@ body.light-mode .sidebar .nav-item.text-destructive {
   background: transparent;
   cursor: inherit;
 }
-.flashcard-flip[aria-disabled='true'] {
+.flashcard-flip.is-behind {
   pointer-events: none;
 }
 .flashcard-flip:focus-visible {
@@ -329,12 +309,6 @@ body.light-mode .sidebar .nav-item.text-destructive {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-.explore-hint {
-  margin-top: 2rem;
-  color: var(--text-muted);
-  font-size: 0.85rem;
-  text-align: center;
 }
 .icon-btn--round {
   flex-shrink: 0;
@@ -382,10 +356,6 @@ body.light-mode .sidebar .nav-item.text-destructive {
   }
   .auth-paper {
     padding: 32px 22px;
-  }
-  .kpi-grid {
-    gap: 8px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 /* Fotos candidatas del buscador de imágenes */

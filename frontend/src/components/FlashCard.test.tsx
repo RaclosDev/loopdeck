@@ -122,6 +122,25 @@ describe('FlashCard Component', () => {
     expect(onFlip).not.toHaveBeenCalled();
     expect(screen.getByText('Answer').closest('[aria-hidden="true"]')).toBeNull();
   });
+
+  it('goes back to the front where it is not a review, but not when following a link', () => {
+    const onFlip = vi.fn();
+    render(
+      <FlashCard
+        front="Question"
+        back='Answer <a href="#x">source</a>'
+        isFlipped
+        reversible
+        onFlip={onFlip}
+        cardState="new"
+      />,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'source' }));
+    expect(onFlip).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(/Answer/));
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al frente' }));
+    expect(onFlip).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('changing cards', () => {

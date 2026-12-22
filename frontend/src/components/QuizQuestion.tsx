@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Check, X } from 'lucide-react';
 import { noteSides } from '../lib/noteFields';
-import { readableText, renderSide, type QuizOption } from '../utils/quizOptions';
+import { cardHtml } from '../lib/cardHtml';
+import { readableText, type QuizOption } from '../utils/quizOptions';
 import type { StudyNote } from '../types';
 
 interface QuizQuestionProps {
@@ -31,13 +32,34 @@ export default function QuizQuestion({
 }: QuizQuestionProps) {
   const questionRef = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  const correctRef = useRef<HTMLButtonElement>(null);
   const shownOptions = useRef(takeFocus ? null : options);
-  const questionHtml = useMemo(() => renderSide(noteSides(note).front), [note]);
+  const questionHtml = useMemo(() => cardHtml(noteSides(note).front), [note]);
   const answered = selected !== null;
 
   useEffect(() => {
-    if (answered) nextRef.current?.focus({ preventScroll: true });
+    if (!answered) return;
+    nextRef.current?.focus({ preventScroll: true });
+    // Al fallar, la buena puede quedar fuera de la pantalla o debajo de «Siguiente».
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    correctRef.current?.scrollIntoView?.({
+      block: 'nearest',
+      behavior: still ? 'instant' : 'smooth',
+    });
   }, [answered]);
+
+  // Del 1 al 4, como las notas del repaso.
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (answered || event.defaultPrevented || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if ((event.target as Element).closest?.('input, textarea, select, [popover]')) return;
+      const option = /^[1-9]$/.test(event.key) ? options[Number(event.key) - 1] : undefined;
+      if (option) onSelect(option);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [answered, options, onSelect]);
 
   useEffect(() => {
     // Las opciones se crean con cada pregunta, también al repetir un bloque de una sola.
@@ -57,7 +79,6 @@ export default function QuizQuestion({
   return (
     <div className="quiz">
       <div ref={questionRef} tabIndex={-1} className="card quiz-question">
-        <p className="quiz-question__label">Pregunta</p>
         <div className="flashcard-content" dangerouslySetInnerHTML={{ __html: questionHtml }} />
       </div>
 
@@ -73,6 +94,7 @@ export default function QuizQuestion({
           return (
             <button
               key={index}
+              ref={option.isCorrect ? correctRef : undefined}
               type="button"
               className={`quiz-option-btn${verdict ? ` is-${verdict}` : ''}`}
               // No `disabled`: quitaría el foco a quien responde con el teclado.

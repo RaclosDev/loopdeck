@@ -65,3 +65,28 @@ describe('hasCardContent', () => {
     ['<img src="/a.png">', true],
   ])('%s → %s', (html, expected) => expect(hasCardContent(html)).toBe(expected));
 });
+
+describe('cards saved with the look of another document', () => {
+  const style = (css: string) => {
+    const holder = document.createElement('div');
+    holder.innerHTML = sanitizeHtml(`<span style="${css}">x</span>`);
+    return holder.querySelector('span')!.style;
+  };
+
+  it('follows the theme instead of its black on white', () => {
+    const plain = style('color:#111;background-color:#fff;font-family:Calibri;font-size:11pt');
+    expect(plain.cssText).toBe('');
+    expect(style('color:black').color).toBe('');
+  });
+
+  it('keeps what was chosen on purpose', () => {
+    expect(style('color:rgb(200, 30, 30)').color).toBe('rgb(200, 30, 30)');
+    expect(style('font-size:0.85em').fontSize).toBe('0.85em');
+    expect(style('border-left:4px solid rgb(9, 99, 200)').borderLeftWidth).toBe('4px');
+  });
+
+  it('writes on a highlight with a colour that can be read', () => {
+    expect(style('background-color:rgb(255, 255, 0);color:#000').color).toBe('black');
+    expect(style('background-color:rgb(20, 40, 160)').color).toBe('white');
+  });
+});

@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast';
-import { useState, useRef, ChangeEvent, useEffect, lazy, Suspense } from 'react';
+import { useCallback, useState, useRef, ChangeEvent, useEffect, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { decksApi } from '../services/api';
@@ -8,8 +8,11 @@ import StudyCounts, { CountsNotice, pendingCards } from '../components/StudyCoun
 import { Skeleton } from '../components/ui/skeleton';
 import {
   ArrowLeft,
-  ArrowUpRight,
-  Repeat,
+  Check,
+  ChevronRight,
+  Play,
+  Plus,
+  Search,
   BookOpen,
   Compass,
   Layers,
@@ -19,12 +22,21 @@ import {
 } from 'lucide-react';
 import { useDecks, useDeckStats } from '../hooks/useDecks';
 import { useReturnTo } from '../hooks/useReturnTo';
+import { useAuth } from '../context/AuthContext';
+import DeckMenu from '../components/DeckMenu';
+import { cardsText, deckSize } from '../lib/countText';
+import { returningText, useReturningCards } from '../lib/returningCards';
+import { DEMO } from '../demo/mode';
 import { errorMessage } from '../lib/errorMessage';
 import { useUnsavedWork } from '../lib/reloadGuard';
 
-/** «1 tarjeta», «1.200 tarjetas». */
-const countOf = (count: number, noun: string) =>
-  `${count.toLocaleString('es-ES')} ${noun}${count === 1 ? '' : 's'}`;
+const METHODS = [
+  { title: 'Guía', path: 'guide', icon: BookOpen },
+  { title: 'Paseo', path: 'explore', icon: Compass },
+  { title: 'Test', path: 'quiz', icon: ListChecks, needsTwo: true },
+  { title: 'Test por bloques', path: 'chunked', icon: Layers, needsTwo: true },
+  { title: 'Tutor IA', path: 'tutor', icon: Bot },
+];
 
 function StudyHub() {
   const { deckId } = useParams<{ deckId: string }>();
@@ -35,6 +47,7 @@ function StudyHub() {
     data: decks = [],
     isLoading: loadingDecks,
     isError: errorDecks,
+    isFetching: fetchingDecks,
     refetch: retryDecks,
   } = useDecks();
   const deck = decks.find((d) => d.id === deckId);
@@ -52,6 +65,8 @@ function StudyHub() {
     staleTime: 5 * 60 * 1000,
   });
 
+  /** Sube al cambiar el archivo, para que el visor lo vuelva a cargar. */
+  const [docVersion, setDocVersion] = useState(0);
   const [showDocModal, setShowDocModal] = useState<boolean>(false);
   const [uploadingDoc, setUploadingDoc] = useState<boolean>(false);
   useUnsavedWork(uploadingDoc);
@@ -61,12 +76,25 @@ function StudyHub() {
   const pending = stats ? pendingCards(stats) : 0;
   const hasDocument = docInfo?.hasDocument || false;
 
+  const { user } = useAuth();
+  const refreshCounts = useCallback(() => void retryStats(), [retryStats]);
+  const returning = useReturningCards(user?.id, refreshCounts).filter(
+    (card) => card.deckId === deckId,
+  );
+
+  // Al borrarlo desde aquí, que falte es lo esperado.
+  const deleted = useRef(false);
+  const leaveDeleted = () => {
+    deleted.current = true;
+    navigate('/', { replace: true });
+  };
+
   useEffect(() => {
-    if (!loadingDecks && !errorDecks && !deck) {
+    if (!fetchingDecks && !errorDecks && !deck && !deleted.current) {
       toast.error('Mazo no encontrado');
       navigate('/', { replace: true });
     }
-  }, [loadingDecks, errorDecks, deck, navigate]);
+  }, [fetchingDecks, errorDecks, deck, navigate]);
 
   const queryClient = useQueryClient();
   const handleUploadDocument = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -75,197 +103,161 @@ function StudyHub() {
 
     if (!file.name.toLowerCase().endsWith('.docx')) {
       toast.error('Solo se permiten archivos .docx');
+      e.target.value = '';
       return;
     }
 
     setUploadingDoc(true);
     try {
-      toast('Subiendo documento…');
       await decksApi.uploadDocument(deckId!, file);
       queryClient.setQueryData(['deckDoc', deckId], { hasDocument: true });
-      toast.success('Documento vinculado correctamente');
+      setDocVersion((n) => n + 1);
+      toast.success(hasDocument ? 'Apuntes cambiados' : 'Apuntes añadidos');
     } catch (err: unknown) {
-      toast.error(errorMessage(err, 'No se ha podido subir el documento.'));
+      toast.error(errorMessage(err, 'No se han podido subir los apuntes.'));
     } finally {
       setUploadingDoc(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
+  const removeDocument = async () => {
+    setUploadingDoc(true);
+    try {
+      await decksApi.deleteDocument(deckId!);
+      queryClient.setQueryData(['deckDoc', deckId], { hasDocument: false });
+      setShowDocModal(false);
+      toast.success('Apuntes quitados');
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'No se han podido quitar los apuntes.'));
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
   if (errorDecks)
     return (
-      <div className="paper-sheet sheet-empty" role="alert">
-        <h1>El mazo no se ha podido cargar</h1>
-        <button className="sheet-action" onClick={() => void retryDecks()}>
-          Reintentar
-        </button>
+      <div className="study-canvas-page hub-page">
+        <Link className="canvas-back" to="/">
+          <ArrowLeft size={17} aria-hidden="true" /> Mis mazos
+        </Link>
+        <div className="paper-sheet sheet-empty" role="alert">
+          <h1>El mazo no se ha podido cargar</h1>
+          <button className="sheet-action sheet-action--primary" onClick={() => void retryDecks()}>
+            Reintentar
+          </button>
+        </div>
       </div>
     );
   // Mientras llega el mazo se pinta ya la página real (resumen y métodos no dependen de su nombre):
   // solo el título espera.
-  if (!deck && !loadingDecks) return null;
+  if (!deck && !fetchingDecks) return null;
 
-  const methods = [
-    {
-      title: 'Guía de estudio',
-      description: 'Lee las preguntas y sus respuestas antes de ponerte a prueba.',
-      path: 'guide',
-      icon: BookOpen,
-    },
-    {
-      title: 'Modo paseo',
-      description: 'Recorre las tarjetas a tu ritmo, sin calificaciones.',
-      path: 'explore',
-      icon: Compass,
-    },
-    {
-      title: 'Test por bloques',
-      description: 'Divide el temario en grupos y avanza paso a paso.',
-      path: 'chunked',
-      icon: Layers,
-    },
-    {
-      title: 'Test de opciones',
-      description: 'Elige la respuesta correcta entre cuatro opciones.',
-      path: 'quiz',
-      icon: ListChecks,
-    },
-    {
-      title: 'Tutor IA',
-      description: 'Pregunta sobre el temario y resuelve tus dudas.',
-      path: 'tutor',
-      icon: Bot,
-    },
-  ];
+  const loadingCounts = loadingStats || loadingDecks;
 
   return (
-    <div className="fade-in study-canvas-page">
-      <Link
-        className="canvas-back"
-        to="/"
-        onClick={(event) => {
-          // Un clic normal retrocede; abrir en otra pestaña sigue siendo un enlace.
-          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          returnTo('/');
-        }}
-      >
-        <ArrowLeft size={17} aria-hidden="true" /> Mis mazos
-      </Link>
+    <div className="fade-in study-canvas-page hub-page">
+      <div className="hub-top">
+        <Link
+          className="canvas-back"
+          to="/"
+          onClick={(event) => {
+            // Un clic normal retrocede; abrir en otra pestaña sigue siendo un enlace.
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            returnTo('/');
+          }}
+        >
+          <ArrowLeft size={17} aria-hidden="true" /> Mis mazos
+        </Link>
+        {deck && <DeckMenu deck={deck} inDeck onDelete={leaveDeleted} />}
+      </div>
       <header className="canvas-heading">
-        <div>
-          {deck ? (
-            <h1>{deck.name}</h1>
-          ) : (
-            <Skeleton className="h-9 w-56" role="status" aria-label="Cargando mazo" />
-          )}
-        </div>
+        {deck ? (
+          <h1 className={deck.name.length > 60 ? 'is-long' : undefined}>{deck.name}</h1>
+        ) : (
+          <Skeleton className="h-9 w-56" role="status" aria-label="Cargando mazo" />
+        )}
       </header>
       <CountsNotice loading={false} error={errorStats} onRetry={() => void retryStats()} />
-      <section className="paper-sheet deck-study-summary" aria-label="Estado del mazo">
-        <div className="deck-study-summary-heading">
-          <div>
-            <h2>
-              {!stats
-                ? 'Estado del mazo'
-                : stats.totalCount === 0
-                  ? 'Tu mazo está vacío'
-                  : pending === 0
-                    ? 'Nada pendiente ahora'
-                    : 'Listo para repasar'}
-            </h2>
-            <p>
-              {stats
-                ? `${countOf(stats.totalCount, 'tarjeta')} en este mazo`
-                : loadingStats || loadingDecks
-                  ? 'Cargando recuentos…'
-                  : 'Recuentos no disponibles'}
-            </p>
-          </div>
-          {stats && (
-            <span className="ink-status">
-              {stats.totalCount === 0
-                ? 'Sin tarjetas'
-                : pending === 0
-                  ? 'Al día'
-                  : countOf(pending, 'pendiente')}
-            </span>
-          )}
-        </div>
-        <StudyCounts stats={stats} />
-        <div className="deck-document-action">
-          <FileText size={18} aria-hidden="true" />
-          <span>Apuntes del mazo</span>
-          {hasDocument ? (
-            <button className="sheet-action" onClick={() => setShowDocModal(true)}>
-              Ver documento original
-            </button>
+      {stats?.totalCount !== 0 && (
+        <section className="paper-sheet deck-study-summary" aria-label="Estado del mazo">
+          <StudyCounts stats={stats} />
+          {!stats && loadingCounts ? (
+            <Skeleton className="hub-review" role="status" aria-label="Cargando recuentos" />
+          ) : pending > 0 || !stats ? (
+            <Link className="sheet-action sheet-action--primary hub-review" to={`/study/${deckId}`}>
+              <Play size={16} fill="currentColor" aria-hidden="true" />
+              {pending > 0 ? `Repasar ${cardsText(pending)}` : 'Repasar'}
+            </Link>
           ) : (
-            <button
-              className="sheet-action"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadingDoc}
-            >
-              {uploadingDoc ? 'Subiendo…' : 'Vincular apuntes (DOCX)'}
-            </button>
+            <p className="hub-clear">
+              <Check size={18} aria-hidden="true" />
+              {returning.length > 0 ? returningText(returning.length, returning[0].due) : 'Al día'}
+            </p>
           )}
-          <input
-            type="file"
-            accept=".docx"
-            ref={fileInputRef}
-            hidden
-            onChange={handleUploadDocument}
-          />
-        </div>
-      </section>
-      {stats?.totalCount === 0 ? (
-        <section className="paper-sheet page-state">
+          <div className="hub-cards">
+            <Link className="sheet-action" to={`/add/${deckId}`}>
+              <Plus size={17} aria-hidden="true" /> Añadir
+            </Link>
+            <Link className="sheet-action" to={`/browser?deck=${deckId}`}>
+              <Search size={16} aria-hidden="true" />
+              {stats ? cardsText(deckSize(stats)) : 'Ver tarjetas'}
+            </Link>
+          </div>
+        </section>
+      )}
+      {stats?.totalCount === 0 && (
+        <section className="paper-sheet sheet-empty">
           <h2>Añade tus primeras tarjetas</h2>
-          <p>Después podrás elegir cómo estudiarlas.</p>
           <Link className="sheet-action sheet-action--primary" to={`/add/${deckId}`}>
             Añadir tarjetas
           </Link>
         </section>
-      ) : (
-        <section aria-labelledby="study-methods-title">
-          <div className="canvas-section-heading">
-            <h2 id="study-methods-title">Cómo quieres estudiar</h2>
-          </div>
-          <div className="study-method-grid">
-            <Link
-              className="paper-sheet study-method study-method--primary"
-              to={`/study/${deckId}`}
-            >
-              <Repeat size={25} aria-hidden="true" />
-              <div>
-                <p className="sheet-eyebrow">Tu repaso de hoy</p>
-                <h3>Repaso espaciado</h3>
-                <p>Responde las tarjetas pendientes y programa tu siguiente repaso.</p>
-              </div>
-              <span className="method-link-label">
-                {pending > 0 ? `Repasar ${countOf(pending, 'tarjeta')}` : 'Abrir repaso'}
-                <ArrowUpRight size={20} aria-hidden="true" />
-              </span>
-            </Link>
-            {methods.map(({ title, description, path, icon: Icon }) => (
-              <Link className="paper-sheet study-method" key={path} to={`/hub/${deckId}/${path}`}>
-                <Icon size={24} aria-hidden="true" />
-                <div>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
-                </div>
-                <ArrowUpRight className="method-arrow" size={19} aria-hidden="true" />
-              </Link>
-            ))}
-          </div>
-        </section>
       )}
+      <nav className="paper-sheet row-list" aria-label="Más formas de estudiar">
+        {stats?.totalCount !== 0 &&
+          METHODS.map(({ title, path, icon: Icon, needsTwo }) =>
+            needsTwo && (stats?.noteCount ?? 2) < 2 ? (
+              <button type="button" className="row-item" key={path} disabled>
+                <Icon size={20} aria-hidden="true" />
+                <span>{title}</span> <small>Desde 2 tarjetas</small>
+              </button>
+            ) : (
+              <Link className="row-item" key={path} to={`/hub/${deckId}/${path}`}>
+                <Icon size={20} aria-hidden="true" />
+                <span>{title}</span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </Link>
+            ),
+          )}
+        <button
+          type="button"
+          className="row-item"
+          disabled={uploadingDoc || DEMO}
+          onClick={() => (hasDocument ? setShowDocModal(true) : fileInputRef.current?.click())}
+        >
+          <FileText size={20} aria-hidden="true" />
+          <span>
+            {hasDocument ? 'Apuntes' : uploadingDoc ? 'Subiendo…' : 'Añadir apuntes'}
+          </span>{' '}
+          {hasDocument ? (
+            <ChevronRight size={18} aria-hidden="true" />
+          ) : (
+            <small>{DEMO ? 'Con tu cuenta' : 'Word (.docx)'}</small>
+          )}
+        </button>
+      </nav>
+      <input type="file" accept=".docx" ref={fileInputRef} hidden onChange={handleUploadDocument} />
       {showDocModal && (
-        <Suspense fallback={<p role="status">Cargando documento…</p>}>
+        <Suspense>
           <DocxViewerModal
-            isOpen={showDocModal}
+            deckId={deckId!}
+            version={docVersion}
+            busy={uploadingDoc}
             onClose={() => setShowDocModal(false)}
-            deckId={deckId || null}
+            onReplace={() => fileInputRef.current?.click()}
+            onRemove={() => void removeDocument()}
           />
         </Suspense>
       )}

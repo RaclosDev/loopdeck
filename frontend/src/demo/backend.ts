@@ -142,7 +142,7 @@ function seedDeck(
 seedDeck(
   'Inglés B2 · Phrasal verbs',
   'Verbos con partícula que salen en el examen B2, con un ejemplo en cada tarjeta.',
-  'ingles,b2',
+  'inglés,b2',
   [
     ['to put off', 'Aplazar. «We had to put off the meeting until Friday.»'],
     ['to run out of', 'Quedarse sin algo. «We have run out of coffee.»'],
@@ -167,7 +167,7 @@ seedDeck(
 seedDeck(
   'Capitales de Europa',
   'País por un lado, capital por el otro. Se estudia en los dos sentidos.',
-  'geografia',
+  'geografía',
   [
     ['Portugal', 'Lisboa'],
     ['Noruega', 'Oslo'],
@@ -188,7 +188,7 @@ seedDeck(
 seedDeck(
   'Biología · La célula',
   'Orgánulos y procesos básicos, con tarjetas de huecos para las definiciones.',
-  'biologia,celula',
+  'biología,célula',
   [
     [
       'La {{c1::mitocondria}} obtiene energía en forma de {{c2::ATP}} mediante la respiración celular.',
@@ -225,7 +225,7 @@ seedDeck(
 seedDeck(
   'Historia de España · Siglo XX',
   'Fechas y hechos clave para el examen de Historia.',
-  'historia,espana',
+  'historia,españa',
   [
     ['¿En qué año se proclamó la Segunda República?', 'En 1931, el 14 de abril.'],
     ['¿Entre qué años transcurrió la Guerra Civil?', 'De 1936 a 1939.'],
@@ -259,7 +259,7 @@ seedDeck(
 seedDeck(
   'JavaScript · Fundamentos',
   'Mazo recién creado: todas las tarjetas están por estrenar.',
-  'programacion,javascript',
+  'programación,javascript',
   [
     [
       '¿Qué diferencia hay entre let y const?',
@@ -562,6 +562,18 @@ function tutorReply(prompt: string, context: string): string {
       .map(([front, back]) => `**${front}**\n${back}`)
       .join('\n\n')}${note}`;
   const sample = pairs.slice(0, 3).map(([front]) => `- ${front}`);
+  // Las sugerencias de la propia pantalla.
+  if (asked.includes('resume') && pairs.length > 0)
+    return `Lo principal del mazo:\n\n${pairs
+      .slice(0, 5)
+      .map(([front, back]) => `- **${front}**: ${back}`)
+      .join('\n')}${note}`;
+  if (asked.includes('pregunta') && pairs.length > 0)
+    return `A ver si te acuerdas: **${pairs[0][0]}**${note}`;
+  if (asked.includes('dificil') && pairs.length > 0) {
+    const [front, back] = pairs[pairs.length - 1];
+    return `**${front}**\n${back}${note}`;
+  }
   return `No encuentro eso en este mazo. Prueba a preguntarme por alguno de estos conceptos:\n\n${sample.join('\n')}${note}`;
 }
 
@@ -604,6 +616,50 @@ const shufflePlace = (text: string) =>
 type Body = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
+/** Sin tildes en las vocales y en minúsculas, como busca el servidor. */
+const fold = (text: string) =>
+  text.toLowerCase().replace(/[áàäâéèëêíìïîóòöôúùüû]/g, (c) => c.normalize('NFD')[0]);
+
+/** Buscador de tarjetas o lista de etiquetas de un grupo de notas. */
+function browse(own: Note[], what: string, query: Query) {
+  const tagsOf = (note: Note) => note.tags.split(',').map((tag) => tag.trim());
+  if (what === 'tags') return [...new Set(own.flatMap(tagsOf))].filter(Boolean).sort();
+  const search = fold(String(query.search ?? '').trim());
+  const tag = String(query.tag ?? '').trim();
+  const size = Number(query.size ?? 25) || 25;
+  const page = Number(query.page ?? 0) || 0;
+  const matches = own
+    .filter((note) => !search || fold(note.fieldsJson).includes(search))
+    .filter((note) => !tag || tagsOf(note).includes(tag))
+    .reverse();
+  return {
+    items: matches
+      .slice(page * size, (page + 1) * size)
+      .map((note) => ({ note: { ...note }, state: noteState(note.id) })),
+    total: matches.length,
+    page,
+    size,
+  };
+}
+
+/** Una semana de ejemplo; lo que se repasa en la demo se suma a hoy. */
+function activity() {
+  const week = [18, 26, 0, 31, 22, 27, snapshots.size];
+  return {
+    streak: snapshots.size > 0 ? 4 : 3,
+    accuracy: 88,
+    days: week.map((reviews, i) => {
+      const day = new Date();
+      day.setDate(day.getDate() - (6 - i));
+      const two = (value: number) => String(value).padStart(2, '0');
+      return {
+        date: `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
+        reviews,
+      };
+    }),
+  };
+}
+
 function route(method: string, path: string, body: unknown, query: Query): unknown {
   const data = (body ?? {}) as Body;
   const parts = path.split('/').filter(Boolean);
@@ -619,6 +675,7 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
       if (!name) throw new HttpError(400, 'El nombre es obligatorio');
       return { ...addDeck(name, String(data.description ?? '')) };
     }
+    if (id === 'activity' && !sub) return activity();
     if (id === 'stats' && !sub)
       return Object.fromEntries(decks.map((deck) => [deck.id, statsOf(deck.id)]));
     const deck = findDeck(id);
@@ -661,38 +718,12 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
         next: next < own.length ? next : null,
       };
     }
-    if (sub === 'notes' && extra) {
-      const own = notes.filter((note) => note.deckId === id);
-      if (extra === 'tags')
-        return [...new Set(own.flatMap((note) => note.tags.split(',').map((tag) => tag.trim())))]
-          .filter(Boolean)
-          .sort();
-      const search = String(query.search ?? '')
-        .trim()
-        .toLowerCase();
-      const tag = String(query.tag ?? '').trim();
-      const size = Number(query.size ?? 25) || 25;
-      const page = Number(query.page ?? 0) || 0;
-      const matches = own
-        .filter((note) => !search || note.fieldsJson.toLowerCase().includes(search))
-        .filter(
-          (note) =>
-            !tag ||
-            note.tags
-              .split(',')
-              .map((item) => item.trim())
-              .includes(tag),
-        )
-        .reverse();
-      return {
-        items: matches
-          .slice(page * size, (page + 1) * size)
-          .map((note) => ({ note: { ...note }, state: noteState(note.id) })),
-        total: matches.length,
-        page,
-        size,
-      };
-    }
+    if (sub === 'notes' && extra)
+      return browse(
+        notes.filter((note) => note.deckId === id),
+        extra,
+        query,
+      );
     if (sub === 'import') {
       const list = Array.isArray(body) ? (body as Body[]) : [];
       for (const item of list)
@@ -712,6 +743,7 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
   }
 
   if (root === 'notes') {
+    if (id === 'page' || id === 'tags') return browse(notes, id, query);
     if (!id) {
       findDeck(String(data.deckId));
       return {

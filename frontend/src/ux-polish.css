@@ -15,80 +15,14 @@
   color: var(--text-muted);
   line-height: 1.6;
 }
-.settings-toggle {
-  cursor: pointer;
-  gap: 16px;
-  min-height: 44px;
-}
-.settings-toggle input {
-  flex-shrink: 0;
-}
-.settings-toggle:focus-within {
-  outline: 3px solid var(--accent-primary);
-  outline-offset: 3px;
-}
 .counts-notice {
   color: var(--canvas-ink, var(--ink));
-}
-.browser-page,
-.stats-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-.browser-filters {
-  display: grid;
-}
-.browser-filters label {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.browser-filters select,
-.browser-filters input {
-  width: 100%;
-  min-width: 0;
-}
-.browser-search {
-  display: block;
-  position: relative;
-}
-.browser-search > svg {
-  position: absolute;
-  top: 50%;
-  left: 12px;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.browser-search .browser-search-input {
-  padding-left: 40px;
-}
-.results-count {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
 }
 .note-content {
   overflow-wrap: anywhere;
 }
 .note-content pre {
   overflow-x: auto;
-}
-.stats-page .kpi-grid {
-  margin: 0;
-}
-.stats-available {
-  display: grid;
-  gap: 16px;
-}
-.stats-available h2 {
-  font-size: 1.5rem;
-}
-.stats-available p {
-  font-size: 0.9375rem;
-  line-height: 1.6;
-}
-.add-card-page .card {
-  min-width: 0;
 }
 .study-title {
   font-size: 1.125rem;
@@ -112,10 +46,8 @@
   overflow: visible;
 }
 .flashcard-text {
-  /* Una palabra larga que no cabe se parte por sílaba y con guion, no por cualquier letra. */
-  hyphens: auto;
-  -webkit-hyphens: auto;
   overflow-wrap: break-word;
+  text-wrap: balance;
 }
 .study-session .flashcard-frame {
   min-height: 240px;
@@ -125,9 +57,15 @@
   height: calc(100dvh - 66px);
   min-height: 420px;
 }
+@media (max-width: 768px) {
+  .study-session.study-session--reading {
+    height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
+  }
+}
 /* Tipografía de lectura: columna estrecha, párrafos separados y código enmarcado. */
 .card-reading {
   text-align: left;
+  text-wrap: pretty;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
@@ -142,20 +80,25 @@
 .card-reading > div > :last-child {
   margin-bottom: 0;
 }
-.card-reading ul,
-.card-reading ol {
+:is(.flashcard-text, .flashcard-content) :is(ul, ol) {
+  width: fit-content;
+  margin-inline: auto;
   padding-left: 1.4em;
+  text-align: left;
 }
-.card-reading ul {
+:is(.card-reading, .flashcard-content) :is(ul, ol) {
+  margin-inline: 0;
+}
+:is(.flashcard-text, .flashcard-content) ul {
   list-style: disc;
 }
-.card-reading ol {
+:is(.flashcard-text, .flashcard-content) ol {
   list-style: decimal;
 }
-.card-reading li {
+:is(.flashcard-text, .flashcard-content) li {
   margin-bottom: 0.4em;
 }
-.card-reading li::marker {
+:is(.flashcard-text, .flashcard-content) li::marker {
   color: var(--accent-primary);
 }
 .card-reading strong {
@@ -201,19 +144,23 @@
   border-left: 3px solid var(--border-medium);
   color: var(--text-secondary);
 }
-.card-reading table {
-  width: 100%;
+/* Una tabla ancha se desplaza dentro de la tarjeta: ni ensancha la página ni parte las palabras. */
+:is(.flashcard-text, .flashcard-content) table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   font-size: 0.92em;
 }
-.card-reading th,
-.card-reading td {
+:is(.flashcard-text, .flashcard-content) :is(th, td) {
+  overflow-wrap: normal;
   padding: 0.4em 0.6em;
   border: 1px solid var(--border-subtle);
   text-align: left;
   vertical-align: top;
 }
-.card-reading th {
+:is(.flashcard-text, .flashcard-content) th {
   background: var(--bg-glass-strong);
   font-weight: 700;
 }
@@ -243,6 +190,8 @@
   overflow: hidden;
 }
 .tutor-log {
+  /* Contiene los textos para lectores de pantalla, que van en absoluto: sin esto alargan la página. */
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -326,19 +275,6 @@
   .main-content-inner:not(.sheet-canvas) {
     padding: 22px 16px;
   }
-  .add-card-page .card {
-    padding: 16px;
-  }
-}
-
-.browser-filter-field {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.browser-filters select,
-.browser-filters input {
-  font-weight: 400;
 }
 
 /* Los atajos de teclado solo se anuncian donde hay teclado. */
@@ -349,24 +285,7 @@
 }
 
 /* Añadir tarjeta: mazo y tipo en una fila, herramientas en línea y acciones siempre a mano. */
-.add-card-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 16px;
-  padding-bottom: 18px;
-  border-bottom: 1px dashed var(--border-medium);
-}
-.add-card-fields > :only-child {
-  grid-column: 1 / -1;
-}
-.add-card-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
 /* La hoja es crema también en oscuro: tinta y papel fijos, como los botones de Añadir. */
-.add-card-field .form-label,
 .add-card-label {
   margin: 0;
   font-size: 0.8125rem;
@@ -375,209 +294,12 @@
   text-transform: uppercase;
   color: var(--ink);
 }
-.add-card-field .select-menu-btn {
-  width: 100%;
-  min-height: 46px;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 700;
-  box-shadow: none;
-}
-.add-card-field .select-menu-btn:hover:not(:disabled),
-.add-card-field .select-menu-btn[aria-expanded='true'] {
-  border-color: var(--ink);
-  box-shadow: none;
-}
-.add-card-field .select-menu-btn:focus-visible {
-  border-color: var(--ink);
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-.add-card-field .select-menu-chevron {
-  color: var(--ink);
-}
 /* Tipo de nota: dos botones como Añadir / Añadir y cerrar; el elegido va en tinta. */
-.add-card-page .add-card-types.paper-tabs {
-  gap: 10px;
-  margin: 0;
-  border: 0;
-}
-.add-card-page .add-card-types.paper-tabs button {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 46px;
-  padding: 6px 8px;
-  border: 1px solid var(--ink);
-  background: transparent;
-  color: var(--ink);
-  font-family: Anton, 'Arial Narrow', sans-serif;
-  font-size: 0.9375rem;
-  font-weight: 400;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: normal;
-  line-height: 1.15;
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-.add-card-page .add-card-types.paper-tabs button:hover {
-  background: color-mix(in srgb, var(--ink) 5.9%, transparent);
-}
-.add-card-page .add-card-types.paper-tabs button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: none;
-}
-.add-card-page .add-card-types.paper-tabs button:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
 /* Frente, dorso y etiquetas: un marco de tinta por campo, con sus herramientas dentro. */
-.add-card-side {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
 .add-card-label {
   display: block;
 }
-.add-card-editor {
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: none;
-  transition: box-shadow var(--transition-fast);
-}
-.add-card-editor:focus-within {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 1px;
-}
-.add-card-tools {
-  display: flex;
-  flex-wrap: wrap;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-  background: var(--bg-secondary);
-  border-radius: 2px 2px 0 0;
-}
-.add-card-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 1 1 auto;
-  min-height: 40px;
-  padding: 6px 10px;
-  border: 0;
-  border-right: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-  background: transparent;
-  color: var(--ink);
-  font:
-    600 0.8125rem/1 'Inter Variable',
-    'Inter',
-    sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.add-card-tool:last-child {
-  border-right: 0;
-}
-.add-card-tool:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 7.1%, transparent);
-}
-.add-card-tool:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: -2px;
-}
-.add-card-tool:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-.add-card-editable {
-  min-height: 112px;
-  padding: 12px 14px;
-  font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  outline: none;
-}
 /* La foto se ve en miniatura al escribir; a tamaño real ya sale en la vista previa. */
-.add-card-editable img {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: 88px;
-  margin: 4px 0;
-  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-  border-radius: 3px;
-}
-.add-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 46px;
-  padding: 6px 10px;
-  cursor: text;
-}
-.add-card-tags input {
-  flex: 1;
-  min-width: 120px;
-  min-height: 30px;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-.add-card-tags input::placeholder {
-  color: var(--text-muted);
-}
-.add-card-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 4px 3px 8px;
-  border-radius: 3px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.add-card-chip button {
-  display: inline-flex;
-  padding: 3px;
-  border: 0;
-  border-radius: 2px;
-  background: none;
-  color: inherit;
-  opacity: 0.75;
-  cursor: pointer;
-}
-.add-card-chip button:hover,
-.add-card-chip button:focus-visible {
-  opacity: 1;
-  background: #ffffff33;
-}
-.add-card-actions .kbd-hint {
-  margin-left: 8px;
-  padding: 2px 6px;
-  border: 1px solid #ffffff59;
-  border-radius: 3px;
-  font:
-    600 0.6875rem/1 'Inter Variable',
-    'Inter',
-    sans-serif;
-  letter-spacing: 0;
-  text-transform: none;
-  opacity: 0.85;
-}
 
 /* Vista previa: la tarjeta de estudio de verdad, sobre la pared y sin estirarse con el formulario. */
 .add-card-preview {
@@ -595,17 +317,6 @@
   align-self: start;
   position: sticky;
   top: 16px;
-}
-.add-card-finish {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-.add-card-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 .add-card-info {
   position: relative;
@@ -640,16 +351,20 @@
   gap: 10px;
   width: min(290px, 78vw);
   padding: 12px 14px;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: none;
+  box-shadow: 0 12px 30px #0004;
   font-size: 0.8125rem;
   line-height: 1.4;
   text-transform: none;
   letter-spacing: 0;
   font-weight: 400;
+}
+.add-card-info-pop.is-above {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 .add-card-info-pop > span {
   display: block;
@@ -709,48 +424,17 @@
 }
 .add-card-preview .flashcard-face img {
   max-width: 100%;
-  max-height: 100px;
+  /* Lo que deja libre el alto de la vista previa: se ve como saldrá. */
+  max-height: clamp(130px, calc(30dvh - 70px), 210px);
   height: auto;
-}
-.add-card-preview-hint {
-  margin: 0;
-  text-align: center;
-  font-size: 0.8125rem;
-  color: inherit;
-  opacity: 0.85;
 }
 @media (max-width: 768px) {
   .add-card-aside {
     position: static;
   }
-  .add-card-finish {
-    order: -1;
-  }
-}
-.add-card-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 8px;
-}
-.add-card-actions .btn {
-  flex: 1;
 }
 @media (max-width: 768px) {
-  .add-card-actions {
-    position: sticky;
-    bottom: calc(var(--mobile-nav-height) + var(--mobile-nav-gap) + var(--safe-bottom) + 10px);
-    z-index: 5;
-    margin-inline: -8px;
-    padding: 8px;
-    background: var(--paper, #eceef2);
-    border: 1px solid color-mix(in srgb, var(--ink) 18.8%, transparent);
-    border-radius: 3px;
-    box-shadow: 0 6px 16px #0002;
-  }
   /* Con el teclado abierto no hay barra inferior: los botones bajan hasta él. */
-  body:has(:is(input, [contenteditable='true']):focus) .add-card-actions {
-    bottom: 8px;
-  }
   /* Al enfocar las etiquetas, que no queden debajo de los botones. */
   #add-card-tags {
     scroll-margin-bottom: 96px;
@@ -766,8 +450,7 @@
   gap: 22px;
   color: var(--canvas-ink);
 }
-.page-canvas .card,
-.page-canvas .kpi-card {
+.page-canvas .card {
   color: var(--ink);
 }
 /* Una hoja dentro de otra no repite marco: queda como un recuadro fino. */
@@ -786,14 +469,6 @@ body:not(.light-mode) .page-canvas {
   --text-secondary: var(--canvas-muted);
   --text-muted: var(--canvas-muted);
 }
-body:not(.light-mode)
-  .page-canvas
-  :is(.card, .kpi-card, [role='dialog'], .form-input, input, select, textarea) {
-  --text-primary: #111827;
-  --text-main: #111827;
-  --text-secondary: #48505c;
-  --text-muted: #565c63;
-}
 /* Pestañas sobre el lienzo: la activa se pinta con la tinta del lienzo para que destaque también
    sobre la pared oscura. */
 .page-canvas .paper-tabs {
@@ -805,18 +480,6 @@ body:not(.light-mode)
   color: var(--wall, #0f172a);
 }
 /* En móvil las cuatro herramientas del frente van de dos en dos, no tres y una suelta. */
-@media (max-width: 480px) {
-  .add-card-tools {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .add-card-tool:nth-child(2n) {
-    border-right: 0;
-  }
-  .add-card-tool:nth-child(n + 3) {
-    border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-  }
-}
 
 /* ---- Títulos de página: rótulo de viñeta (caja de papel, borde de tinta y sombra dura). ---- */
 .sheet-canvas .canvas-heading h1 {
@@ -824,7 +487,7 @@ body:not(.light-mode)
   max-width: 100%;
 }
 .sheet-canvas .canvas-heading {
-  padding: 4px 6px 4px 2px;
+  padding: 4px 0 4px 2px;
 }
 
 /* ---- Recuento por estado en grande: una tira de tres viñetas con la cifra arriba. ---- */
@@ -846,7 +509,7 @@ body:not(.light-mode)
   background: none;
 }
 .study-counts:not(.study-counts--compact) .study-count + .study-count {
-  border-left: 1px solid var(--ink);
+  border-left: 1px solid var(--app-rule);
 }
 .study-counts:not(.study-counts--compact) dt {
   font:
@@ -870,202 +533,16 @@ body:not(.light-mode)
 }
 
 /* ---- Estadísticas ---- */
-.stats-heading {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.stats-heading .phase-info {
-  position: static;
-}
-.stats-heading .add-card-info-btn {
-  margin: -6px 0;
-}
-.stats-heading .add-card-info-pop {
-  left: 0;
-  right: auto;
-}
-.stats-decks {
-  display: grid;
-  gap: 8px;
-}
-.stats-decks h2 {
-  font-size: 1.5rem;
-}
-.stats-deck-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.stats-deck-list li {
-  display: grid;
-  grid-template-columns: minmax(min(100%, 9rem), 1fr) auto auto;
-  align-items: center;
-  gap: 6px 20px;
-  padding: 12px 0;
-  border-top: 1px dashed color-mix(in srgb, var(--ink) 31.4%, transparent);
-}
-.stats-deck-list li:first-child {
-  border-top: 0;
-}
-.stats-deck-name {
-  min-width: 0;
-  color: var(--ink);
-  font-weight: 700;
-  font-size: 0.9375rem;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.stats-deck-name:hover {
-  text-decoration: underline;
-}
-.stats-deck-due {
-  min-width: 68px;
-  padding: 4px 8px 3px;
-  font:
-    400 0.8125rem/1.2 'Anton',
-    'Arial Narrow',
-    sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  text-align: center;
-  white-space: nowrap;
-}
-@media (max-width: 640px) {
-  .stats-deck-list li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .stats-deck-list .study-counts {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-}
 
 /* ---- Elegir método: el estado del mazo ---- */
 .deck-study-summary {
   gap: 16px;
 }
-.deck-study-summary .ink-status {
-  padding: 5px 10px 4px;
-  font:
-    400 0.9375rem/1.2 'Anton',
-    'Arial Narrow',
-    sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  rotate: 2deg;
-}
-.deck-study-summary .deck-document-action {
-  padding-top: 14px;
-  border-top: 1px dashed color-mix(in srgb, var(--ink) 31.4%, transparent);
-}
 
 /* ---- Explorar tarjetas ---- */
-.browser-filters label {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
 /* Los mismos campos entintados que en Añadir tarjeta. */
-.browser-filter-field .select-menu-btn,
-.browser-filters .browser-search-input {
-  width: 100%;
-  min-height: 46px;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: none;
-}
-.browser-filter-field .select-menu-btn {
-  font-weight: 700;
-}
-.browser-filter-field .select-menu-btn:hover:not(:disabled),
-.browser-filter-field .select-menu-btn[aria-expanded='true'],
-.browser-filters .browser-search-input:focus {
-  border-color: var(--ink);
-  box-shadow: none;
-}
-.browser-filter-field .select-menu-btn:focus-visible,
-.browser-filters .browser-search-input:focus-visible {
-  border-color: var(--ink);
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-.browser-filter-field .select-menu-chevron,
-.browser-search > svg {
-  color: var(--ink);
-}
-.browser-filters {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  gap: 16px;
-  padding: 18px;
-}
-.browser-page .results-count {
-  margin: 4px 0 -6px;
-  color: var(--canvas-ink);
-  font:
-    400 1rem/1 'Anton',
-    'Arial Narrow',
-    sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.browser-note {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-}
-.browser-note-actions {
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.browser-note-actions .sheet-action--icon {
-  width: 40px;
-  min-height: 40px;
-}
-.sheet-action--danger {
-  color: var(--color-danger);
-}
-.sheet-action--danger:hover {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--paper);
-}
-.note-chip {
-  border: 1px solid color-mix(in srgb, var(--ink) 23.9%, transparent);
-  border-radius: 2px;
-  box-shadow: none;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.note-chip--state {
-  border-color: var(--ink);
-  color: var(--paper);
-  font:
-    400 0.75rem/1.5 'Anton',
-    'Arial Narrow',
-    sans-serif;
-  letter-spacing: 0.07em;
-}
 
 /* «Nuevo mazo» se usa poco: contorno en vez de amarillo, para no competir con Repasar. */
-.sheet-canvas .canvas-heading .canvas-create,
-.sheet-canvas .canvas-heading .canvas-create:hover,
-.sheet-canvas .canvas-heading .canvas-create:active {
-  background: transparent;
-  color: var(--canvas-ink);
-  border: 1px solid currentColor;
-  box-shadow: none;
-}
-.sheet-canvas .canvas-heading .canvas-create:hover {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
 
 /* En móvil la etiqueta larga del recuento no parte la palabra. */
 @media (max-width: 480px) {
