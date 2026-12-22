@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 
 /**
  * Movimiento de la portada, sin librería: las transiciones viven en `landing.css` y aquí solo se
@@ -19,22 +19,18 @@ export const useReducedMotion = () =>
 
 const splashGone = () => !document.getElementById('boot-splash');
 
-/** Con la pantalla de arranque delante las animaciones no se verían: esperan a que se retire. */
-function useSplashGone() {
-  const [gone, setGone] = useState(splashGone);
-  useEffect(() => {
-    if (gone) return;
-    const observer = new MutationObserver(() => {
-      if (splashGone()) {
-        setGone(true);
-        observer.disconnect();
-      }
-    });
-    observer.observe(document.body, { childList: true });
-    return () => observer.disconnect();
-  }, [gone]);
-  return gone;
-}
+const subscribeSplash = (notify: () => void) => {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.body, { childList: true });
+  return () => observer.disconnect();
+};
+
+/**
+ * Con la pantalla de arranque delante las animaciones no se verían: esperan a que se retire. React vuelve a
+ * mirar si sigue ahí justo después de suscribirse; si se retira entre pintar y empezar a observar (en Safari
+ * pasa a menudo), lo que espera a animarse, como el formulario de acceso, no se queda invisible.
+ */
+const useSplashGone = () => useSyncExternalStore(subscribeSplash, splashGone, () => true);
 
 /**
  * Marca el elemento con `data-in` cuando toca animarlo: al cargar (`onLoad`) o la primera vez que

@@ -17,6 +17,14 @@ test('portada: se lee entera y lleva al acceso', async ({ page }) => {
   await fits(page);
 });
 
+test('acceso: el formulario se ve en cada carga directa', async ({ page }) => {
+  // Fallaba solo algunas veces: dependía de cuándo se retiraba la pantalla de arranque.
+  for (let load = 0; load < 12; load++) {
+    await page.goto('/login');
+    await expect(page.locator('.ld-reveal').first(), `carga ${load + 1}`).toHaveCSS('opacity', '1');
+  }
+});
+
 test('acceso: entra con email y contraseña y abre los mazos', async ({ page }) => {
   await fixture(page, false);
   let body: unknown;
