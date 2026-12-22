@@ -145,6 +145,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<?> handleDataConflict(org.springframework.dao.DataIntegrityViolationException ex) {
+        // Clase 22 de SQL: el dato en sí no vale, como un carácter nulo (U+0000), que PostgreSQL no guarda en un texto.
+        if (ex.getMostSpecificCause() instanceof java.sql.SQLException sql && sql.getSQLState() != null && sql.getSQLState().startsWith("22")) {
+            return buildErrorResponse("La solicitud contiene datos no válidos", HttpStatus.BAD_REQUEST);
+        }
         return buildErrorResponse("La operación entra en conflicto con los datos actuales", HttpStatus.CONFLICT);
     }
 
@@ -164,6 +168,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGlobalException(Exception ex) {
+        // Quien pidió esto ha cerrado la conexión: no es un fallo del servidor y no queda a quién responder.
+        if (org.springframework.web.util.DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+            log.debug("El cliente ha cortado la conexión");
+            return null;
+        }
         log.error("Unhandled exception occurred", ex);
         return buildErrorResponse("Internal server error", HttpStatus.INTERNAL_SERVER_ERROR);
     }
