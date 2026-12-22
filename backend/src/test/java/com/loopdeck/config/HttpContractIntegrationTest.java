@@ -102,6 +102,21 @@ class HttpContractIntegrationTest {
         mvc.perform(get("/api/version")).andExpect(status().isOk()).andExpect(jsonPath("$.version").value("0123abc"));
     }
 
+    @Test void theStudyNotesOfADeckComeInChunksWithTheirTotal() throws Exception {
+        String deck = json(post("/api/decks"), "{\"name\":\"Mazo\"}", 200).get("id").asString();
+        json(post("/api/notes"), "{\"deckId\":\"" + deck + "\",\"noteType\":\"basic\",\"fieldsJson\":\"{\\\"front\\\":\\\"f\\\",\\\"back\\\":\\\"b\\\"}\"}", 200);
+        String path = "/api/decks/" + deck + "/study-notes";
+        for (String query : new String[] {"", "?offset=0&seed=abc", "?offset=0&order=oldest"}) {
+            mvc.perform(signed(get(path + query))).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.next").value(org.hamcrest.Matchers.nullValue())).andExpect(jsonPath("$.notes[0].length()").value(4))
+                .andExpect(jsonPath("$.notes[0].id").isString()).andExpect(jsonPath("$.notes[0].noteType").value("basic"))
+                .andExpect(jsonPath("$.notes[0].fieldsJson").isString()).andExpect(jsonPath("$.notes[0].tags").value(""));
+        }
+        for (String query : new String[] {"?offset=-1", "?offset=x", "?order=otro"}) mvc.perform(signed(get(path + query))).andExpect(status().isBadRequest());
+        mvc.perform(signed(get("/api/decks/ajeno/study-notes"))).andExpect(status().isBadRequest());
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+    }
+
     @Test void creatingTwiceWithTheSameKeyReturnsTheSameResource() throws Exception {
         String key = UUID.randomUUID().toString();
         String deck = null, note = null;

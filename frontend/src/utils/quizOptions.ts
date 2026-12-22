@@ -1,7 +1,7 @@
 import { marked } from 'marked';
 import { noteSides } from '../lib/noteFields';
 import { sanitizeHtml } from '../lib/utils';
-import type { Note } from '../types';
+import type { StudyNote } from '../types';
 
 export interface QuizOption {
   html: string;
@@ -9,6 +9,11 @@ export interface QuizOption {
 }
 
 const WRONG_OPTIONS = 3;
+/** Notas cargadas con las que ya se puede hacer una pregunta con todas sus opciones. */
+const MIN_QUIZ_NOTES = WRONG_OPTIONS + 1;
+
+/** Si lo cargado da para una pregunta completa. */
+export const hasQuizNotes = (notes: StudyNote[]) => notes.length >= MIN_QUIZ_NOTES;
 
 export function shuffleArray<T>(array: T[]): T[] {
   const copy = [...array];
@@ -37,7 +42,7 @@ function visibleAnswer(html: string): string {
  * se leen igual que la correcta (o que otra ya elegida), las vacías y las de notas con la misma
  * pregunta: también serían respuestas válidas y el test las daría por falladas.
  */
-export function createQuizOptions(notes: Note[], targetIndex: number): QuizOption[] {
+export function createQuizOptions(notes: StudyNote[], targetIndex: number): QuizOption[] {
   const target = notes[targetIndex];
   if (!target) return [];
   const sides = noteSides(target);

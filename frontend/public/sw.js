@@ -7,7 +7,12 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { API_CACHE_NAME, isOfflineCacheable, outdatedByWrite } from '../src/lib/offlineCache';
+import {
+  API_CACHE_NAME,
+  STUDY_CACHE_NAME,
+  offlineCacheFor,
+  outdatedByWrite,
+} from '../src/lib/offlineCache';
 
 /** Fragmentos de versiones anteriores, para las pestañas que siguen abiertas en ellas. */
 const PREVIOUS_PREFIX = 'loopdeck-previous-';
@@ -47,34 +52,41 @@ const onlyIfNothingWasWritten = {
 // nunca se guardan. La app borra esta caché al cerrar sesión, al ser expulsada o al cambiar de cuenta.
 // Con mala cobertura la red puede tardar medio minuto en rendirse: a los 5 s se enseña lo guardado
 // (si lo hay) y la respuesta de la red, cuando llegue, actualiza la copia para la próxima vez.
-registerRoute(
-  ({ url }) => isOfflineCacheable(url.pathname),
-  new NetworkFirst({
-    cacheName: API_CACHE_NAME,
-    networkTimeoutSeconds: 5,
-    plugins: [
-      onlyIfNothingWasWritten,
-      new CacheableResponsePlugin({
-        statuses: [200],
-      }),
-      new ExpirationPlugin({
-        maxEntries: 100,
-        maxAgeSeconds: 24 * 60 * 60, // 24 hours
-      }),
-    ],
-  }),
-);
+// Los tramos de notas que siguen al primero van en su propia caché, con hueco para unos 40 MB.
+for (const [cacheName, maxEntries] of [
+  [API_CACHE_NAME, 100],
+  [STUDY_CACHE_NAME, 40],
+])
+  registerRoute(
+    ({ url }) => offlineCacheFor(url) === cacheName,
+    new NetworkFirst({
+      cacheName,
+      networkTimeoutSeconds: 5,
+      plugins: [
+        onlyIfNothingWasWritten,
+        new CacheableResponsePlugin({
+          statuses: [200],
+        }),
+        new ExpirationPlugin({
+          maxEntries,
+          maxAgeSeconds: 24 * 60 * 60, // 24 hours
+        }),
+      ],
+    }),
+  );
 
 async function forgetOutdated(pathname) {
   writes += 1;
   const outdated = outdatedByWrite(pathname);
-  const cache = await caches.open(API_CACHE_NAME);
-  const saved = await cache.keys();
-  await Promise.all(
-    saved
-      .filter((request) => outdated.some((path) => path.test(new URL(request.url).pathname)))
-      .map((request) => cache.delete(request)),
-  );
+  for (const name of [API_CACHE_NAME, STUDY_CACHE_NAME]) {
+    const cache = await caches.open(name);
+    const saved = await cache.keys();
+    await Promise.all(
+      saved
+        .filter((request) => outdated.some((path) => path.test(new URL(request.url).pathname)))
+        .map((request) => cache.delete(request)),
+    );
+  }
 }
 
 // Tras una escritura, la copia guardada es antigua: se borra antes de entregar la respuesta, para que

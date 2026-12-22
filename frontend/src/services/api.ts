@@ -2,6 +2,7 @@ import {
   Deck,
   DeckStats,
   NotePage,
+  StudyNotesChunk,
   StudyBatch,
   PreparedStudy,
   Card,
@@ -164,8 +165,14 @@ export const passkeysApi = {
 };
 
 export const notesApi = {
-  getByDeck: async (deckId: string): Promise<Note[]> => {
-    const res = await api.get(`/decks/${deckId}/notes`);
+  /** Un tramo de las notas de un mazo. Con `seed`, el servidor las baraja y `order` no cuenta. */
+  getStudyChunk: async (
+    deckId: string,
+    { offset, order, seed }: { offset: number; order: 'newest' | 'oldest'; seed?: string },
+  ): Promise<StudyNotesChunk> => {
+    const res = await api.get<StudyNotesChunk>(`/decks/${deckId}/study-notes`, {
+      params: { offset, order: order === 'oldest' ? order : undefined, seed },
+    });
     return res.data;
   },
   getPage: async (

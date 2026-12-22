@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   adoptAccount,
   clearOfflineApiCache,
-  isOfflineCacheable,
+  offlineCacheFor,
   API_CACHE_NAME,
+  STUDY_CACHE_NAME,
 } from './offlineCache';
 
 describe('clearOfflineApiCache', () => {
@@ -16,6 +17,7 @@ describe('clearOfflineApiCache', () => {
     vi.stubGlobal('caches', { delete: remove });
     await clearOfflineApiCache();
     expect(remove).toHaveBeenCalledWith(API_CACHE_NAME);
+    expect(remove).toHaveBeenCalledWith(STUDY_CACHE_NAME);
   });
 
   it('never throws when CacheStorage fails or is missing', async () => {
@@ -26,7 +28,9 @@ describe('clearOfflineApiCache', () => {
   });
 });
 
-describe('isOfflineCacheable', () => {
+const cacheOf = (path: string) => offlineCacheFor(new URL(path, 'https://loopdeck.test'));
+
+describe('offlineCacheFor', () => {
   it('allows only decks, their stats and their notes', () => {
     for (const path of [
       '/api/decks',
@@ -35,8 +39,16 @@ describe('isOfflineCacheable', () => {
       '/api/decks/d1/notes/page',
       '/api/decks/d1/notes/tags',
       '/api/decks/d1/card-states',
+      '/api/decks/d1/study-notes?offset=0',
+      '/api/decks/d1/study-notes?offset=0&order=oldest',
     ])
-      expect(isOfflineCacheable(path), path).toBe(true);
+      expect(cacheOf(path), path).toBe(API_CACHE_NAME);
+  });
+
+  it('keeps the later chunks of a big deck apart, and never a shuffled one', () => {
+    expect(cacheOf('/api/decks/d1/study-notes?offset=200')).toBe(STUDY_CACHE_NAME);
+    for (const offset of [0, 200])
+      expect(cacheOf(`/api/decks/d1/study-notes?offset=${offset}&seed=a1`)).toBeNull();
   });
 
   it('never stores the study queue, exports, documents, passkeys, profile, AI or auth', () => {
@@ -57,7 +69,7 @@ describe('isOfflineCacheable', () => {
       '/api/decks/d1',
       '/api/decks/d1/notes/extra',
     ])
-      expect(isOfflineCacheable(path), path).toBe(false);
+      expect(cacheOf(path), path).toBeNull();
   });
 });
 

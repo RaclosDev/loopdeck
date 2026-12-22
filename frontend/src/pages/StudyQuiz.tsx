@@ -1,98 +1,65 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { StudyLoading } from '../components/StudyLoading';
 import { StudyBar, StudyCount } from '../components/StudyBar';
 import StudyLoadError from '../components/StudyLoadError';
-import toast from 'react-hot-toast';
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useDeckStudyLoader } from '../hooks/useDeckStudyData';
-import { Note } from '../types';
+import StudyMore from '../components/StudyMore';
 import QuizFinished from '../components/QuizFinished';
 import QuizQuestion from '../components/QuizQuestion';
-import { createQuizOptions, shuffleArray, type QuizOption } from '../utils/quizOptions';
+import { useQuizQuestion } from '../hooks/useQuizQuestion';
+import { useStudyNotes } from '../hooks/useStudyNotes';
+import { hasQuizNotes, type QuizOption } from '../utils/quizOptions';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
 function StudyQuiz() {
-  const { deckId } = useParams<{ deckId: string }>();
+  const { deckId = '' } = useParams<{ deckId: string }>();
   const navigate = useNavigate();
   const returnToDeck = useReturnToDeck(deckId);
-  const loadStudyData = useDeckStudyLoader();
 
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [options, setOptions] = useState<QuizOption[]>([]);
-  const [selectedOption, setSelectedOption] = useState<QuizOption | null>(null);
+  const [position, setPosition] = useState(0);
+  const study = useStudyNotes(deckId, 'random', { position, enough: hasQuizNotes });
+  const { deck, notes, total, hasMore } = study;
+  const question = useQuizQuestion(notes, hasMore);
+  const { index, options, selected } = question;
   const [score, setScore] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
 
   // Una recarga por versión nueva espera a que termine el test empezado.
-  useUnsavedWork(!isFinished && (currentIndex > 0 || selectedOption !== null));
+  useUnsavedWork(!isFinished && (index > 0 || selected !== null));
 
+  const tooShort = !!deck && total < 2;
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const { deck: d, notes: allNotes } = await loadStudyData(deckId!);
-        if (!d) {
-          toast.error('Mazo no encontrado');
-          navigate('/', { replace: true });
-          return;
-        }
-        if (allNotes.length < 2) {
-          toast('Necesitas al menos 2 tarjetas para hacer un test');
-          navigate(`/hub/${deckId}`, { replace: true });
-          return;
-        }
-
-        const shuffledNotes = shuffleArray(allNotes);
-        setNotes(shuffledNotes);
-        setOptions(createQuizOptions(shuffledNotes, 0));
-        setSelectedOption(null);
-        setCurrentIndex(0);
-        setScore(0);
-        setIsFinished(false);
-      } catch {
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, [deckId, navigate, reloadKey, loadStudyData]);
+    if (!tooShort) return;
+    toast('Necesitas al menos 2 tarjetas para hacer un test');
+    void navigate(`/hub/${deckId}`, { replace: true });
+  }, [tooShort, deckId, navigate]);
 
   const handleOptionClick = (option: QuizOption) => {
-    if (selectedOption !== null) return; // already answered
-    setSelectedOption(option);
-
-    if (option.isCorrect) {
-      setScore((prev) => prev + 1);
-    }
+    if (selected !== null) return; // already answered
+    question.setSelected(option);
+    if (option.isCorrect) setScore((prev) => prev + 1);
   };
 
+  const isLast = index + 1 >= total;
   const handleNext = () => {
-    if (currentIndex + 1 >= notes.length) {
+    if (isLast) {
       setIsFinished(true);
-    } else {
-      const nextIndex = currentIndex + 1;
-      setCurrentIndex(nextIndex);
-      setOptions(createQuizOptions(notes, nextIndex));
-      setSelectedOption(null);
+      return;
     }
+    question.show(index + 1);
+    setPosition(index + 1);
   };
 
-  if (loadError)
-    return <StudyLoadError deckId={deckId} onRetry={() => setReloadKey((key) => key + 1)} />;
+  if (study.loadError) return <StudyLoadError deckId={deckId} onRetry={study.retry} />;
 
-  if (loading) {
+  if (!deck || tooShort) {
     return <StudyLoading deckId={deckId} title="Test de opciones" />;
   }
 
-  if (isFinished)
+  // Si entre tramos se han borrado tarjetas, puede no quedar ninguna más.
+  if (isFinished || index >= total)
     return (
       <QuizFinished
         title="¡Test terminado!"
@@ -102,7 +69,7 @@ function StudyQuiz() {
           </button>
         }
       >
-        Has acertado <strong>{score}</strong> de {notes.length}
+        Has acertado <strong>{score}</strong> de {total}
       </QuizFinished>
     );
 
@@ -112,16 +79,19 @@ function StudyQuiz() {
         deckId={deckId}
         title="Test de opciones"
         onBack={returnToDeck}
-        end={<StudyCount current={currentIndex + 1} total={notes.length} label="Pregunta" />}
+        end={<StudyCount current={index + 1} total={total} label="Pregunta" />}
       />
-      {notes[currentIndex] && (
+      {question.waiting ? (
+        <StudyMore failed={study.moreFailed} onRetry={() => void study.loadMore()} />
+      ) : (
         <QuizQuestion
-          note={notes[currentIndex]}
+          note={notes[index]}
           options={options}
-          selected={selectedOption}
+          selected={selected}
           onSelect={handleOptionClick}
-          nextLabel={currentIndex + 1 >= notes.length ? 'Ver resultado' : 'Siguiente'}
+          nextLabel={isLast ? 'Ver resultado' : 'Siguiente'}
           onNext={handleNext}
+          takeFocus={question.started}
         />
       )}
     </div>

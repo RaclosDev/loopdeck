@@ -14,7 +14,7 @@ import type { Note } from '../types';
 
 vi.mock('../services/api', () => ({
   decksApi: { getAll: vi.fn() },
-  notesApi: { getByDeck: vi.fn() },
+  notesApi: { getStudyChunk: vi.fn() },
   aiApi: { chat: vi.fn() },
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
@@ -38,6 +38,10 @@ const capital = note('capital', 'cloze', {
 });
 const basic = note('basic', 'basic', { front: 'Pregunta básica', back: 'Respuesta básica' });
 
+/** El mazo tiene estas notas, dadas de la más nueva a la más antigua, y caben en un tramo. */
+const inDeck = (notes: Note[]) =>
+  vi.mocked(notesApi.getStudyChunk).mockResolvedValue({ notes, total: notes.length, next: null });
+
 function open(page: React.ReactElement) {
   // Caché nueva en cada prueba, sin reintentos: un fallo simulado se ve al momento.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -60,21 +64,21 @@ beforeEach(() => {
 
 describe('cloze notes outside the classic study screen', () => {
   it('shows the question with the gap and the answer in the guide', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([cloze]);
+    inDeck([cloze]);
     open(<StudyGuide />);
     expect(await screen.findByText(/La capital de \[país\] es París\./)).toBeTruthy();
     expect(screen.getByText('Francia')).toBeTruthy();
   });
 
   it('shows the gap on the front of the explore card and the answer on the back', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([cloze]);
+    inDeck([cloze]);
     const { container } = open(<StudyExplore />);
     await waitFor(() => expect(container.textContent).toContain('La capital de [país] es París.'));
     expect(container.textContent).toContain('Francia');
   });
 
   it('asks the cloze question in the quiz and offers the answers as options', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([cloze, capital]);
+    inDeck([cloze, capital]);
     const { container } = open(<StudyQuiz />);
     await waitFor(() => expect(container.textContent).toMatch(/\[(país|ciudad)\]/));
     expect(container.textContent).toContain('Francia');
@@ -82,7 +86,7 @@ describe('cloze notes outside the classic study screen', () => {
   });
 
   it('does the same in the chunked quiz', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([cloze, capital]);
+    inDeck([cloze, capital]);
     const { container } = open(<StudyChunkedQuiz />);
     await waitFor(() => expect(container.textContent).toMatch(/\[(país|ciudad)\]/));
     expect(container.textContent).toContain('Francia');
@@ -90,7 +94,7 @@ describe('cloze notes outside the classic study screen', () => {
   });
 
   it('sends the tutor a question and an answer for a cloze note', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([cloze]);
+    inDeck([cloze]);
     vi.mocked(aiApi.chat).mockResolvedValue({ response: 'Vale' });
     open(<StudyTutor />);
     fireEvent.change(await screen.findByLabelText('Pregunta al tutor IA'), {
@@ -106,7 +110,7 @@ describe('cloze notes outside the classic study screen', () => {
 
 describe('tutor cancellation', () => {
   it('lets the user cancel a slow reply and aborts the request', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([basic]);
+    inDeck([basic]);
     let signal: AbortSignal | undefined;
     vi.mocked(aiApi.chat).mockImplementation(
       (_prompt, _context, received) =>
@@ -130,7 +134,7 @@ describe('tutor cancellation', () => {
   });
 
   it('still reports a real failure as an error', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([basic]);
+    inDeck([basic]);
     vi.mocked(aiApi.chat).mockRejectedValue(new AxiosError('boom'));
     open(<StudyTutor />);
     fireEvent.change(await screen.findByLabelText('Pregunta al tutor IA'), {
@@ -143,7 +147,7 @@ describe('tutor cancellation', () => {
 
 describe('tutor conversation', () => {
   it('holds back a new version of the app until the screen is left', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([basic]);
+    inDeck([basic]);
     vi.mocked(aiApi.chat).mockResolvedValue({ response: 'Vale' });
     const { unmount } = open(<StudyTutor />);
     fireEvent.change(await screen.findByLabelText('Pregunta al tutor IA'), {
@@ -161,7 +165,7 @@ describe('tutor conversation', () => {
 
 describe('explore mode', () => {
   it('changes card and side at once, without showing the next answer', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([
+    inDeck([
       note('a', 'basic', { front: 'Frente A', back: 'Dorso A' }),
       note('b', 'basic', { front: 'Frente B', back: 'Dorso B' }),
     ]);
@@ -178,7 +182,7 @@ describe('explore mode', () => {
 
 describe('tutor conversation', () => {
   it('is a live log that says who speaks and lets the user keep writing', async () => {
-    vi.mocked(notesApi.getByDeck).mockResolvedValue([basic]);
+    inDeck([basic]);
     let reply: (value: { response: string }) => void = () => {};
     vi.mocked(aiApi.chat).mockReturnValue(new Promise((resolve) => (reply = resolve)));
     open(<StudyTutor />);
@@ -190,5 +194,76 @@ describe('tutor conversation', () => {
     reply({ response: 'Una respuesta' });
     await waitFor(() => expect(log).toHaveTextContent('Tú: Una duda'));
     await waitFor(() => expect(log).toHaveTextContent('Tutor: Una respuesta'));
+  });
+});
+
+describe('a deck that comes in chunks', () => {
+  /** `size` tarjetas, dadas de la más nueva a la más antigua o al revés, en tramos de `step`. */
+  const serve = (size: number, step: number, text = '') => {
+    const all = Array.from({ length: size }, (_, i) =>
+      note(`${i}`, 'basic', { front: `Frente ${i + 1}.`, back: `Dorso ${i + 1}. ${text}` }),
+    );
+    vi.mocked(notesApi.getStudyChunk).mockImplementation(async (_deck, { offset, order }) => {
+      const sorted = order === 'oldest' ? all : [...all].reverse();
+      const next = offset + step;
+      return { notes: sorted.slice(offset, next), total: size, next: next < size ? next : null };
+    });
+  };
+
+  it('the tutor asks only for what fits in its context', async () => {
+    serve(1000, 10, 'x'.repeat(2000));
+    vi.mocked(aiApi.chat).mockResolvedValue({ response: 'Vale' });
+    open(<StudyTutor />);
+    fireEvent.change(await screen.findByLabelText('Pregunta al tutor IA'), {
+      target: { value: 'Hola' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await screen.findByText('Vale');
+    // El primero, común a todos los modos, y tres en su orden: 30 tarjetas de unos 2.000 caracteres.
+    expect(notesApi.getStudyChunk).toHaveBeenCalledTimes(4);
+    const context = vi.mocked(aiApi.chat).mock.calls[0][1];
+    expect(context.length).toBeLessThanOrEqual(50_000);
+    expect(context).toContain('Frente 1.');
+    expect(context).toMatch(/truncado\)$/);
+  });
+
+  it('the tutor does not download a deck of photos looking for text', async () => {
+    serve(1000, 1);
+    open(<StudyTutor />);
+    await screen.findByLabelText('Pregunta al tutor IA');
+    expect(notesApi.getStudyChunk).toHaveBeenCalledTimes(6);
+  });
+
+  it('explore waits after the last card it has, and goes on when the rest arrives', async () => {
+    serve(9, 6);
+    const server = vi.mocked(notesApi.getStudyChunk).getMockImplementation()!;
+    let down = true;
+    vi.mocked(notesApi.getStudyChunk).mockImplementation(async (deck, options) => {
+      if (down && options.offset > 0) throw new Error('500');
+      return server(deck, options);
+    });
+    open(<StudyExplore />);
+    await screen.findByText('Frente 1.');
+    expect(screen.getByLabelText('Tarjeta 1 de 9')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tarjeta anterior' })).toBeDisabled();
+    const next = screen.getByRole('button', { name: 'Tarjeta siguiente' });
+    for (let i = 0; i < 6; i++) fireEvent.click(next);
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar más');
+    expect(next).toBeDisabled();
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Frente 7.')).toBeTruthy();
+    for (let i = 0; i < 3; i++) fireEvent.click(next);
+    expect(screen.getByLabelText('Tarjeta 1 de 9')).toBeTruthy();
+  });
+
+  it('the guide shows the total and every card, oldest first', async () => {
+    serve(120, 50);
+    open(<StudyGuide />);
+    expect(await screen.findByText('120 conceptos')).toBeTruthy();
+    await screen.findByText('Frente 120.');
+    expect(screen.getAllByText(/^Frente \d+\.$/).map((item) => item.textContent)).toEqual(
+      Array.from({ length: 120 }, (_, i) => `Frente ${i + 1}.`),
+    );
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InternalAxiosRequestConfig } from 'axios';
 import { demoAdapter } from './backend';
+import type { StudyNotesChunk } from '../types';
 
 type Deck = { id: string; name: string };
 
@@ -18,8 +19,9 @@ describe('backend del modo demo', () => {
     expect(Object.keys(stats)).toHaveLength(decks.length);
 
     const deckId = decks[0].id;
-    const notes = await call<unknown[]>('get', `/decks/${deckId}/notes`);
-    expect(notes.length).toBeGreaterThan(0);
+    const study = await call<StudyNotesChunk>('get', `/decks/${deckId}/study-notes`);
+    expect(study.notes.length).toBeGreaterThan(0);
+    expect(study.next).toBeNull();
     expect(await call('get', `/decks/${deckId}/notes/tags`)).toBeInstanceOf(Array);
     expect(await call('get', `/decks/${deckId}/card-states`)).toBeTypeOf('object');
     expect(await call('get', `/decks/${deckId}/document/info`)).toEqual({ hasDocument: false });
@@ -29,7 +31,7 @@ describe('backend del modo demo', () => {
       `/decks/${deckId}/notes/page?size=5&page=0`,
     );
     expect(page.items.length).toBeLessThanOrEqual(5);
-    expect(page.total).toBe(notes.length);
+    expect(page.total).toBe(study.total);
   });
 
   it('permite crear, editar y borrar mazos y notas en memoria', async () => {
@@ -53,9 +55,9 @@ describe('backend del modo demo', () => {
     expect(search.total).toBe(1);
 
     await call('delete', `/notes/${note.id}`);
-    expect(await call<unknown[]>('get', `/decks/${deck.id}/notes`)).toHaveLength(1);
+    expect(await call('get', `/decks/${deck.id}/study-notes`)).toMatchObject({ total: 1 });
     await call('delete', `/decks/${deck.id}`);
-    await expect(call('get', `/decks/${deck.id}/notes`)).rejects.toMatchObject({
+    await expect(call('get', `/decks/${deck.id}/study-notes`)).rejects.toMatchObject({
       response: { status: 404 },
     });
   });
@@ -105,7 +107,9 @@ describe('backend del modo demo', () => {
     const created = await call<Deck>('post', '/templates/import', undefined, {
       type: templates[0].id,
     });
-    expect((await call<unknown[]>('get', `/decks/${created.id}/notes`)).length).toBeGreaterThan(0);
+    expect(
+      (await call<StudyNotesChunk>('get', `/decks/${created.id}/study-notes`)).total,
+    ).toBeGreaterThan(0);
     await expect(call('post', '/templates/import', undefined, { type: 'x' })).rejects.toMatchObject(
       { response: { status: 404 } },
     );
@@ -149,5 +153,33 @@ describe('backend del modo demo', () => {
       { rating: 1 },
     );
     expect(Object.keys(intervals)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('da las notas de un mazo grande por tramos, en cualquier orden y sin repetir', async () => {
+    const deck = await call<Deck>('post', '/decks', { name: 'Grande' });
+    const fieldsJson = JSON.stringify({ front: 'f', back: 'b' });
+    await call('post', `/decks/${deck.id}/import`, Array(250).fill({ fieldsJson }));
+    const read = async (params: object) => {
+      const ids: string[] = [];
+      let next: number | null = 0;
+      while (next !== null) {
+        const chunk: StudyNotesChunk = await call(
+          'get',
+          `/decks/${deck.id}/study-notes`,
+          undefined,
+          { ...params, offset: next },
+        );
+        ids.push(...chunk.notes.map((note) => note.id));
+        next = chunk.next;
+      }
+      return ids;
+    };
+    const newest = await read({});
+    expect(new Set(newest).size).toBe(250);
+    expect(await read({ order: 'oldest' })).toEqual([...newest].reverse());
+    const shuffled = await read({ seed: 'x' });
+    expect(shuffled).not.toEqual(newest);
+    expect([...shuffled].sort()).toEqual([...newest].sort());
+    expect(await read({ seed: 'x' })).toEqual(shuffled);
   });
 });

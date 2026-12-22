@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ import type { Note } from '../types';
 
 vi.mock('../services/api', () => ({
   decksApi: { getAll: vi.fn() },
-  notesApi: { getByDeck: vi.fn() },
+  notesApi: { getStudyChunk: vi.fn() },
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -30,7 +30,11 @@ const many = (count: number) =>
   Array.from({ length: count }, (_, i) => note(i, `Pregunta ${i + 1}.`, `Respuesta ${i + 1}.`));
 
 function open(page: React.ReactElement, notes: Note[]) {
-  vi.mocked(notesApi.getByDeck).mockResolvedValue(notes);
+  vi.mocked(notesApi.getStudyChunk).mockResolvedValue({ notes, total: notes.length, next: null });
+  return openPage(page);
+}
+
+function openPage(page: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -191,4 +195,69 @@ describe('changing the size of a block halfway', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volver al mazo' }));
     await waitFor(() => expect(screen.getByText('Pantalla del mazo')).toBeTruthy());
   });
+});
+
+describe('a deck that comes in chunks', () => {
+  const PER_CHUNK = 5;
+  const serve = (notes: Note[], fails: () => boolean = () => false) =>
+    vi.mocked(notesApi.getStudyChunk).mockImplementation(async (_deck, { offset }) => {
+      if (offset > 0 && fails()) throw new Error('500');
+      const end = offset + PER_CHUNK;
+      return {
+        notes: notes.slice(offset, end),
+        total: notes.length,
+        next: end < notes.length ? end : null,
+      };
+    });
+  const advance = async () => {
+    await answer();
+    fireEvent.click(
+      screen.getByRole('button', { name: /^(Siguiente|Ver resultado|Finalizar bloque)$/ }),
+    );
+  };
+
+  it('counts the whole deck, and a chunk that arrives does not change the question', async () => {
+    let arrive = () => {};
+    const notes = many(7);
+    serve(notes);
+    const server = vi.mocked(notesApi.getStudyChunk).getMockImplementation()!;
+    vi.mocked(notesApi.getStudyChunk).mockImplementation(async (deck, options) => {
+      if (options.offset > 0) await new Promise<void>((resolve) => (arrive = resolve));
+      return server(deck, options);
+    });
+    openPage(<StudyQuiz />);
+    const texts = async () => (await optionButtons()).map((button) => button.textContent);
+    const before = await texts();
+    expect(screen.getByLabelText('Pregunta 1 de 7')).toBeTruthy();
+    await act(async () => arrive());
+    expect(await texts()).toEqual(before);
+    for (let i = 0; i < 7; i++) await advance();
+    expect(await screen.findByText(/Has acertado/)).toHaveTextContent('Has acertado 7 de 7');
+  });
+
+  it.each([
+    ['test de opciones', StudyQuiz, 'Pregunta 6 de 7'],
+    ['test por bloques', StudyChunkedQuiz, 'Pregunta 6 de 7'],
+  ])(
+    '%s: a chunk that fails is said and retried without losing the progress',
+    async (_name, Page, place) => {
+      let down = true;
+      serve(many(7), () => down);
+      openPage(<Page />);
+      for (let i = 0; i < 5; i++) await advance();
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'No se han podido cargar más tarjetas',
+      );
+      expect(screen.getByLabelText(place)).toBeTruthy();
+      down = false;
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+      await optionButtons();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(document.querySelector('.quiz-question')).toHaveFocus();
+      for (let i = 0; i < 2; i++) await advance();
+      expect(await screen.findByText(/Has acertado|Aciertos en este bloque/)).toHaveTextContent(
+        '7 de 7',
+      );
+    },
+  );
 });

@@ -3,6 +3,8 @@ import { purgeReviewsExcept } from './reviewOutbox';
 
 /** Caché del service worker con respuestas de la API (ver public/sw.js). */
 export const API_CACHE_NAME = 'api-cache';
+/** Los tramos de notas que siguen al primero, aparte: un mazo enorme no echa a los demás mazos. */
+export const STUDY_CACHE_NAME = 'api-cache-tramos';
 
 /** Última cuenta que usó este navegador: si cambia, la caché sin conexión ya no es suya. */
 const LAST_ACCOUNT_KEY = 'loopdeck_last_sub';
@@ -19,16 +21,27 @@ const NOTES = /^\/api\/decks\/[^/]+\/notes$/;
 const NOTE_PAGES = /^\/api\/decks\/[^/]+\/notes\/page$/;
 const NOTE_TAGS = /^\/api\/decks\/[^/]+\/notes\/tags$/;
 const CARD_STATES = /^\/api\/decks\/[^/]+\/card-states$/;
-const OFFLINE_API_PATHS = [DECKS, STATS, NOTES, NOTE_PAGES, NOTE_TAGS, CARD_STATES];
+const STUDY_NOTES = /^\/api\/decks\/[^/]+\/study-notes$/;
+const OFFLINE_API_PATHS = [DECKS, STATS, NOTES, NOTE_PAGES, NOTE_TAGS, CARD_STATES, STUDY_NOTES];
 
 /** Escrituras que dejan antigua parte de lo guardado: un repaso no toca el contenido de las notas. */
 const REVIEW_WRITE = /^\/api\/cards\/[^/]+\/(?:review|restore)$/;
 const CONTENT_WRITE =
   /^\/api\/(?:decks(?:\/[^/]+(?:\/import)?)?|notes(?:\/[^/]+)?|templates\/import)$/;
 
-/** Dice si el service worker puede guardar la respuesta de esta ruta de la API. */
-export function isOfflineCacheable(pathname: string): boolean {
-  return OFFLINE_API_PATHS.some((pattern) => pattern.test(pathname));
+/**
+ * En qué caché guarda el service worker la respuesta de esta dirección; nulo si no se guarda. Los
+ * tramos barajados (`seed`) no se guardan: cada test trae otra semilla, no se volverían a pedir nunca.
+ * Sin conexión, el test baraja los tramos sin semilla (ver useStudyNotes).
+ */
+export function offlineCacheFor({
+  pathname,
+  searchParams,
+}: Pick<URL, 'pathname' | 'searchParams'>): string | null {
+  if (!OFFLINE_API_PATHS.some((pattern) => pattern.test(pathname))) return null;
+  if (!STUDY_NOTES.test(pathname)) return API_CACHE_NAME;
+  if (searchParams.has('seed')) return null;
+  return Number(searchParams.get('offset') ?? 0) === 0 ? API_CACHE_NAME : STUDY_CACHE_NAME;
 }
 
 /** Rutas guardadas que dejan de valer cuando se escribe en `pathname`; vacío si no afecta a ninguna. */
@@ -41,7 +54,7 @@ export function outdatedByWrite(pathname: string): RegExp[] {
 export async function clearOfflineApiCache(): Promise<void> {
   if (typeof caches === 'undefined') return;
   try {
-    await caches.delete(API_CACHE_NAME);
+    await Promise.all([caches.delete(API_CACHE_NAME), caches.delete(STUDY_CACHE_NAME)]);
   } catch {
     // Sin acceso a CacheStorage (modo privado, permisos): no hay nada que borrar.
   }
