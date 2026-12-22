@@ -74,7 +74,7 @@ class AccountAccessIntegrationTest {
         auth.changePassword(userId, OLD, "clave-del-intruso", true);
         auth.logoutAll(userId, true);
         resets.confirm(link, NEW);
-        assertEquals(email, auth.login(new AuthService.LoginRequest(email, NEW)).user().email());
+        assertEquals(email, auth.login(new AuthService.LoginRequest(email, NEW), "ip").user().email());
     }
 
     @Test void linkingGoogleAlsoAnnulsPendingPasskeys() {
@@ -84,7 +84,7 @@ class AccountAccessIntegrationTest {
     }
 
     @Test void aLoginCheckedWithTheOldPasswordDoesNotOutliveTheChange() throws Exception {
-        assertLosesTheRace(IllegalArgumentException.class, () -> auth.login(new AuthService.LoginRequest(email, OLD)));
+        assertLosesTheRace(IllegalArgumentException.class, () -> auth.login(new AuthService.LoginRequest(email, OLD), "ip"));
         assertEquals(0, count("refresh_tokens"));
     }
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SelectMenu } from './select-menu';
 
@@ -11,9 +11,38 @@ const options = [
 describe('with the Popover API', () => {
   it('renders the custom menu', () => {
     render(<SelectMenu value="a" onChange={() => {}} options={options} aria-label="Orden" />);
-    expect(screen.getByRole('button', { name: 'Orden' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Orden: Primero' })).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.getByRole('menuitemradio', { name: 'Segundo', hidden: true })).toBeTruthy();
+  });
+
+  it('closes with the back gesture, and applies the choice once its history entry is gone', async () => {
+    const depth = () => (window.history.state as { layer?: number } | null)?.layer ?? 0;
+    const toggle = (menu: HTMLElement, newState: string) =>
+      act(() => void menu.dispatchEvent(Object.assign(new Event('toggle'), { newState })));
+    const seen: number[] = [];
+    const onChange = vi.fn(() => void seen.push(depth()));
+    render(<SelectMenu value="a" onChange={onChange} options={options} aria-label="Orden" />);
+    const menu = screen.getByRole('menu', { hidden: true });
+    const hide = vi.fn(() => toggle(menu, 'closed'));
+    menu.hidePopover = hide;
+
+    toggle(menu, 'open');
+    await waitFor(() => expect(depth()).toBe(1));
+    expect(screen.getByRole('button', { name: 'Orden: Primero' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    act(() => window.history.back());
+    await waitFor(() => expect(hide).toHaveBeenCalledTimes(1));
+    expect(depth()).toBe(0);
+    expect(onChange).not.toHaveBeenCalled();
+
+    toggle(menu, 'open');
+    await waitFor(() => expect(depth()).toBe(1));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Segundo', hidden: true }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('b'));
+    expect(seen).toEqual([0]);
   });
 });
 

@@ -72,6 +72,10 @@ export const decksApi = {
 };
 
 export const accountApi = {
+  /** Zona horaria de la cuenta: con ella decide el servidor cuándo empieza el día de estudio. */
+  setTimeZone: async (timeZone: string): Promise<void> => {
+    await api.put('/users/me/time-zone', { timeZone });
+  },
   /** Todos los datos de la cuenta en JSON, listos para descargar. */
   exportData: async (): Promise<Blob> => {
     const res = await api.get('/users/me/export', {
@@ -253,6 +257,9 @@ export const templatesApi = {
   },
 };
 
+/** Lo que admite el servidor en una denuncia; el motivo lo limita su campo (AiReportDialog). */
+const MAX_REPORTED_MESSAGE = 8000;
+
 export const aiApi = {
   // Con el cliente común: renueva la sesión caducada y no espera más de 20 s.
   definition: async (word: string): Promise<AiDefinitionResponse> => {
@@ -265,6 +272,13 @@ export const aiApi = {
       signal,
     });
     return res.data;
+  },
+  /** Avisa de una respuesta de la IA ofensiva, falsa o peligrosa. */
+  report: async (message: string, reason?: string): Promise<void> => {
+    await api.post('/ai/reports', {
+      message: message.slice(0, MAX_REPORTED_MESSAGE),
+      reason: reason?.trim() || undefined,
+    });
   },
   massDefine: async (words: string): Promise<unknown> => {
     const res = await api.post('/ai/mass-define', { words } as AiMassDefinePayload, {

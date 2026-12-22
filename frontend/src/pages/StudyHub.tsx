@@ -20,6 +20,7 @@ import {
 import { useDecks, useDeckStats } from '../hooks/useDecks';
 import { useReturnTo } from '../hooks/useReturnTo';
 import { errorMessage } from '../lib/errorMessage';
+import { useUnsavedWork } from '../lib/reloadGuard';
 
 /** «1 tarjeta», «1.200 tarjetas». */
 const countOf = (count: number, noun: string) =>
@@ -53,6 +54,7 @@ function StudyHub() {
 
   const [showDocModal, setShowDocModal] = useState<boolean>(false);
   const [uploadingDoc, setUploadingDoc] = useState<boolean>(false);
+  useUnsavedWork(uploadingDoc);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const stats = !errorStats ? allStats[deckId || ''] : undefined;

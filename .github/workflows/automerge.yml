@@ -9,7 +9,7 @@ name: Auto-merge de PRs propios
 # Además de lo que exija la regla de main, aquí se pide siempre que `ci-ok` haya aprobado ese commit.
 #
 # Lo que fusiona el GITHUB_TOKEN no dispara eventos (ni el push a main ni el borrado automático de
-# la rama), así que este mismo job borra la rama y lanza la CI de main.
+# la rama), así que este mismo job borra la rama y lanza la CI y el análisis de seguridad de main.
 on:
   workflow_run:
     workflows: [CI/CD Pipeline, CodeQL]
@@ -74,3 +74,4 @@ jobs:
           esac
           gh pr merge "$pr" --squash --delete-branch --match-head-commit "$SHA"
           gh workflow run build.yml --ref main
+          gh workflow run codeql.yml --ref main

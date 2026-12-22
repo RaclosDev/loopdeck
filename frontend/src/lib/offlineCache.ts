@@ -50,8 +50,12 @@ export function outdatedByWrite(pathname: string): RegExp[] {
   return CONTENT_WRITE.test(pathname) ? OFFLINE_API_PATHS : [];
 }
 
+/** Mensaje al service worker: lo que aún esté en camino es de la sesión que se cierra y no se guarda. */
+export const FORGET_API = 'FORGET_API';
+
 /** Borra las respuestas de la API guardadas para usar sin conexión. Nunca falla. */
 export async function clearOfflineApiCache(): Promise<void> {
+  navigator.serviceWorker?.controller?.postMessage({ type: FORGET_API });
   if (typeof caches === 'undefined') return;
   try {
     await Promise.all([caches.delete(API_CACHE_NAME), caches.delete(STUDY_CACHE_NAME)]);

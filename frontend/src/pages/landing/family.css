@@ -740,6 +740,17 @@ section[id] {
   line-height: 1.4;
   color: var(--fam-danger, #b91c1c);
 }
+.fam-access .fam-access__offer {
+  display: grid;
+  gap: 10px;
+  outline: none;
+}
+.fam-access .fam-access__offer p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--fam-ink);
+}
 .fam-access .fam-access__legal {
   margin: 4px 0 0;
   font-size: 13px;

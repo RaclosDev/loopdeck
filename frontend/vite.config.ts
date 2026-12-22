@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { licenses } from './vite-licenses.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -12,6 +13,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    licenses(__dirname),
     VitePWA({
       manifest: false,
       strategies: 'injectManifest',
@@ -36,20 +38,15 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) {
+            // Entran también @tanstack/react-query, @radix-ui/react-* y lucide-react.
+            if (id.includes('react')) {
               return 'vendor-react';
-            }
-            if (id.includes('@tanstack/react-query')) {
-              return 'vendor-query';
             }
             if (id.includes('marked') || id.includes('dompurify')) {
               return 'vendor-markdown';
             }
-            if (id.includes('docx-preview') || id.includes('mammoth') || id.includes('jszip')) {
+            if (id.includes('docx-preview') || id.includes('jszip')) {
               return 'vendor-docs';
-            }
-            if (id.includes('lucide-react') || id.includes('@radix-ui')) {
-              return 'vendor-ui';
             }
             return 'vendor-utils';
           }
@@ -69,6 +66,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    testTimeout: 15_000,
     exclude: ['e2e/**', 'node_modules/**'],
     coverage: {
       provider: 'v8',

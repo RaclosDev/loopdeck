@@ -1,21 +1,10 @@
 package com.loopdeck.service;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.time.ZoneId;
 
-/** {@link StudyDay} en la zona horaria configurada ({@code loopdeck.study.zone}). */
-@Component
-public class StudyCalendar {
-    static final String DEFAULT_ZONE = "Europe/Madrid";
-
-    private final ZoneId zone;
-
-    public StudyCalendar(@Value("${loopdeck.study.zone:" + DEFAULT_ZONE + "}") String zone) {
-        this.zone = ZoneId.of(zone);
-    }
+/** {@link StudyDay} en una zona horaria: la de quien estudia ({@link StudyCalendars}). */
+public record StudyCalendar(ZoneId zone) {
 
     Instant dayStart(Instant now) { return StudyDay.startOf(now, zone); }
 

@@ -49,21 +49,6 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_USER: loopdeck
-          POSTGRES_PASSWORD: loopdeck_test_password
-          POSTGRES_DB: loopdeck_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -74,13 +59,11 @@ jobs:
           distribution: "temurin"
           cache: maven
 
+      # Los tests levantan su propio PostgreSQL con Testcontainers.
       - name: Build and Test Backend
         working-directory: ./backend
         run: ./mvnw -DargLine=-Dapi.version=1.44 clean verify
         env:
-          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/loopdeck_test
-          SPRING_DATASOURCE_USERNAME: loopdeck
-          SPRING_DATASOURCE_PASSWORD: loopdeck_test_password
           JWT_SECRET: test_secret_key_that_is_at_least_32_bytes_long
 
   frontend-build-test:

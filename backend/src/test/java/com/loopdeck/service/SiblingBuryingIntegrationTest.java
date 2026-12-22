@@ -29,6 +29,7 @@ class SiblingBuryingIntegrationTest {
     @Autowired DeckService decks;
     @Autowired CardRepository cardRepository;
     @Autowired SiblingBurying burying;
+    @Autowired StudyCalendars calendars;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     String owner, deckId, noteId;
@@ -70,26 +71,34 @@ class SiblingBuryingIntegrationTest {
         assertTrue(buried(sibling));
 
         // Durante el mismo día de estudio no vuelve; al empezar el siguiente, sí.
-        assertEquals(0, burying.unburyForNewStudyDay(Instant.now()));
+        burying.catchUp(owner, Instant.now());
         assertTrue(buried(sibling));
-        assertEquals(1, burying.unburyForNewStudyDay(Instant.now().plus(1, ChronoUnit.DAYS)));
+        burying.catchUp(owner, Instant.now().plus(1, ChronoUnit.DAYS));
         assertFalse(buried(sibling));
         assertEquals(1, queue("new_first").size());
     }
 
-    @Test void theFirstRequestOfTheDayReturnsThemWhenTheNightlyTaskDidNotRun() {
-        var both = cardRepository.findByNoteId(noteId);
-        study.review(owner, both.get(0).getId(), 3, 100, UUID.randomUUID().toString());
-        jdbc.update("UPDATE cards SET buried_at = buried_at - interval '3 days' WHERE deck_id = ? AND buried", deckId);
-        SiblingBurying afterRestart = new SiblingBurying(cardRepository, "Europe/Madrid");
-        Instant now = Instant.now();
+    @Test void eachAccountGetsItsOwnBackOnceADayAndNobodyElses() {
+        String other = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO users(id,email,name) VALUES (?,?,?)", other, other + "@example.invalid", "Otra");
+        try {
+            var both = cardRepository.findByNoteId(noteId);
+            study.review(owner, both.get(0).getId(), 3, 100, UUID.randomUUID().toString());
+            jdbc.update("UPDATE cards SET buried_at = buried_at - interval '3 days' WHERE deck_id = ? AND buried", deckId);
+            SiblingBurying afterRestart = new SiblingBurying(cardRepository, calendars);
+            Instant now = Instant.now();
+            var transaction = new TransactionTemplate(transactions);
 
-        assertTrue(afterRestart.needsCatchUp(now));
-        new TransactionTemplate(transactions).executeWithoutResult(status -> afterRestart.catchUp(now));
+            assertTrue(afterRestart.needsCatchUp(owner, now));
+            transaction.executeWithoutResult(status -> afterRestart.catchUp(other, now));
+            assertTrue(buried(both.get(1).getId()));
+            assertTrue(afterRestart.needsCatchUp(owner, now));
+            transaction.executeWithoutResult(status -> afterRestart.catchUp(owner, now));
 
-        assertFalse(buried(both.get(1).getId()));
-        assertFalse(afterRestart.needsCatchUp(now));
-        assertTrue(afterRestart.needsCatchUp(now.plus(1, ChronoUnit.DAYS)));
+            assertFalse(buried(both.get(1).getId()));
+            assertFalse(afterRestart.needsCatchUp(owner, now));
+            assertTrue(afterRestart.needsCatchUp(owner, now.plus(1, ChronoUnit.DAYS)));
+        } finally { jdbc.update("DELETE FROM users WHERE id = ?", other); }
     }
 
     @Test void suspendedAndLearningSiblingsAreNeverBuried() {

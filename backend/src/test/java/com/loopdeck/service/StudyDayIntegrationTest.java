@@ -30,7 +30,7 @@ class StudyDayIntegrationTest {
     @Autowired DeckService decks;
     @Autowired StudyPreparationService preparation;
     @Autowired StudyReviewService study;
-    @Autowired StudyCalendar calendar;
+    @Autowired StudyCalendars calendars;
     @Autowired CardRepository cardRepository;
     @Autowired ReviewRepository reviews;
     @Autowired JdbcTemplate jdbc;
@@ -54,7 +54,7 @@ class StudyDayIntegrationTest {
     static String key() { return UUID.randomUUID().toString(); }
 
     @Test void whatIsDueLaterTodayIsOfferedSinceTheMorningInEveryQueueAndCount() {
-        Instant dayEnd = calendar.dayEnd(Instant.now());
+        Instant dayEnd = calendars.of(owner).dayEnd(Instant.now());
         Card laterToday = card("basic"), tomorrow = card("basic");
         schedule(laterToday, "review", dayEnd.minusMillis(1), 3);
         schedule(tomorrow, "review", dayEnd, 3);
@@ -72,7 +72,7 @@ class StudyDayIntegrationTest {
 
     @Test void learningCardsAndPostponementsUnderADayStillWaitForTheirMinute() {
         // Dentro de un rato, pero siempre antes de que acabe el día de estudio.
-        Instant dayEnd = calendar.dayEnd(Instant.now());
+        Instant dayEnd = calendars.of(owner).dayEnd(Instant.now());
         Instant soon = Instant.now().plusSeconds(20).isBefore(dayEnd) ? Instant.now().plusSeconds(20) : dayEnd.minusMillis(1);
         schedule(card("basic"), "learning", soon, 0.007);
         schedule(card("basic"), "relearning", soon, 0.007);
@@ -93,7 +93,7 @@ class StudyDayIntegrationTest {
         var result = study.review(owner, card.getId(), 4, 100, id, null, 0, answered);
 
         assertEquals(answered, reviews.findById(id).orElseThrow().getReviewedAt());
-        assertEquals(calendar.plusDays(answered, Math.round(result.card().getIntervalDays())), result.card().getDue());
+        assertEquals(calendars.of(owner).plusDays(answered, Math.round(result.card().getIntervalDays())), result.card().getDue());
         assertEquals(4, result.intervals().size());
         assertEquals(result.intervals(), study.review(owner, card.getId(), 4, 100, id, null, 0, answered).intervals());
     }

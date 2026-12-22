@@ -46,6 +46,10 @@ describe('requestReload', () => {
     requestReload(reload);
     vi.advanceTimersByTime(10_000);
     expect(reload).not.toHaveBeenCalled();
+    // También con solo una imagen.
+    editor.innerHTML = '<img src="/a.png">';
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
     editor.textContent = '';
     vi.advanceTimersByTime(5_000);
     expect(reload).toHaveBeenCalledTimes(1);

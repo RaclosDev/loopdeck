@@ -71,6 +71,16 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    public record TimeZoneBody(@NotBlank @Size(max = 64) String timeZone) {
+    }
+
+    /** Zona horaria del dispositivo (nombre IANA, como {@code America/Mexico_City}): el día de estudio empieza a sus 4:00. */
+    @PutMapping("/me/time-zone")
+    public ResponseEntity<Void> setTimeZone(Authentication auth, @Valid @RequestBody TimeZoneBody body) {
+        accountService.setTimeZone(auth.getName(), body.timeZone());
+        return ResponseEntity.noContent().build();
+    }
+
     public record ChangePasswordBody(
             @NotBlank @Size(max = 100) String currentPassword,
             @NotBlank @Size(min = 6) @NewPassword String newPassword,

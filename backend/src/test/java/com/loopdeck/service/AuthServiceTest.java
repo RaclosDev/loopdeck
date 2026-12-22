@@ -122,7 +122,7 @@ class AuthServiceTest {
         when(users.findByEmail("a@example.com")).thenReturn(Optional.of(googleOnly));
 
         assertThrows(IllegalArgumentException.class,
-            () -> service.login(new AuthService.LoginRequest("a@example.com", "cualquiera")));
+            () -> service.login(new AuthService.LoginRequest("a@example.com", "cualquiera"), "ip"));
         verify(encoder, never()).matches(any(), any());
     }
 
@@ -136,15 +136,15 @@ class AuthServiceTest {
 
         for (int i = 0; i < 10; i++) {
             assertThrows(IllegalArgumentException.class,
-                () -> service.login(new AuthService.LoginRequest("Victima@example.com", "mala")));
+                () -> service.login(new AuthService.LoginRequest("Victima@example.com", "mala"), "ip"));
         }
         // Con el límite alcanzado ni siquiera la contraseña correcta pasa, y no se llega a comprobarla.
         assertThrows(TooManyRequestsException.class,
-            () -> service.login(new AuthService.LoginRequest("victima@example.com", "buena")));
+            () -> service.login(new AuthService.LoginRequest("victima@example.com", "buena"), "ip"));
         // Otra cuenta no se ve afectada.
         when(users.findByEmail("otra@example.com")).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
-            () -> service.login(new AuthService.LoginRequest("otra@example.com", "x")));
+            () -> service.login(new AuthService.LoginRequest("otra@example.com", "x"), "ip"));
     }
 
     @Test
@@ -158,9 +158,9 @@ class AuthServiceTest {
         for (int round = 0; round < 3; round++) {
             for (int i = 0; i < 9; i++) {
                 assertThrows(IllegalArgumentException.class,
-                    () -> service.login(new AuthService.LoginRequest("victima@example.com", "mala")));
+                    () -> service.login(new AuthService.LoginRequest("victima@example.com", "mala"), "ip"));
             }
-            assertEquals("jwt", service.login(new AuthService.LoginRequest("victima@example.com", "buena")).token());
+            assertEquals("jwt", service.login(new AuthService.LoginRequest("victima@example.com", "buena"), "ip").token());
         }
     }
 
@@ -286,11 +286,11 @@ class AuthServiceTest {
     @Test
     void aLoginWithoutAccountDoesTheSameHashingWorkAsOneWithAWrongPassword() {
         when(users.findByEmail(any())).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.login(new AuthService.LoginRequest("nadie@example.com", "x".repeat(200))));
+        assertThrows(IllegalArgumentException.class, () -> service.login(new AuthService.LoginRequest("nadie@example.com", "x".repeat(200)), "ip"));
         verify(encoder).encode(any());
 
         when(users.findByEmail("victima@example.com")).thenReturn(Optional.of(passwordUser()));
-        assertThrows(IllegalArgumentException.class, () -> service.login(new AuthService.LoginRequest("victima@example.com", "mala")));
+        assertThrows(IllegalArgumentException.class, () -> service.login(new AuthService.LoginRequest("victima@example.com", "mala"), "ip"));
         verify(encoder).matches("mala", "hash-del-atacante");
         verify(encoder, org.mockito.Mockito.times(1)).encode(any());
     }

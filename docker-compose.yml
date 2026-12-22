@@ -47,6 +47,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-LoopDeck <no-reply@raclos.es>}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
+      DB_SIZE_ALERT_MB: ${DB_SIZE_ALERT_MB:-400}
       AI_DAILY_BUDGET: ${AI_DAILY_BUDGET:-2000}
       AI_DAILY_BUDGET_PER_USER: ${AI_DAILY_BUDGET_PER_USER:-500}
       STUDY_ZONE: ${STUDY_ZONE:-Europe/Madrid}
@@ -58,8 +59,6 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api}
     container_name: loopdeck-web
     restart: unless-stopped
     depends_on:

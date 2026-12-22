@@ -9,6 +9,7 @@ import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
 import {
   API_CACHE_NAME,
+  FORGET_API,
   STUDY_CACHE_NAME,
   offlineCacheFor,
   outdatedByWrite,
@@ -37,7 +38,7 @@ registerRoute(
   }),
 );
 
-/** Sube con cada escritura: lo que se pidió antes de ella ya no se puede guardar. */
+/** Sube con cada escritura y al cerrar la sesión: lo que se pidió antes ya no se puede guardar. */
 let writes = 0;
 
 const onlyIfNothingWasWritten = {
@@ -176,6 +177,12 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();
+  if (event.data?.type === FORGET_API) {
+    writes += 1;
+    event.waitUntil(
+      Promise.all([API_CACHE_NAME, STUDY_CACHE_NAME].map((name) => caches.delete(name))),
+    );
+  }
 });
 
 self.addEventListener('activate', (event) => {

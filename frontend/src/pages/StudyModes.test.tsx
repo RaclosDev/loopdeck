@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, CanceledError } from 'axios';
@@ -15,10 +15,12 @@ import type { Note } from '../types';
 vi.mock('../services/api', () => ({
   decksApi: { getAll: vi.fn() },
   notesApi: { getStudyChunk: vi.fn() },
-  aiApi: { chat: vi.fn() },
+  aiApi: { chat: vi.fn(), report: vi.fn() },
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
-vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { error: vi.fn() }) }));
+vi.mock('react-hot-toast', () => ({
+  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+}));
 
 const note = (id: string, noteType: string, fields: Record<string, string>): Note => ({
   id,
@@ -54,6 +56,13 @@ function open(page: React.ReactElement) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+async function ask(question: string) {
+  fireEvent.change(await screen.findByLabelText('Pregunta al tutor IA'), {
+    target: { value: question },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
 }
 
 beforeEach(() => {
@@ -265,5 +274,47 @@ describe('a deck that comes in chunks', () => {
     expect(screen.getAllByText(/^Frente \d+\.$/).map((item) => item.textContent)).toEqual(
       Array.from({ length: 120 }, (_, i) => `Frente ${i + 1}.`),
     );
+  });
+});
+
+describe('what comes from a card or from the AI is sanitized', () => {
+  const hostile = '<img src="/x.png" onerror="x()"><script>x()</script>';
+
+  it('explore', async () => {
+    inDeck([note('a', 'basic', { front: hostile, back: hostile })]);
+    const { container } = open(<StudyExplore />);
+    await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(2));
+    expect(container.querySelector('script, [onerror]')).toBeNull();
+  });
+
+  it('tutor', async () => {
+    inDeck([basic]);
+    vi.mocked(aiApi.chat).mockResolvedValue({ response: hostile });
+    const { container } = open(<StudyTutor />);
+    await ask('Hola');
+    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    expect(container.querySelector('script, [onerror]')).toBeNull();
+  });
+});
+
+describe('reporting an AI reply', () => {
+  it('sends that reply with the reason, only offers it on real replies and marks it as done', async () => {
+    inDeck([basic]);
+    vi.mocked(aiApi.chat).mockResolvedValue({ response: 'Una barbaridad' });
+    vi.mocked(aiApi.report).mockRejectedValueOnce(new AxiosError('boom')).mockResolvedValue();
+    open(<StudyTutor />);
+    await screen.findByLabelText('Pregunta al tutor IA');
+    // El saludo lo escribe la app, no la IA.
+    expect(screen.queryByRole('button', { name: 'Denunciar respuesta' })).toBeNull();
+    await ask('Hola');
+    fireEvent.click(await screen.findByRole('button', { name: 'Denunciar respuesta' }));
+    fireEvent.change(await screen.findByLabelText(/Qué le pasa/), { target: { value: 'Miente' } });
+    const send = screen.getByRole('button', { name: 'Denunciar' });
+    await act(async () => fireEvent.click(send));
+    // Si falla, el motivo sigue escrito.
+    expect(screen.getByLabelText(/Qué le pasa/)).toHaveValue('Miente');
+    await act(async () => fireEvent.click(send));
+    expect(aiApi.report).toHaveBeenLastCalledWith('Una barbaridad', 'Miente');
+    expect(await screen.findByRole('button', { name: 'Respuesta denunciada' })).toBeDisabled();
   });
 });

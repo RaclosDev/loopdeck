@@ -4,8 +4,8 @@ import RatingButtons from './RatingButtons';
 
 describe('RatingButtons Component', () => {
   const mockIntervals = {
-    1: '< 10m',
-    2: '1d',
+    1: '10m',
+    2: '3h',
     3: '3d',
     4: '7d',
   };
@@ -18,17 +18,17 @@ describe('RatingButtons Component', () => {
   it('renders correctly with given intervals', () => {
     render(<RatingButtons intervals={mockIntervals} onRate={() => {}} />);
 
-    expect(screen.getByText('< 10m')).toBeInTheDocument();
-    expect(screen.getByText('1d')).toBeInTheDocument();
-    expect(screen.getByText('3d')).toBeInTheDocument();
-    expect(screen.getByText('7d')).toBeInTheDocument();
+    expect(screen.getByText('10 min')).toBeInTheDocument();
+    expect(screen.getByText('3 h')).toBeInTheDocument();
+    expect(screen.getByText('3 d')).toBeInTheDocument();
+    expect(screen.getByText('7 d')).toBeInTheDocument();
   });
 
   it('calls onRate with correct rating when clicked', () => {
     const onRateMock = vi.fn();
     render(<RatingButtons intervals={mockIntervals} onRate={onRateMock} />);
 
-    const goodButton = screen.getByText('3d').closest('button');
+    const goodButton = screen.getByText('3 d').closest('button');
     fireEvent.click(goodButton!);
 
     expect(onRateMock).toHaveBeenCalledWith(3);
@@ -44,7 +44,9 @@ describe('RatingButtons Component', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Elegir cuándo repasar esta tarjeta' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Elegir otro momento para repasar esta tarjeta' }),
+    );
 
     expect(onCustomSchedule).toHaveBeenCalledOnce();
   });

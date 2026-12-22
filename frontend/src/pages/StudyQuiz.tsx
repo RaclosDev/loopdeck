@@ -69,7 +69,8 @@ function StudyQuiz() {
           </button>
         }
       >
-        Has acertado <strong>{score}</strong> de {total}
+        Has acertado <strong>{score}</strong> de{' '}
+        {Math.min(index + Number(selected !== null), total)}
       </QuizFinished>
     );
 
@@ -82,7 +83,11 @@ function StudyQuiz() {
         end={<StudyCount current={index + 1} total={total} label="Pregunta" />}
       />
       {question.waiting ? (
-        <StudyMore failed={study.moreFailed} onRetry={() => void study.loadMore()} />
+        <StudyMore
+          failed={study.moreFailed}
+          onRetry={() => void study.loadMore()}
+          onFinish={index > 0 ? () => setIsFinished(true) : undefined}
+        />
       ) : (
         <QuizQuestion
           note={notes[index]}

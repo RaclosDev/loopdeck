@@ -7,7 +7,7 @@ type Plugin = {
 };
 type Entry = {
   matcher: (context: object) => boolean;
-  handler: Handler & { plugins?: Plugin[]; cacheName?: string };
+  handler: Handler & { plugins?: Plugin[]; cacheName?: string; networkTimeoutSeconds?: number };
   method?: string;
 };
 const routes: Entry[] = [];
@@ -191,6 +191,22 @@ describe('nothing old is taken as good after writing', () => {
     const response = new Response('[]');
     expect(await plugin.cacheWillUpdate({ response, state: before })).toBeNull();
     expect(await plugin.cacheWillUpdate({ response, state: after })).toBe(response);
+  });
+
+  it('keeps nothing of a session that is being closed, not even what was on its way', async () => {
+    await fill();
+    const plugin = route('/api/decks')!.handler.plugins![0];
+    const state = {};
+    await plugin.handlerWillStart({ state });
+    await fire('message', { type: 'FORGET_API' });
+    expect(saved()).toEqual([]);
+    expect(await plugin.cacheWillUpdate({ response: new Response('[]'), state })).toBeNull();
+  });
+
+  it('on a stuck network, uses the copy after a few seconds', () => {
+    const seconds = route('/api/decks')!.handler.networkTimeoutSeconds;
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(10);
   });
 
   it('stays out of other writes: session, AI and documents', () => {

@@ -5,6 +5,10 @@ spring:
       max-request-size: 16MB
   application:
     name: LoopDeck
+  # La app está solo en español: es el idioma que declaran las páginas, no el del sistema del servidor.
+  web:
+    locale: es
+    locale-resolver: fixed
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
@@ -18,6 +22,8 @@ spring:
       # cierra las ociosas al minuto en vez de mantener 10 abiertas todo el día.
       minimum-idle: ${DB_POOL_MIN_IDLE:0}
       idle-timeout: 60000
+      # Con la base caída, cada petición falla a los 10 s y no a los 30: la app reintenta. Neon despierta en menos.
+      connection-timeout: 10000
       # Toda sesión en UTC, como escribe Hibernate, sea cual sea la hora del servidor (en Docker, Madrid).
       connection-init-sql: SET TIME ZONE 'UTC'
       data-source-properties:
@@ -76,6 +82,8 @@ app:
 # Dirección que recibe un aviso cuando se acumulan fallos del servidor o de la IA. Vacía, no se avisa.
 alert:
   email: ${ALERT_EMAIL:}
+  # Tamaño de la base de datos en MB desde el que se avisa también. 0, no se avisa.
+  database-mb: ${DB_SIZE_ALERT_MB:400}
 
 # Gasto diario de IA, en unidades (definición 1, tutor 2, lista de términos 8): en total y por cuenta.
 ai:

@@ -75,6 +75,18 @@ class UserControllerTest {
     }
 
     @Test
+    void theTimeZoneIsSavedOnTheTokensAccount() throws Exception {
+        mockMvc.perform(put("/api/users/me/time-zone").principal(user()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"timeZone\":\"America/Mexico_City\"}")).andExpect(status().isNoContent());
+        verify(accountService).setTimeZone("u1", "America/Mexico_City");
+
+        for (String body : new String[]{"{}", "{\"timeZone\":\" \"}", "{\"timeZone\":\"" + "x".repeat(65) + "\"}"}) {
+            mockMvc.perform(put("/api/users/me/time-zone").principal(user()).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void logoutEverywhereRevokesEveryTokenAndClearsTheCookie() throws Exception {
         mockMvc.perform(delete("/api/users/me/sessions").principal(user()))
                 .andExpect(status().isNoContent())

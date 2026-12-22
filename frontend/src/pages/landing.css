@@ -108,7 +108,8 @@ html body:has(.ld-page) {
   position: relative;
   overflow: hidden;
   width: var(--screen-w);
-  aspect-ratio: 402 / 874;
+  /* La captura mide 390 x 780: con otra proporción se le cortarían los lados, y la primera letra de los títulos. */
+  aspect-ratio: 390 / 780;
   border-radius: calc(var(--screen-w) * 55 / 402);
   background: var(--ld-sheet);
 }
@@ -140,6 +141,9 @@ html body:has(.ld-page) {
   .ld-live__phone {
     --screen-w: 66.6mm;
     --bezel: 2.45mm;
+  }
+  .ld-live__screen {
+    aspect-ratio: 402 / 874;
   }
 }
 

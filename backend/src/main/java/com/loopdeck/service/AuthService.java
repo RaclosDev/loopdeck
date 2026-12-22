@@ -114,9 +114,10 @@ public class AuthService {
         return new AuthResponse(generateToken(user), refreshTokenService.createRefreshToken(user.getId()).getPlainToken(), userMapper.toDto(user));
     }
 
-    public AuthResponse login(LoginRequest req) {
+    /** {@code visitor} identifica a quien prueba, para que sus fallos no bloqueen al dueño de la cuenta. */
+    public AuthResponse login(LoginRequest req, String visitor) {
         String email = Emails.normalize(req.email());
-        loginThrottle.check(email);
+        loginThrottle.attempt(email, visitor);
         User user = userRepository.findByEmail(email).orElse(null);
 
         if (user == null || user.getPasswordHash() == null) {
@@ -126,7 +127,6 @@ public class AuthService {
         // Una cuenta sin contraseña (solo Google o clave de acceso) no admite este inicio de sesión.
         if (user == null || user.getPasswordHash() == null
                 || !passwordEncoder.matches(req.password(), user.getPasswordHash())) {
-            loginThrottle.recordFailure(email);
             throw new IllegalArgumentException("Invalid credentials");
         }
         String checkedHash = user.getPasswordHash();
@@ -139,7 +139,7 @@ public class AuthService {
                     .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
             return issueSession(current);
         });
-        loginThrottle.reset(email);
+        loginThrottle.succeeded(email, visitor);
         return session;
     }
 
@@ -218,7 +218,7 @@ public class AuthService {
      */
     public void confirmIdentity(String userId, String password, String googleCredential) {
         String key = "reauth:" + userId;
-        loginThrottle.check(key);
+        loginThrottle.attempt(key, "");
         User user = userRepository.findById(userId).orElse(null);
         boolean confirmed = false;
         if (user != null && user.getPasswordHash() != null) {
@@ -232,10 +232,9 @@ public class AuthService {
             }
         }
         if (!confirmed) {
-            loginThrottle.recordFailure(key);
             throw new ReauthenticationException("Confirma tu identidad para continuar");
         }
-        loginThrottle.reset(key);
+        loginThrottle.succeeded(key, "");
     }
 
     /**
@@ -246,17 +245,16 @@ public class AuthService {
     @Transactional
     public AuthResponse changePassword(String userId, String currentPassword, String newPassword, boolean removePasskeys) {
         String key = "reauth:" + userId;
-        loginThrottle.check(key);
+        loginThrottle.attempt(key, "");
         refreshTokenService.lockAccount(userId);
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (user.getPasswordHash() == null) {
             throw new ConflictException("Tu cuenta entra con Google y no tiene contraseña que cambiar");
         }
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            loginThrottle.recordFailure(key);
             throw new ReauthenticationException("La contraseña actual no es correcta");
         }
-        loginThrottle.reset(key);
+        loginThrottle.succeeded(key, "");
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         revokeAccess(userId, removePasskeys);

@@ -23,13 +23,13 @@ public class DeckController {
     public record DocumentInfo(boolean hasDocument) {}
 
     public record CreateBody(
-        @NotBlank @jakarta.validation.constraints.Size(max = 255) String name,
+        @NotBlank @jakarta.validation.constraints.Size(max = 255, message = "El nombre es demasiado largo: como máximo 255 caracteres") String name,
         String description,
         String parentId
     ) {}
 
     public record UpdateBody(
-        @NotBlank @jakarta.validation.constraints.Size(max = 255) String name,
+        @NotBlank @jakarta.validation.constraints.Size(max = 255, message = "El nombre es demasiado largo: como máximo 255 caracteres") String name,
         String description
     ) {}
 

@@ -1,5 +1,6 @@
 package com.loopdeck.exception;
 
+import jakarta.validation.ConstraintViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -17,9 +18,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        // Solo el límite de la contraseña trae un mensaje para enseñar; los demás son los de la librería, en inglés.
+        // Los mensajes escritos en la propia validación se enseñan; los de la librería son una clave entre llaves.
         String message = ex.getBindingResult().getFieldErrors().stream()
-            .filter(error -> "NewPassword".equals(error.getCode()))
+            .filter(error -> error.contains(ConstraintViolation.class)
+                && !error.unwrap(ConstraintViolation.class).getMessageTemplate().startsWith("{"))
             .map(org.springframework.validation.FieldError::getDefaultMessage)
             .findFirst().orElse("Revisa los campos de la solicitud");
         return buildErrorResponse(message, HttpStatus.BAD_REQUEST);
@@ -51,6 +53,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleInvalidInputException(InvalidInputException ex) {
         log.warn("Invalid input: {}", ex.getMessage());
         return buildErrorResponse("La solicitud contiene datos no válidos", HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(MissingContentException.class)
+    public ResponseEntity<?> handleMissingContent(MissingContentException ex) {
+        return buildErrorResponse(ex.getMessage(), HttpStatus.NOT_FOUND);
     }
 
     @ExceptionHandler(RejectedInputException.class)
@@ -143,6 +150,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<?> handleDataConflict(org.springframework.dao.DataIntegrityViolationException ex) {
+        // Clase 22 de SQL: el dato en sí no vale, como un carácter nulo (U+0000), que PostgreSQL no guarda en un texto.
+        if (ex.getMostSpecificCause() instanceof java.sql.SQLException sql && sql.getSQLState() != null && sql.getSQLState().startsWith("22")) {
+            return buildErrorResponse("La solicitud contiene datos no válidos", HttpStatus.BAD_REQUEST);
+        }
         return buildErrorResponse("La operación entra en conflicto con los datos actuales", HttpStatus.CONFLICT);
     }
 
@@ -162,6 +173,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGlobalException(Exception ex) {
+        // Quien pidió esto ha cerrado la conexión: no es un fallo del servidor y no queda a quién responder.
+        if (org.springframework.web.util.DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+            log.debug("El cliente ha cortado la conexión");
+            return null;
+        }
         log.error("Unhandled exception occurred", ex);
         return buildErrorResponse("Internal server error", HttpStatus.INTERNAL_SERVER_ERROR);
     }

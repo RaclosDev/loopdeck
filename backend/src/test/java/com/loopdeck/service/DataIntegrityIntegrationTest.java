@@ -26,6 +26,7 @@ class DataIntegrityIntegrationTest {
     @Autowired NoteQueryService queries;
     @Autowired TemplateService templates;
     @Autowired StudyPreparationService preparation;
+    @Autowired StudyCalendars calendars;
     @Autowired javax.sql.DataSource dataSource;
     @Autowired AccountService accounts;
     @Autowired RefreshTokenRepository refreshTokens;
@@ -68,7 +69,10 @@ class DataIntegrityIntegrationTest {
             if (order.equals("new_first")) assertTrue(result.get(first.getId()).batch().items().stream().allMatch(pair -> pair.card().getState().equals("new")));
             if (order.equals("review_first")) assertEquals("review", result.get(first.getId()).batch().items().get(0).card().getState());
             assertTrue(result.get(first.getId()).validForMs() > 0 && result.get(first.getId()).validForMs() <= 20_000);
-            assertEquals(60_000, result.get(second.getId()).validForMs());
+            // Un minuto, o lo que falte para las 4:00, cuando empieza otro día de estudio.
+            long untilNextDay = java.time.Duration.between(Instant.now(), calendars.of(owner).dayEnd(Instant.now())).toMillis();
+            long valid = result.get(second.getId()).validForMs();
+            assertTrue(valid == 60_000 || valid > 0 && valid < 60_000 && untilNextDay < 60_000, valid + " ms");
         }
         assertThrows(com.loopdeck.exception.InvalidInputException.class, () -> preparation.prepare(owner, List.of(first.getId(), foreign.getId()), "new_first"));
         assertThrows(com.loopdeck.exception.InvalidInputException.class, () -> preparation.prepare(owner, Collections.nCopies(13, first.getId()), "new_first"));
@@ -104,7 +108,7 @@ class DataIntegrityIntegrationTest {
 
     @Test void cannotAttachADeckToAnotherAccount() {
         Deck foreign = deck(other);
-        assertThrows(IllegalArgumentException.class, () -> decks.createDeck(owner, new DeckService.CreateDeckRequest("Inválido", "", foreign.getId())));
+        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> decks.createDeck(owner, new DeckService.CreateDeckRequest("Inválido", "", foreign.getId())));
         assertTrue(decks.getDecks(owner).isEmpty());
     }
     @Test void clozeEditsPreserveRetainedSchedulingAndCreateOnlyNewIndices() {
@@ -159,7 +163,7 @@ class DataIntegrityIntegrationTest {
         var invalid = new CardService.CreateNoteRequest(deck.getId(), "basic", "null", "");
         assertThrows(com.loopdeck.exception.InvalidInputException.class, () -> imports.importNotes(owner, deck.getId(), List.of(valid,invalid), UUID.randomUUID().toString()));
         assertTrue(notes.findByDeckId(deck.getId()).isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> imports.importNotes(other, deck.getId(), List.of(valid), UUID.randomUUID().toString()));
+        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> imports.importNotes(other, deck.getId(), List.of(valid), UUID.randomUUID().toString()));
         assertTrue(notes.findByDeckId(deck.getId()).isEmpty());
     }
     @Test void pagesHaveStableOrderingLiteralSearchAndExactTags() {
@@ -177,7 +181,7 @@ class DataIntegrityIntegrationTest {
         assertEquals(1, queries.page(owner,deck.getId(),0,25,"10%_!","bio").total());
         assertEquals(0, queries.page(owner,deck.getId(),0,25,"100%_!","").total());
         assertEquals(List.of("bio","biología"),queries.tags(owner,deck.getId()));
-        assertThrows(IllegalArgumentException.class, () -> queries.page(other,deck.getId(),0,25,"",""));
+        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> queries.page(other,deck.getId(),0,25,"",""));
     }
     @Test void studyOrdersTheWholeDeckBeforeTakingABlock() {
         var deck = deck(owner);
@@ -207,7 +211,7 @@ class DataIntegrityIntegrationTest {
         byte[] first = new byte[DeckDocumentService.DOWNLOAD_CHUNK_BYTES * 2 + 7];
         new Random(1).nextBytes(first);
         documents.save(new DeckDocument(deck.getId(), first, "a.pdf", "application/pdf"));
-        var service = new DeckDocumentService(decks, documents);
+        var service = new DeckDocumentService(decks, documents, null);
         var info = service.find(owner, deck.getId()).orElseThrow();
         assertEquals(first.length, info.getSize());
         var out = new java.io.ByteArrayOutputStream();
@@ -235,6 +239,29 @@ class DataIntegrityIntegrationTest {
         assertEquals(2L, decks.getDecks(owner).size());
         assertEquals(2L, jdbc.queryForObject("SELECT count(*) FROM decks WHERE user_id=?", Long.class, owner));
     }
+    @Test void onlySomeExportsRunAtOnceAndEachAccountHasAnHourlyLimit() throws Exception {
+        var service = new AccountService(null, null, null, null, null, null, null, null, null, null, null, null, null, null) {
+            final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+            final java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(MAX_SIMULTANEOUS_EXPORTS);
+            @Override void exportTo(String user, java.io.OutputStream out, int pageSize) {
+                inside.countDown();
+                try { release.await(10, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            }
+        };
+        var out = java.io.OutputStream.nullOutputStream();
+        try (var pool = java.util.concurrent.Executors.newCachedThreadPool()) {
+            for (int i = 0; i < AccountService.MAX_SIMULTANEOUS_EXPORTS; i++) {
+                String user = "u" + i;
+                pool.submit(() -> { service.exportTo(user, out); return null; });
+            }
+            service.inside.await();
+            assertThrows(com.loopdeck.exception.TooManyRequestsException.class, () -> service.exportTo("otra", out));
+            service.release.countDown();
+        }
+        for (int i = 0; i < AccountService.EXPORTS_PER_HOUR; i++) service.exportTo("insistente", out);
+        assertThrows(com.loopdeck.exception.TooManyRequestsException.class, () -> service.exportTo("insistente", out));
+        service.exportTo("otra", out);
+    }
     @Test void exportPagesThroughEveryRowWithoutRepeatingOrLosingAny() {
         var mine = deck(owner); var second = deck(owner);
         var created = new ArrayList<String>();
@@ -258,7 +285,7 @@ class DataIntegrityIntegrationTest {
         refreshTokens.save(new com.loopdeck.model.RefreshToken(owner, Instant.now().plusSeconds(60), Instant.now().plusSeconds(120)));
 
         var export = export(owner, 500);
-        assertEquals(List.of("exportedAt", "account", "decks", "documents", "passkeys", "notes", "cards", "reviews"), export.propertyNames().stream().toList());
+        assertEquals(List.of("exportedAt", "account", "decks", "documents", "passkeys", "aiReports", "notes", "cards", "reviews"), export.propertyNames().stream().toList());
         assertEquals(owner, export.get("account").get("id").asString());
         assertEquals(List.of(mine.getId()), ids(export.get("decks")));
         assertEquals(List.of(note.getId()), ids(export.get("notes")));

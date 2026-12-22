@@ -2,7 +2,7 @@ name: Monitor de producción
 
 # Pregunta la versión a producción cada media hora. Si no responde en varios intentos, el workflow falla
 # y GitHub avisa por correo a quien editó por última vez la programación. /api/version no consulta la
-# base de datos: no la despierta ni gasta sus horas.
+# base de datos. Si Render tenía el servidor dormido, la pregunta lo despierta, y al arrancar sí se conecta a ella.
 #
 # GitHub puede retrasar las ejecuciones programadas y las desactiva a los 60 días sin actividad en el
 # repositorio: es un aviso básico, no un compromiso de disponibilidad.

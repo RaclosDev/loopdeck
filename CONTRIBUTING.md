@@ -1,6 +1,6 @@
 # Desarrollo de LoopDeck
 
-Requisitos: Node.js 22+, Java 21 y Docker en ejecución para PostgreSQL y los tests de integración.
+Requisitos: Node.js 26, la versión de `frontend/.nvmrc` y de la CI (como mínimo, 22.22.2), Java 21 y Docker en ejecución para PostgreSQL y los tests de integración.
 
 ## Configuración
 
@@ -69,7 +69,11 @@ La CI conserva lint, tests y build completos de cada parte afectada, con umbrale
 
 No incluyas secretos, `.env`, artefactos compilados ni cambios ajenos. Usa ramas, PR y Conventional Commits. Un check aplicable fallido bloquea commit y push; no reduzcas tests ni assertions para conseguir verde.
 
-Las migraciones compartidas se conservan: cualquier reparación del esquema o de los datos necesita una migración nueva.
+Las migraciones compartidas se conservan: cualquier reparación del esquema o de los datos necesita una migración nueva. Se aplican con la versión anterior atendiendo todavía, así que:
+
+- Empieza cada una con `SET LOCAL lock_timeout = '5s';`. Sin eso, si una consulta larga retiene la tabla, la migración espera y detrás de ella espera toda la aplicación; con el límite falla, sigue en marcha la versión anterior y basta con repetir el despliegue.
+- No crees y borres índices en la misma migración: al borrar hace falta un bloqueo que, sumado al de crear, se cruza con los repasos en curso (interbloqueo). Van en dos archivos, o mejor en dos despliegues.
+- Al añadir una columna a una tabla que se lee con `SELECT *`, la versión anterior puede responder un error suelto por cada conexión abierta. La app reintenta, pero en consultas nuevas nombra las columnas.
 
 ## Participar
 

@@ -26,6 +26,15 @@ public interface CardRepository extends JpaRepository<Card, String> {
     @Query("SELECT c FROM Card c WHERE c.id = :id")
     java.util.Optional<Card> findLockedById(@Param("id") String id);
 
+    /**
+     * Bloquea la nota de una tarjeta de esa cuenta antes de repasarla y devuelve su id. Repasar escribe también en las
+     * hermanas, así que dos a la vez se esperarían la una a la otra si cada una empezara por su tarjeta. El mazo va
+     * primero, compartido, porque borrarlo empieza por él y baja después a notas y tarjetas.
+     */
+    @Query(value = "SELECT n.id FROM cards c JOIN decks d ON d.id = c.deck_id JOIN notes n ON n.id = c.note_id " +
+        "WHERE c.id = :cardId AND d.user_id = :userId FOR KEY SHARE OF d FOR NO KEY UPDATE OF n", nativeQuery = true)
+    java.util.Optional<String> lockNoteOfCard(@Param("cardId") String cardId, @Param("userId") String userId);
+
     List<Card> findByNoteId(String noteId);
 
     List<Card> findByDeckId(String deckId);
@@ -66,10 +75,11 @@ public interface CardRepository extends JpaRepository<Card, String> {
         "AND c.suspended = false AND c.buried = false AND c.state IN ('new','review')")
     int burySiblings(@Param("noteId") String noteId, @Param("cardId") String cardId, @Param("now") Instant now);
 
-    /** Devuelve las enterradas antes de {@code dayStart} (o sin fecha, por si alguna quedó de antes). */
+    /** Devuelve las de la cuenta enterradas antes de {@code dayStart} (o sin fecha, por si alguna quedó de antes). */
     @Modifying
-    @Query("UPDATE Card c SET c.buried = false, c.buriedAt = null WHERE c.buried = true AND (c.buriedAt IS NULL OR c.buriedAt < :dayStart)")
-    int unburyBefore(@Param("dayStart") Instant dayStart);
+    @Query("UPDATE Card c SET c.buried = false, c.buriedAt = null WHERE c.buried = true AND (c.buriedAt IS NULL OR c.buriedAt < :dayStart) " +
+        "AND c.deckId IN (SELECT d.id FROM Deck d WHERE d.userId = :userId)")
+    int unburyBefore(@Param("userId") String userId, @Param("dayStart") Instant dayStart);
 
     void deleteByNoteId(String noteId);
 

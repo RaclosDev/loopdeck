@@ -81,9 +81,10 @@ describe('acceso único con email', () => {
     expect(await screen.findByRole('button', { name: 'Crear cuenta nueva' })).toBeInTheDocument();
     expect(screen.getByText('ana@exmaple.com')).toBeInTheDocument();
     // Lo mismo tanto si el email existe como si no.
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      /^No se ha podido entrar\. Revisa el email y la contraseña\.$/,
-    );
+    // No es un error en rojo, porque puede ser la primera vez; el foco va al aviso para que se lea.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement).toHaveTextContent('ana@exmaple.com');
+    expect(screen.getByRole('button', { name: 'Volver a intentar entrar' })).toBeInTheDocument();
     expect(post).toHaveBeenCalledTimes(1);
     expect(login).not.toHaveBeenCalled();
   });

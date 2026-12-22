@@ -6,13 +6,14 @@ import {
   useState,
   type SetStateAction,
 } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { studyApi } from '../services/api';
 import { invalidateStudyData } from '../lib/queryInvalidation';
 import type { DueCardDto, ReviewBody, ReviewResult, StudyBatch, PreparedStudy } from '../types';
 import { studyBatchOptions } from '../lib/studyQuery';
 import { preparedStudy, previewKey } from '../lib/studyPreparation';
+import { setReturningCard } from '../lib/returningCards';
 import {
   OUTBOX_EVENT,
   classifyReviewError,
@@ -38,6 +39,21 @@ const MAX_REQUEUE_WAIT_MS = 6 * 60 * 60 * 1000;
 
 const isLearning = (card: DueCardDto['card']) =>
   typeof card.state === 'string' && card.state.includes('learn');
+/** El día de estudio cambia a las 4:00, igual que en el servidor (StudyDay). */
+const STUDY_DAY_START_HOUR = 4;
+/** Si toca estudiarla ya: las de repaso se cuentan por días, así que valen todas las de hoy. */
+function isDue(card: DueCardDto['card']): boolean {
+  if (card.state === 'new') return true;
+  const limit = new Date();
+  if (card.state === 'review') {
+    if (limit.getHours() >= STUDY_DAY_START_HOUR) limit.setDate(limit.getDate() + 1);
+    // Menos un milisegundo: la que vence justo al empezar el día siguiente es de mañana.
+    limit.setHours(STUDY_DAY_START_HOUR, 0, 0, -1);
+  }
+  return new Date(card.due).getTime() <= limit.getTime();
+}
+/** Cuántas veces se repite la petición de una tanda que ha cancelado otra parte de la app. */
+const MAX_CANCELLED = 5;
 const CONFLICT_MESSAGE = 'Esa tarjeta ya se había repasado en otro sitio; se omite.';
 const REJECTED_MESSAGE = 'El servidor no ha aceptado una respuesta y se ha descartado.';
 
@@ -138,14 +154,17 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       const { card } = pair;
       clearTimeout(waiting.current.get(card.id)?.timer);
       waiting.current.delete(card.id);
+      setReturningCard(card.id, null);
       if (!isLearning(card) || card.suspended || card.buried) return;
-      const delay = Math.max(0, new Date(card.due).getTime() - Date.now());
+      const due = new Date(card.due).getTime();
+      const delay = Math.max(0, due - Date.now());
       if (Number.isNaN(delay) || delay > MAX_REQUEUE_WAIT_MS) return;
       const timer = setTimeout(releaseDue, delay);
       waiting.current.set(card.id, { pair, timer });
+      if (deckId) setReturningCard(card.id, { account, deckId, due });
       if (delay === 0) releaseDue();
     },
-    [releaseDue],
+    [releaseDue, account, deckId],
   );
 
   const clearWaiting = useCallback(() => {
@@ -178,6 +197,27 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     [client, deckId, account, order],
   );
 
+  /**
+   * La tanda del servidor. Guardar algo en otra parte (la cola de repasos al terminar de enviarse) cancela
+   * las que están en curso porque ya no valen: no es un fallo de red, basta con volver a pedirla.
+   */
+  const fetchBatch = useCallback(
+    async (version: number, staleTime: number): Promise<StudyBatch> => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await client.fetchQuery<StudyBatch>({
+            ...studyBatchOptions(deckId!, account, order),
+            staleTime,
+          });
+        } catch (error) {
+          const again = error instanceof CancelledError && version === generation.current;
+          if (!again || attempt >= MAX_CANCELLED) throw error;
+        }
+      }
+    },
+    [client, deckId, account, order],
+  );
+
   const loadNext = useCallback(
     async (version = generation.current, allowPrepared = false) => {
       if (!deckId) return;
@@ -194,11 +234,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           candidate?.batch.hasMore && !candidate.batch.items.length ? undefined : candidate;
         if (preview) initialPreview.current = { key, value: preview };
         const batch: StudyBatch =
-          preview?.batch ??
-          (await client.fetchQuery<StudyBatch>({
-            ...studyBatchOptions(deckId, account, order),
-            staleTime: allowPrepared ? 10_000 : 0,
-          }));
+          preview?.batch ?? (await fetchBatch(version, allowPrepared ? 10_000 : 0));
         if (version !== generation.current) return;
         if (!batch.items.length && batch.hasMore)
           throw new Error('La cola ha cambiado; vuelve a cargarla');
@@ -249,7 +285,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         }
       }
     },
-    [deckId, order, account, client, fillRemaining, takeDue],
+    [deckId, order, account, client, fetchBatch, fillRemaining, takeDue],
   );
 
   useEffect(() => {
@@ -456,6 +492,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       if (version !== generation.current) return;
       clearTimeout(waiting.current.get(action.pair.card.id)?.timer);
       waiting.current.delete(action.pair.card.id);
+      setReturningCard(action.pair.card.id, null);
       setUndoStack((stack) => stack.slice(0, -1));
       setSessionStats((stats) => ({
         ...stats,
@@ -464,10 +501,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       }));
       setQueue([]);
       restored.current =
-        !result.alreadyUndone &&
-        !result.card.suspended &&
-        !result.card.buried &&
-        (result.card.state === 'new' || new Date(result.card.due).getTime() <= Date.now())
+        !result.alreadyUndone && !result.card.suspended && !result.card.buried && isDue(result.card)
           ? { ...action.pair, card: result.card }
           : null;
       setIsComplete(false);

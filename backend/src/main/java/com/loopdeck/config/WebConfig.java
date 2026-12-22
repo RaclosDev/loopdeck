@@ -1,5 +1,6 @@
 package com.loopdeck.config;
 
+import com.loopdeck.interceptor.ContentMemory;
 import com.loopdeck.interceptor.RateLimitInterceptor;
 import com.loopdeck.interceptor.StudyDayInterceptor;
 import org.springframework.context.annotation.Configuration;
@@ -24,14 +25,19 @@ public class WebConfig implements WebMvcConfigurer {
     public static final Resource INDEX = new ClassPathResource("static/index.html");
 
     /** Pantallas públicas con contenido propio, que los buscadores deben ver con su dirección y su título. */
-    private static final Map<String, String> PUBLIC_PAGE_TITLES = Map.of(
-        "/privacidad", "Política de privacidad · LoopDeck",
-        "/condiciones", "Condiciones de uso · LoopDeck");
+    private record PublicPage(String heading, String description) {}
+    private static final Map<String, PublicPage> PUBLIC_PAGES = Map.of(
+        "/privacidad", new PublicPage("Política de privacidad",
+            "Qué datos guarda LoopDeck, para qué los usa, con quién los comparte y cómo descargarlos o borrar tu cuenta."),
+        "/condiciones", new PublicPage("Condiciones de uso",
+            "Condiciones de uso de LoopDeck, la app gratuita de tarjetas de estudio con repetición espaciada."));
 
     private final RateLimitInterceptor rateLimitInterceptor;
     private final StudyDayInterceptor studyDayInterceptor;
+    private final ContentMemory contentMemory;
 
-    public WebConfig(RateLimitInterceptor rateLimitInterceptor, StudyDayInterceptor studyDayInterceptor) {
+    public WebConfig(RateLimitInterceptor rateLimitInterceptor, StudyDayInterceptor studyDayInterceptor, ContentMemory contentMemory) {
+        this.contentMemory = contentMemory;
         this.rateLimitInterceptor = rateLimitInterceptor;
         this.studyDayInterceptor = studyDayInterceptor;
     }
@@ -42,6 +48,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/auth/**", "/api/ai/**", "/api/vitals", "/api/client-errors");
         registry.addInterceptor(studyDayInterceptor)
                 .addPathPatterns("/api/decks/**", "/api/study/**", "/api/cards/**");
+        registry.addInterceptor(contentMemory).addPathPatterns("/api/decks/*/import");
     }
 
     @Override
@@ -71,12 +78,20 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     private static Resource pageFor(String screen) throws IOException {
-        String title = PUBLIC_PAGE_TITLES.get(screen);
-        if (title == null) return INDEX;
+        PublicPage page = PUBLIC_PAGES.get(screen);
+        if (page == null) return INDEX;
+        String title = page.heading() + " · LoopDeck";
         String html = INDEX.getContentAsString(StandardCharsets.UTF_8)
                 .replaceFirst("(<link rel=\"canonical\" href=\"https://[^/\"]+)/\"", "$1" + screen + "\"")
                 .replaceFirst("(<meta property=\"og:url\" content=\"https://[^/\"]+)/\"", "$1" + screen + "\"")
                 .replaceFirst("(<meta property=\"og:title\" content=\")[^\"]*\"", "$1" + title + "\"")
+                .replaceFirst("(<meta name=\"twitter:title\" content=\")[^\"]*\"", "$1" + title + "\"")
+                .replaceAll("(<meta\\s+(?:name=\"(?:twitter:)?description\"|property=\"og:description\")\\s+content=\")[^\"]*\"",
+                    "$1" + page.description() + "\"")
+                // Sin JavaScript, el resumen de esta página y no el de la portada.
+                .replaceFirst("(?s)(<main class=\"no-js\">).*?(</main>)", "$1<h1>" + page.heading() + "</h1><p>" + page.description()
+                    + "</p><p><strong>Para leer el texto completo, activa JavaScript y recarga la página.</strong></p>"
+                    + "<p><a href=\"/\">Ir a la portada de LoopDeck</a></p>$2")
                 .replaceFirst("<title>[^<]*</title>", "<title>" + title + "</title>");
         return new TransformedResource(INDEX, html.getBytes(StandardCharsets.UTF_8));
     }

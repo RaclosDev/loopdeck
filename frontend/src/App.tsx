@@ -16,6 +16,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import { AUTH_PATHS, PRIVACY_PATH, TERMS_PATH, isPublicPath } from './lib/authRedirect';
 import { DEMO } from './demo/mode';
 import { useReviewOutbox } from './hooks/useReviewOutbox';
+import { useTimeZoneSync } from './hooks/useTimeZoneSync';
 import { useVersionCheck } from './hooks/useVersionCheck';
 import Dashboard from './pages/Dashboard';
 
@@ -51,7 +52,9 @@ function AppContent({
   const setDeferredPrompt = useStore((s) => s.setDeferredPrompt);
   const basename = DEMO ? '/demo' : undefined;
   // Repasos guardados sin enviar (recarga o sin conexión): se mandan al arrancar y al volver la red.
-  useReviewOutbox(token && !isLoading && !DEMO ? user?.id : undefined);
+  const account = token && !isLoading && !DEMO ? user?.id : undefined;
+  useReviewOutbox(account);
+  useTimeZoneSync(account);
 
   useVersionCheck(!!token && !isLoading);
 

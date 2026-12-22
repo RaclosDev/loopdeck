@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import DeckSheet, { DeckSheetsLoading } from '../components/DeckSheet';
 import { CountsNotice, pendingCards } from '../components/StudyCounts';
@@ -12,7 +12,9 @@ import {
   useDeleteDeck,
   useUpdateDeck,
 } from '../hooks/useDecks';
+import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../lib/errorMessage';
+import { returningText, useReturningCards } from '../lib/returningCards';
 import BottomSheet from '../components/BottomSheet';
 import { Button } from '../components/ui/button';
 import {
@@ -23,6 +25,9 @@ import {
   DialogFooter,
 } from '../components/ui/dialog';
 import { Play, Plus, Search, MoreVertical, Trash2, Edit3, GraduationCap } from 'lucide-react';
+
+/** Lo mismo que admite el servidor. */
+const MAX_NAME_LENGTH = 255;
 
 export default function Dashboard() {
   const {
@@ -38,6 +43,13 @@ export default function Dashboard() {
     refetch: retryStats,
   } = useDeckStats();
 
+  const { user } = useAuth();
+  // Al vencer la primera, el servidor ya la cuenta como pendiente.
+  const refreshCounts = useCallback(() => void retryStats(), [retryStats]);
+  const returning = useReturningCards(user?.id, refreshCounts).filter((card) =>
+    decks.some((deck) => deck.id === card.deckId),
+  );
+
   const createMutation = useCreateDeck();
   const deleteMutation = useDeleteDeck();
   const updateMutation = useUpdateDeck();
@@ -47,6 +59,19 @@ export default function Dashboard() {
   const [editModalDeck, setEditModalDeck] = useState<{ id: string; name: string } | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [modalInputValue, setModalInputValue] = useState('');
+
+  const openCreate = () => {
+    setModalInputValue('');
+    setCreateModalOpen(true);
+  };
+  // «Eliminar» y «Editar nombre» se abren desde la hoja del mazo, que ya se ha cerrado: al terminar, el
+  // foco vuelve a los tres puntos con los que se abrió.
+  const menuButton = useRef<HTMLButtonElement | null>(null);
+  const focusMenuButton = (event: Event) => {
+    if (!menuButton.current?.isConnected) return;
+    event.preventDefault();
+    menuButton.current.focus();
+  };
 
   // Un doble clic o un Intro repetido no debe lanzar la misma operación dos veces: el botón se
   // deshabilita al renderizar, pero antes de eso la segunda llamada ya está en marcha.
@@ -128,12 +153,10 @@ export default function Dashboard() {
           <h1>Mis mazos</h1>
         </div>
         <Button
+          variant="outline"
           className="canvas-create"
-          aria-label="Crear un mazo"
-          onClick={() => {
-            setModalInputValue('');
-            setCreateModalOpen(true);
-          }}
+          aria-label="Nuevo mazo"
+          onClick={openCreate}
         >
           <Plus size={18} aria-hidden="true" />{' '}
           <span className="create-label-wide">Nuevo mazo</span>
@@ -171,6 +194,9 @@ export default function Dashboard() {
           {decks.length > 0 && !errorStats && (
             <StudySummary
               stats={decks.flatMap((deck) => (deckCounts[deck.id] ? [deckCounts[deck.id]] : []))}
+              returning={
+                returning.length > 0 ? returningText(returning.length, returning[0].due) : undefined
+              }
               action={
                 nextDeck && (
                   <Link
@@ -205,7 +231,10 @@ export default function Dashboard() {
                       variant="ghost"
                       size="icon"
                       aria-label={`Opciones del mazo ${deck.name}`}
-                      onClick={() => setActiveMoreMenu(deck.id)}
+                      onClick={(event) => {
+                        menuButton.current = event.currentTarget;
+                        setActiveMoreMenu(deck.id);
+                      }}
                     >
                       <MoreVertical size={20} aria-hidden="true" />
                     </Button>
@@ -260,6 +289,13 @@ export default function Dashboard() {
               <div className="paper-sheet sheet-empty">
                 <h2>Crea tu primer mazo</h2>
                 <p>Reúne las tarjetas de una materia o empieza con una plantilla.</p>
+                <button
+                  type="button"
+                  className="sheet-action sheet-action--primary"
+                  onClick={openCreate}
+                >
+                  Crear mazo
+                </button>
                 <Link className="sheet-action" to="/templates">
                   Ver plantillas
                 </Link>
@@ -327,12 +363,12 @@ export default function Dashboard() {
       ))}
 
       <Dialog open={!!deleteModalDeck} onOpenChange={(open) => !open && setDeleteModalDeck(null)}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={focusMenuButton}>
           <DialogHeader>
             <DialogTitle>Eliminar mazo</DialogTitle>
           </DialogHeader>
           <p className="text-muted-foreground text-sm my-2">
-            ¿Seguro que quieres eliminar el mazo "{deleteModalDeck?.name}" y todas sus tarjetas?
+            ¿Seguro que quieres eliminar el mazo «{deleteModalDeck?.name}» y todas sus tarjetas?
           </p>
           <DialogFooter className="mt-4 flex gap-3">
             <Button variant="secondary" className="flex-1" onClick={() => setDeleteModalDeck(null)}>
@@ -351,13 +387,14 @@ export default function Dashboard() {
       </Dialog>
 
       <Dialog open={!!editModalDeck} onOpenChange={(open) => !open && setEditModalDeck(null)}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={focusMenuButton}>
           <DialogHeader>
             <DialogTitle>Renombrar mazo</DialogTitle>
           </DialogHeader>
           <div className="my-4">
             <input
               aria-label="Nombre del mazo"
+              maxLength={MAX_NAME_LENGTH}
               className="form-input w-full"
               value={modalInputValue}
               onChange={(e) => setModalInputValue(e.target.value)}
@@ -383,6 +420,7 @@ export default function Dashboard() {
           <div className="my-4">
             <input
               aria-label="Nombre del mazo"
+              maxLength={MAX_NAME_LENGTH}
               className="form-input w-full"
               value={modalInputValue}
               onChange={(e) => setModalInputValue(e.target.value)}

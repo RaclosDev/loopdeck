@@ -4,7 +4,7 @@
 
 ## Cómo se ha probado
 
-- [ ] Backend: `./mvnw -B clean test` si toca `backend/`
+- [ ] Backend: `./mvnw -B clean verify` si toca `backend/`
 - [ ] Frontend: `npm run lint && npm run test:coverage && npm run build` si toca `frontend/`
 - [ ] Probado a mano en local cuando el cambio se ve en pantalla
 

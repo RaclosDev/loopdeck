@@ -59,8 +59,8 @@ public class CardController {
 
     /** El mazo entero de una vez. La interfaz ya usa `study-notes`; se mantiene para las versiones que siguen abiertas. */
     @GetMapping("/decks/{deckId}/notes")
-    public ResponseEntity<List<Note>> listNotes(Authentication auth, @PathVariable String deckId) {
-        return ResponseEntity.ok(cardService.getNotesByDeck(auth.getName(), deckId));
+    public ResponseEntity<java.util.Collection<Note>> listNotes(Authentication auth, @PathVariable String deckId) {
+        return ResponseEntity.ok(noteQueries.ofDeck(auth.getName(), deckId));
     }
 
     @GetMapping("/decks/{deckId}/notes/page")

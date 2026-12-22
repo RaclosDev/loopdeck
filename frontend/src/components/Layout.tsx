@@ -4,6 +4,7 @@ import useStore from '../store/useStore';
 import { useState, useEffect, useRef, Suspense, type CSSProperties } from 'react';
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import LogoutDialog from './LogoutDialog';
 import ThemeToggle from './ThemeToggle';
 import { syncThemeColor, useTheme } from '../utils/theme';
 import { DEMO, EMBED } from '../demo/mode';
@@ -72,6 +73,9 @@ export default function Layout() {
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const { logout, user } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+  // En la demo es «salir», y no hay nada que confirmar.
+  const askLogout = () => (DEMO ? void logout() : setLoggingOut(true));
   const userInitial = (user?.name?.trim()[0] ?? 'U').toUpperCase();
   const deferredPrompt = useStore((s) => s.deferredPrompt);
   const setDeferredPrompt = useStore((s) => s.setDeferredPrompt);
@@ -232,7 +236,7 @@ export default function Layout() {
           </nav>
           <div className="sidebar-foot">
             {navItems.filter((i) => footNavPaths.includes(i.path)).map(renderNavItem)}
-            <button type="button" className="nav-item text-destructive" onClick={logout}>
+            <button type="button" className="nav-item text-destructive" onClick={askLogout}>
               <span className="nav-icon">
                 <LogOut className="w-5 h-5" />
               </span>
@@ -333,7 +337,7 @@ export default function Layout() {
                       className="account-menu-item is-danger"
                       onClick={() => {
                         setAccountMenuOpen(false);
-                        logout();
+                        askLogout();
                       }}
                     >
                       <LogOut className="w-4 h-4" aria-hidden="true" />
@@ -379,6 +383,7 @@ export default function Layout() {
       </div>
 
       <AndroidUpdatePrompt />
+      <LogoutDialog open={loggingOut} onOpenChange={setLoggingOut} />
 
       {!isStudyPage && (
         <nav

@@ -26,7 +26,7 @@ describe('ForgotPasswordPage', () => {
     post.mockResolvedValue({ status: 202, data: {} });
     renderPage();
     submit('  ana@example.com ');
-    expect(await screen.findByRole('status')).toHaveTextContent('Si hay una cuenta con ese correo');
+    expect(await screen.findByRole('status')).toHaveTextContent('Si hay una cuenta con ese email');
     expect(post).toHaveBeenCalledWith('/auth/password-reset/request', { email: 'ana@example.com' });
     expect(screen.getByRole('link', { name: 'Volver a iniciar sesión' })).toHaveAttribute(
       'href',

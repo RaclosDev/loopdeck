@@ -32,6 +32,8 @@ class StudyNotesIntegrationTest {
     String owner, other, deck;
 
     @BeforeEach void seed() {
+        // Spring pone a cada prueba una petición simulada: aquí hace de muchas, y lo que reserva cada una no se sumaría.
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         owner = UUID.randomUUID().toString(); other = UUID.randomUUID().toString(); deck = UUID.randomUUID().toString();
         for (String user : List.of(owner, other)) jdbc.update("INSERT INTO users(id,email,name) VALUES (?,?,?)", user, user + "@example.invalid", "Tramos");
         jdbc.update("INSERT INTO decks(id,user_id,name) VALUES (?,?,?)", deck, owner, "Mazo");
@@ -68,8 +70,8 @@ class StudyNotesIntegrationTest {
 
     @Test void onlyTheOwnerOfTheDeckReadsItsNotes() {
         add(1, 1);
-        assertThrows(IllegalArgumentException.class, () -> queries.studyNotes(other, deck, 0, "newest", ""));
-        assertThrows(IllegalArgumentException.class, () -> queries.studyNotes(owner, "no-existe", 0, "newest", ""));
+        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> queries.studyNotes(other, deck, 0, "newest", ""));
+        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> queries.studyNotes(owner, "no-existe", 0, "newest", ""));
         StudyNote note = chunk(0).notes().get(0);
         assertEquals(new StudyNote(id(1), "basic", "{\"back\": \"b\", \"front\": \"f1\"}", "t"), note);
     }

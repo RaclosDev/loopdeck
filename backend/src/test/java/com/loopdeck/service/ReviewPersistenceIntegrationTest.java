@@ -189,4 +189,11 @@ class ReviewPersistenceIntegrationTest {
             start.countDown(); a.get(15, TimeUnit.SECONDS); b.get(15, TimeUnit.SECONDS);
         } finally { pool.shutdownNow(); }
     }
+    @Test void ifTheClockWentBackTheHistoryMovesOnButTheCardIsScheduledFromNow() {
+        study.review(owner, cardId, 3, 100, requestId());
+        jdbc.update("UPDATE reviews SET reviewed_at = now() + interval '10 days' WHERE card_id = ?", cardId);
+        study.review(owner, cardId, 3, 100, requestId(), null, null);
+        assertTrue(cardRepository.findById(cardId).orElseThrow().getDue().isBefore(Instant.now().plusSeconds(5 * 86_400)));
+        assertTrue(reviews.findByCardIdOrderByReviewedAtDesc(cardId).get(0).getReviewedAt().isAfter(Instant.now().plusSeconds(9 * 86_400)));
+    }
 }

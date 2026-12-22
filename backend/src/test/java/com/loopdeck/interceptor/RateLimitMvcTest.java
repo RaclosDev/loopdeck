@@ -34,6 +34,7 @@ class RateLimitMvcTest {
     @MockitoBean AuthService authService;
     @MockitoBean AiService aiService;
     @MockitoBean com.loopdeck.service.AiBudget aiBudget;
+    @MockitoBean com.loopdeck.service.AiReports aiReports;
 
     /** Cada prueba usa su propia IP de cliente: el límite vive en memoria y se comparte entre pruebas. */
     private int send(String path, String clientIp) throws Exception {
@@ -43,7 +44,7 @@ class RateLimitMvcTest {
 
     @Test
     void anEncodedPathDoesNotEscapeTheLimit() throws Exception {
-        when(authService.login(any())).thenReturn(new AuthService.AuthResponse("t", "r", null));
+        when(authService.login(any(), any())).thenReturn(new AuthService.AuthResponse("t", "r", null));
         // 60 por minuto y ruta: la 61 debe dar 429 aunque se alterne la grafía de la ruta.
         for (int i = 0; i < 60; i++) {
             String path = i % 2 == 0 ? "/api/auth/login" : "/api/%61uth/login";
@@ -55,7 +56,7 @@ class RateLimitMvcTest {
 
     @Test
     void onlyEncodedRequestsAreLimitedToo() throws Exception {
-        when(authService.login(any())).thenReturn(new AuthService.AuthResponse("t", "r", null));
+        when(authService.login(any(), any())).thenReturn(new AuthService.AuthResponse("t", "r", null));
         int limited = 0;
         for (int i = 0; i < 70; i++) {
             if (send("/api/%61uth/login", "203.0.113.2") == 429) limited++;

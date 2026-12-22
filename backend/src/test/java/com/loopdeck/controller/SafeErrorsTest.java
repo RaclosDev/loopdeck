@@ -16,6 +16,8 @@ class SafeErrorsTest {
         @GetMapping("/locked") String locked() { throw new org.springframework.dao.CannotAcquireLockException("lock timeout on relation cards"); }
         @GetMapping("/deadlock") String deadlock() { throw new jakarta.persistence.PessimisticLockException("deadlock detected"); }
         @GetMapping("/no-connection") String noConnection() { throw new org.springframework.transaction.CannotCreateTransactionException("db-host-privado"); }
+        @GetMapping("/gone") String gone() throws Exception { throw new org.apache.catalina.connector.ClientAbortException(new java.io.IOException("Broken pipe")); }
+        @GetMapping("/broken") String broken() { throw new IllegalStateException("private-database-detail"); }
         @GetMapping("/stale") String stale() { throw new org.springframework.dao.OptimisticLockingFailureException("version"); }
         @GetMapping("/duplicate") String duplicate() { throw new org.springframework.dao.DuplicateKeyException("uq_cards"); }
         @GetMapping(value = "/only-get", produces = "application/json") String onlyGet() { return "{}"; }
@@ -37,6 +39,12 @@ class SafeErrorsTest {
         mvc.perform(get("/only-get").accept("text/html")).andExpect(status().isNotAcceptable());
         mvc.perform(get("/locked")).andExpect(status().isServiceUnavailable()).andExpect(header().exists("Retry-After"))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("relation"))));
+    }
+
+    @Test void aClosedConnectionIsNotAServerFailureButARealOneIs() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(new TestEndpoints()).setControllerAdvice(new GlobalExceptionHandler()).build();
+        mvc.perform(get("/gone")).andExpect(status().isOk()).andExpect(content().string(""));
+        mvc.perform(get("/broken")).andExpect(status().isInternalServerError());
     }
 
     @Test void onlyRealConflictsAreConflictsAndPassingFailuresAskToRetry() throws Exception {

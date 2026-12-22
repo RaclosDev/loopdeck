@@ -5,6 +5,7 @@ import com.loopdeck.model.Deck;
 import com.loopdeck.model.Note;
 import com.loopdeck.model.Review;
 import com.loopdeck.model.User;
+import com.loopdeck.exception.InvalidInputException;
 import com.loopdeck.exception.TooManyRequestsException;
 import com.loopdeck.security.SlidingWindowLimiter;
 import com.loopdeck.repository.CardRepository;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,6 +35,7 @@ import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /** Derechos sobre los datos personales: descargar todo lo que hay de un usuario y borrar su cuenta. */
 @Service
@@ -42,10 +45,13 @@ public class AccountService {
     private static final int ID_CHUNK = 1000;
     /** Filas por página al escribir la descarga. */
     static final int PAGE_SIZE = 500;
-    /** Descargas que se preparan a la vez: cada una ocupa una de las 10 conexiones a la base de datos. */
-    static final int MAX_SIMULTANEOUS_EXPORTS = 2;
+    /** Contenido de notas que se lee de una vez al escribir la descarga. */
+    static final int PAGE_BYTES = 4 * 1024 * 1024;
+    /** De una en una: cada descarga lee megas de notas y documentos de hasta 15 MB. Las demás esperan su turno. */
+    static final int MAX_SIMULTANEOUS_EXPORTS = 1;
+    static final int EXPORT_WAIT_SECONDS = 5;
     static final int EXPORTS_PER_HOUR = 10;
-    private final Semaphore exportSlots = new Semaphore(MAX_SIMULTANEOUS_EXPORTS);
+    private final Semaphore exportSlots = new Semaphore(MAX_SIMULTANEOUS_EXPORTS, true);
     private final SlidingWindowLimiter exportPace = new SlidingWindowLimiter(60 * 60_000L);
 
     private final UserRepository userRepository;
@@ -55,16 +61,19 @@ public class AccountService {
     private final ReviewRepository reviewRepository;
     private final DeckDocumentRepository deckDocumentRepository;
     private final PasskeyRepository passkeyRepository;
+    private final AiReports aiReports;
     private final RefreshTokenService refreshTokenService;
     private final ObjectMapper objectMapper;
     private final PlatformTransactionManager transactionManager;
     private final EntityManager entityManager;
+    private final JdbcTemplate jdbc;
+    private final SiblingBurying siblings;
 
     public AccountService(UserRepository userRepository, DeckRepository deckRepository, NoteRepository noteRepository,
                           CardRepository cardRepository, ReviewRepository reviewRepository,
-                          DeckDocumentRepository deckDocumentRepository, PasskeyRepository passkeyRepository, RefreshTokenService refreshTokenService,
+                          DeckDocumentRepository deckDocumentRepository, PasskeyRepository passkeyRepository, AiReports aiReports, RefreshTokenService refreshTokenService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
-                          EntityManager entityManager) {
+                          EntityManager entityManager, JdbcTemplate jdbc, SiblingBurying siblings) {
         this.userRepository = userRepository;
         this.deckRepository = deckRepository;
         this.noteRepository = noteRepository;
@@ -72,14 +81,17 @@ public class AccountService {
         this.reviewRepository = reviewRepository;
         this.deckDocumentRepository = deckDocumentRepository;
         this.passkeyRepository = passkeyRepository;
+        this.aiReports = aiReports;
         this.refreshTokenService = refreshTokenService;
         this.objectMapper = objectMapper;
         this.transactionManager = transactionManager;
         this.entityManager = entityManager;
+        this.jdbc = jdbc;
+        this.siblings = siblings;
     }
 
     public record AccountInfo(String id, String email, String name, boolean googleLinked, boolean hasPassword, Instant createdAt,
-                              Integer androidAppVersion, Instant androidAppSeenAt) {}
+                              Integer androidAppVersion, Instant androidAppSeenAt, String timeZone) {}
     /** Un documento con su archivo, que se escribe en base64. */
     public record DocumentCopy(String deckId, String fileName, String contentType, byte[] data) {}
     /** Lo que identifica una llave para su dueño; la clave pública no le sirve de nada fuera de aquí. */
@@ -94,6 +106,14 @@ public class AccountService {
         userRepository.recordAndroidAppVersion(userId, version, Instant.now());
     }
 
+    /** Guarda la zona horaria (nombre IANA) en la que se cuentan los días de estudio de la cuenta. */
+    @Transactional
+    public void setTimeZone(String userId, String timeZone) {
+        if (!StudyCalendars.isZone(timeZone)) throw new InvalidInputException("Zona horaria desconocida");
+        userRepository.updateTimeZone(userId, timeZone);
+        siblings.zoneChanged(userId);
+    }
+
     /** Falla con {@link IllegalArgumentException} si la cuenta no existe. Se llama antes de empezar a escribir. */
     @Transactional(readOnly = true)
     public void requireAccount(String userId) {
@@ -101,13 +121,13 @@ public class AccountService {
     }
 
     /**
-     * Escribe la descarga en {@code out} como JSON, por páginas de {@value #PAGE_SIZE} filas y con una
+     * Escribe la descarga en {@code out} como JSON, por páginas de {@value #PAGE_SIZE} filas (en las notas, de unos 4 MB) y con una
      * instantánea coherente de la base de datos (una transacción de solo lectura con aislamiento repetible), de
      * modo que la memoria usada no crece con el tamaño de la cuenta. {@code out} debe ser rápido (un archivo, no la
      * red de quien descarga): mientras se escribe se retiene una conexión. Lanza 429 si ya hay demasiadas a la vez.
      */
     public void exportTo(String userId, OutputStream out) throws IOException {
-        if (!exportSlots.tryAcquire()) {
+        if (!takeExportSlot()) {
             throw new TooManyRequestsException("Hay otras descargas preparándose. Inténtalo de nuevo en un minuto");
         }
         try {
@@ -117,6 +137,15 @@ public class AccountService {
             exportTo(userId, out, PAGE_SIZE);
         } finally {
             exportSlots.release();
+        }
+    }
+
+    private boolean takeExportSlot() {
+        try {
+            return exportSlots.tryAcquire(EXPORT_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 
@@ -143,7 +172,7 @@ public class AccountService {
         List<String> deckIds = decks.stream().map(Deck::getId).toList();
         AccountInfo account = new AccountInfo(user.getId(), user.getEmail(), user.getName(),
                 user.getGoogleId() != null, user.getPasswordHash() != null, user.getCreatedAt(),
-                user.getAndroidAppVersion(), user.getAndroidAppSeenAt());
+                user.getAndroidAppVersion(), user.getAndroidAppSeenAt(), user.getTimeZone());
 
         try (JsonGenerator json = objectMapper.createGenerator(out)) {
             json.writeStartObject();
@@ -173,14 +202,21 @@ public class AccountService {
             }
             json.writeEndArray();
 
+            json.writeName("aiReports");
+            objectMapper.writeValue(json, aiReports.of(userId));
+
             json.writeName("notes");
             json.writeStartArray();
             String after = "";
-            List<Note> notes;
-            while (!(notes = noteRepository.findByUserIdAndIdGreaterThanOrderByIdAsc(userId, after, Pageable.ofSize(pageSize))).isEmpty()) {
-                for (Note note : notes) objectMapper.writeValue(json, note);
-                after = notes.get(notes.size() - 1).getId();
-                entityManager.clear();
+            List<NoteContents.Sized> sizes;
+            while (!(sizes = jdbc.query("SELECT id, content_bytes FROM notes WHERE user_id = ? AND id > ? ORDER BY id LIMIT ?",
+                    NoteQueryService.SIZED, userId, after, pageSize)).isEmpty()) {
+                for (var groups = NoteContents.groups(sizes, PAGE_BYTES); groups.hasNext(); ) {
+                    var ids = groups.next().stream().map(NoteContents.Sized::id).toList();
+                    for (Note note : noteRepository.findByIdInOrderByIdAsc(ids)) objectMapper.writeValue(json, note);
+                    entityManager.clear();
+                }
+                after = sizes.get(sizes.size() - 1).id();
             }
             json.writeEndArray();
 

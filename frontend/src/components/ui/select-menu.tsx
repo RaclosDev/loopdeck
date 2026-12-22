@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { afterLayerCloses, useBackToClose } from '@/hooks/useBackToClose';
 import { cn } from '@/lib/cn';
 import { moveMenuFocus } from '@/utils/menuKeys';
 
@@ -12,6 +13,7 @@ export interface SelectMenuProps<T extends string> {
   onChange: (value: T) => void;
   /** Para enlazarlo con un `<label htmlFor>`: el botón es etiquetable como un control nativo. */
   id?: string;
+  /** Qué se elige. El botón se anuncia con esto y con el valor: «Mazo: Historia». */
   'aria-label'?: string;
   /** Nombre del menú para lectores de pantalla (por defecto, el del botón). */
   menuLabel?: string;
@@ -55,6 +57,8 @@ export function SelectMenu<T extends string>({
   const pop = useRef<HTMLDivElement>(null);
   const escapeGuard = useRef<(() => void) | null>(null);
   useEffect(() => () => escapeGuard.current?.(), []);
+  const [open, setOpen] = useState(false);
+  useBackToClose(open, () => pop.current?.hidePopover?.());
   const current = options.find((o) => 'value' in o && o.value === value);
   const currentLabel = current && 'value' in current ? current.label : null;
 
@@ -81,9 +85,13 @@ export function SelectMenu<T extends string>({
   ];
   const pick = (fn: () => void) => {
     pop.current?.hidePopover?.();
-    fn();
     btn.current?.focus();
+    afterLayerCloses(fn);
   };
+  const buttonName =
+    ariaLabel && current && 'value' in current
+      ? `${ariaLabel}: ${plainText(current.label, current.value)}`
+      : ariaLabel;
   if (!supportsPopover())
     return (
       <select
@@ -120,8 +128,8 @@ export function SelectMenu<T extends string>({
         className={cn('select-menu-btn', `select-menu-btn--${variant}`, className)}
         popoverTarget={menuId}
         aria-haspopup="menu"
-        aria-expanded={false}
-        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-label={buttonName}
         disabled={disabled}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -144,11 +152,11 @@ export function SelectMenu<T extends string>({
         tabIndex={-1}
         onKeyDown={(e) => moveMenuFocus(e, items())}
         onToggle={(e) => {
-          const open = (e as unknown as ToggleEvent).newState === 'open';
-          btn.current?.setAttribute('aria-expanded', String(open));
+          const opened = (e as unknown as ToggleEvent).newState === 'open';
+          setOpen(opened);
           escapeGuard.current?.();
           escapeGuard.current = null;
-          if (!open) return;
+          if (!opened) return;
           // Dentro de un diálogo de Radix, su Escape (escuchado en document) cerraría también el
           // diálogo: se intercepta antes, en window, para cerrar solo el menú.
           const onEscape = (ev: globalThis.KeyboardEvent) => {
