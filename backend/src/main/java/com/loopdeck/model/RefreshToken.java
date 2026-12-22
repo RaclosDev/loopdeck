@@ -44,6 +44,14 @@ public class RefreshToken {
     @Column(name = "grace_successors", nullable = false)
     private int graceSuccessors;
 
+    /** Token del que salió este al rotar; null en el primero de la familia y en los anteriores a esta columna. */
+    @Column(name = "parent_id", updatable = false)
+    private Long parentId;
+
+    /** Cuándo se anuló, sin haberse usado, porque su respuesta se dio por perdida. */
+    @Column(name = "superseded_at")
+    private Instant supersededAt;
+
     public RefreshToken() {
     }
 
@@ -52,8 +60,13 @@ public class RefreshToken {
         this(userId, expiryDate, absoluteExpiry, java.util.UUID.randomUUID().toString());
     }
 
-    /** Token nuevo dentro de una familia existente (rotación). */
-    public RefreshToken(String userId, Instant expiryDate, Instant absoluteExpiry, String familyId) {
+    /** Sucesor de {@code parent}, de su misma familia (rotación). */
+    public RefreshToken(RefreshToken parent, Instant expiryDate) {
+        this(parent.userId, expiryDate, parent.absoluteExpiry, parent.familyId);
+        this.parentId = parent.id;
+    }
+
+    private RefreshToken(String userId, Instant expiryDate, Instant absoluteExpiry, String familyId) {
         this.userId = userId;
         this.expiryDate = expiryDate;
         this.absoluteExpiry = absoluteExpiry;
@@ -78,6 +91,10 @@ public class RefreshToken {
     public void setRotatedAt(Instant rotatedAt) { this.rotatedAt = rotatedAt; }
     public int getGraceSuccessors() { return graceSuccessors; }
     public void setGraceSuccessors(int graceSuccessors) { this.graceSuccessors = graceSuccessors; }
+
+    public Long getParentId() { return parentId; }
+    public Instant getSupersededAt() { return supersededAt; }
+    public void setSupersededAt(Instant supersededAt) { this.supersededAt = supersededAt; }
 
     public static String hashToken(String plain) {
         return SecureTokens.hash(plain);

@@ -20,6 +20,7 @@ import java.util.Map;
 public class TemplateService {
     private final DeckRepository decks;
     private final NoteImportService imports;
+    private final IdempotencyKeys idempotency;
     private final ObjectMapper mapper;
     private final List<Map<String, Object>> registry;
     private final Map<String, TemplateFile> templates;
@@ -28,8 +29,8 @@ public class TemplateService {
     public record TemplateFile(String name, String description, String category, List<TemplateCard> cards) {}
     public record TemplateCard(String front, String back) {}
 
-    public TemplateService(DeckRepository decks, NoteImportService imports, ObjectMapper mapper) {
-        this.decks = decks; this.imports = imports; this.mapper = mapper;
+    public TemplateService(DeckRepository decks, NoteImportService imports, IdempotencyKeys idempotency, ObjectMapper mapper) {
+        this.decks = decks; this.imports = imports; this.idempotency = idempotency; this.mapper = mapper;
         try (var input = new ClassPathResource("templates/registry.json").getInputStream()) {
             List<Map<String, Object>> entries = mapper.readValue(input, new TypeReference<>() {});
             registry = entries.stream().map(Map::copyOf).toList();
@@ -48,8 +49,21 @@ public class TemplateService {
 
     @Transactional
     public Deck importTemplate(String userId, String templateId) {
+        return importTemplate(userId, templateId, null);
+    }
+
+    /** Con {@code requestKey}, repetir la misma petición devuelve el mazo ya importado en vez de otro igual. */
+    @Transactional
+    public Deck importTemplate(String userId, String templateId, String requestKey) {
         TemplateFile template = templates.get(templateId);
         if (template == null) throw new InvalidInputException("Unknown template");
+        if (requestKey != null) {
+            var imported = idempotency.claim(userId, requestKey, "template", templateId);
+            if (imported.isPresent()) {
+                return decks.findByIdAndUserId(imported.get(), userId).orElseThrow(IdempotencyKeys::alreadyDeleted);
+            }
+        }
+        UsageLimits.checkDecks(decks.countByUserId(userId));
         Deck deck = new Deck();
         deck.setUserId(userId); deck.setName(template.name()); deck.setDescription(template.description());
         deck = decks.saveAndFlush(deck);
@@ -63,6 +77,7 @@ public class TemplateService {
             for (int start = 0; start < notes.size(); start += 500) {
                 imports.importNotes(userId, deck.getId(), notes.subList(start, Math.min(start + 500, notes.size())), null);
             }
+            if (requestKey != null) idempotency.complete(userId, requestKey, deck.getId());
             return deck;
         } catch (tools.jackson.core.JacksonException ex) {
             throw new IllegalStateException("Cannot serialize bundled template", ex);

@@ -117,6 +117,10 @@ public class AuthService {
         loginThrottle.check(email);
         User user = userRepository.findByEmail(email).orElse(null);
 
+        if (user == null || user.getPasswordHash() == null) {
+            // El mismo trabajo que comprobar una contraseña, para que lo que tarda no diga si el correo tiene cuenta.
+            passwordEncoder.encode("sin-cuenta-o-sin-clave");
+        }
         // Una cuenta sin contraseña (solo Google o clave de acceso) no admite este inicio de sesión.
         if (user == null || user.getPasswordHash() == null
                 || !passwordEncoder.matches(req.password(), user.getPasswordHash())) {
@@ -214,10 +218,11 @@ public class AuthService {
 
     /**
      * Cambia la contraseña: exige la actual, cierra todas las sesiones de la cuenta (también las de otros
-     * dispositivos) y abre una nueva para quien la cambia.
+     * dispositivos) y abre una nueva para quien la cambia. Con {@code removePasskeys} borra también las llaves de
+     * acceso, por si alguna es de otra persona.
      */
     @Transactional
-    public AuthResponse changePassword(String userId, String currentPassword, String newPassword) {
+    public AuthResponse changePassword(String userId, String currentPassword, String newPassword, boolean removePasskeys) {
         String key = "reauth:" + userId;
         loginThrottle.check(key);
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -232,12 +237,15 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         refreshTokenService.deleteByUserId(userId);
+        if (removePasskeys) passkeyRepository.deleteByUserId(userId);
         return issueSession(user);
     }
 
-    /** Cierra todas las sesiones de la cuenta: ningún token de refresco sigue sirviendo. */
-    public void logoutAll(String userId) {
+    /** Cierra todas las sesiones de la cuenta: ningún token de refresco sigue sirviendo, ni las llaves si se pide. */
+    @Transactional
+    public void logoutAll(String userId, boolean removePasskeys) {
         refreshTokenService.deleteByUserId(userId);
+        if (removePasskeys) passkeyRepository.deleteByUserId(userId);
     }
 
     private GoogleIdToken.Payload verifyIdToken(String credential) {

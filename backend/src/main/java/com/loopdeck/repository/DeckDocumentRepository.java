@@ -6,12 +6,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface DeckDocumentRepository extends JpaRepository<DeckDocument, String> {
-    /** Nombre y tipo de los documentos, sin cargar su contenido. */
-    interface DocumentInfo { String getDeckId(); String getFileName(); String getContentType(); }
-
-    @org.springframework.data.jpa.repository.Query(
-        "SELECT d.deckId AS deckId, d.fileName AS fileName, d.contentType AS contentType FROM DeckDocument d WHERE d.deckId IN :deckIds")
-    java.util.List<DocumentInfo> findInfoByDeckIdIn(
+    /** Qué mazos tienen documento, sin cargar su contenido. */
+    @org.springframework.data.jpa.repository.Query("SELECT d.deckId FROM DeckDocument d WHERE d.deckId IN :deckIds")
+    java.util.List<String> findDeckIdsWithDocument(
         @org.springframework.data.repository.query.Param("deckIds") java.util.List<String> deckIds);
 
     /** Bytes de documentos de la cuenta sin contar el del mazo indicado (que una subida nueva reemplaza). */

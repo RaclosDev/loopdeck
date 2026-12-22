@@ -3,11 +3,10 @@ package com.loopdeck.service;
 import com.loopdeck.model.Card;
 import com.loopdeck.model.Review;
 import com.loopdeck.repository.ReviewRepository;
-import io.github.openspacedrepetition.CardAndReviewLog;
 import io.github.openspacedrepetition.Rating;
 import io.github.openspacedrepetition.Scheduler;
 import io.github.openspacedrepetition.State;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -20,17 +19,34 @@ import java.util.HashMap;
 import java.util.stream.Collectors;
 
 /**
- * Adapter between LoopDeck's persisted card/review model and the FSRS-5 scheduler.
- * FSRS state is stored on each card so scheduling is deterministic and survives restarts.
+ * Adaptador entre las tarjetas y repasos guardados y el planificador FSRS (la librería usa los parámetros de
+ * FSRS-6). El estado de memoria se guarda en cada tarjeta, así que la planificación es determinista y sobrevive
+ * a los reinicios.
+ *
+ * <p>Una tarjeta en repaso se cuenta en días de estudio ({@link StudyDay}): los días transcurridos que recibe
+ * FSRS son cambios de día, no periodos de 24 horas, y el siguiente repaso cae N días de estudio después. Los
+ * pasos de aprendizaje y reaprendizaje siguen contándose en minutos.
  */
 @Service
-@RequiredArgsConstructor
 public class FsrsSchedulerService {
+    /** Marca de versión de lo ya guardado: se conserva aunque el algoritmo sea FSRS-6, porque cambiarla lo dejaría ilegible. */
     private static final String FSRS_STATE_PREFIX = "FSRS-5:";
+    private static final int MINUTES_PER_DAY = 1440;
     private static final double LEGACY_DIFFICULTY = 5.0;
-    private final ReviewRepository reviews;
-
     private static final int MAXIMUM_INTERVAL_DAYS = 36500;
+
+    private final ReviewRepository reviews;
+    private final StudyCalendar calendar;
+
+    @Autowired
+    public FsrsSchedulerService(ReviewRepository reviews, StudyCalendar calendar) {
+        this.reviews = reviews;
+        this.calendar = calendar;
+    }
+
+    FsrsSchedulerService(ReviewRepository reviews) {
+        this(reviews, new StudyCalendar(StudyCalendar.DEFAULT_ZONE));
+    }
 
     /**
      * El fuzz de la librería se desactiva: su cálculo del rango está mal (usa
@@ -74,18 +90,33 @@ public class FsrsSchedulerService {
     }
 
     /**
+     * Un repaso según la librería, que cuenta los días transcurridos como periodos completos de 24 horas. En una
+     * tarjeta en repaso se le pasa el último repaso colocado a tantas veces 24 horas como días de estudio han
+     * pasado: lo de anoche cuenta como un día y no como el mismo día.
+     */
+    private io.github.openspacedrepetition.Card answer(Scheduler scheduler, io.github.openspacedrepetition.Card current,
+            int rating, Instant at) {
+        if (current.getState() == State.REVIEW && current.getLastReview() != null) {
+            current = new io.github.openspacedrepetition.Card(current);
+            current.setLastReview(at.minus(Duration.ofDays(calendar.daysBetween(current.getLastReview(), at))));
+        }
+        return scheduler.reviewCard(current, rating(rating), at).card();
+    }
+
+    /**
      * Revisa la tarjeta y aplica el fuzz al intervalo cuando la tarjeta queda en repaso. Se usa tanto en la
      * previsualización como al guardar, con la misma semilla, para que ambas coincidan.
      */
     private io.github.openspacedrepetition.Card reviewWithFuzz(Card card, Scheduler scheduler,
             io.github.openspacedrepetition.Card current, int rating, Instant now) {
-        io.github.openspacedrepetition.Card next = scheduler.reviewCard(current, rating(rating), now).card();
+        io.github.openspacedrepetition.Card next = answer(scheduler, current, rating, now);
         if (next.getState() == State.REVIEW) {
             int days = (int) Duration.between(now, next.getDue()).toDays();
             if (days >= 3) {
                 double random = new java.util.Random(fuzzSeed(card)).nextDouble();
-                next.setDue(now.plus(Duration.ofDays(fuzzedDays(days, random, MAXIMUM_INTERVAL_DAYS))));
+                days = fuzzedDays(days, random, MAXIMUM_INTERVAL_DAYS);
             }
+            next.setDue(calendar.plusDays(now, days));
         }
         return next;
     }
@@ -110,8 +141,7 @@ public class FsrsSchedulerService {
 
         if (!history.isEmpty()) {
             for (Review review : history) {
-                CardAndReviewLog result = scheduler.reviewCard(fsrs, rating(review.getRating()), review.getReviewedAt());
-                fsrs = result.card();
+                fsrs = answer(scheduler, fsrs, review.getRating(), review.getReviewedAt());
             }
             return fsrs;
         }
@@ -143,6 +173,10 @@ public class FsrsSchedulerService {
     }
 
     public Map<String, Map<Integer, String>> previewAll(Collection<Card> cards) {
+        return previewAll(cards, Instant.now());
+    }
+
+    Map<String, Map<Integer, String>> previewAll(Collection<Card> cards, Instant now) {
         List<Card> legacyCards = cards.stream()
                 .filter(card -> card.getFsrsState() == null || card.getFsrsState().isBlank())
                 .toList();
@@ -157,14 +191,15 @@ public class FsrsSchedulerService {
         for (Card card : cards) {
             Map<Integer, String> options = new HashMap<>();
             List<Review> history = historyByCard.getOrDefault(card.getId(), List.of());
-            Instant now = Instant.now();
             for (int value = 1; value <= 4; value++) {
                 // A fresh scheduler per option makes preview fuzzing identical to the subsequent
                 // persisted answer, regardless of which other buttons were calculated first.
                 Scheduler scheduler = schedulerFor();
                 io.github.openspacedrepetition.Card current = stateFor(card, scheduler, history);
                 io.github.openspacedrepetition.Card next = reviewWithFuzz(card, scheduler, current, value, now);
-                options.put(value, format(Duration.between(now, next.getDue())));
+                options.put(value, next.getState() == State.REVIEW
+                        ? calendar.daysBetween(now, next.getDue()) + "d"
+                        : format(Duration.between(now, next.getDue())));
             }
             result.put(card.getId(), Map.copyOf(options));
         }
@@ -172,11 +207,15 @@ public class FsrsSchedulerService {
     }
 
     public void apply(Card card, int rating, Integer customIntervalMinutes) {
+        apply(card, rating, customIntervalMinutes, Instant.now());
+    }
+
+    /** Aplica la respuesta dada en {@code now}, que puede ser anterior a este momento (repasos hechos sin conexión). */
+    public void apply(Card card, int rating, Integer customIntervalMinutes, Instant now) {
         Scheduler scheduler = schedulerFor();
         List<Review> history = card.getFsrsState() == null || card.getFsrsState().isBlank()
                 ? reviews.findByCardIdOrderByReviewedAtDesc(card.getId()) : List.of();
         io.github.openspacedrepetition.Card current = stateFor(card, scheduler, history);
-        Instant now = Instant.now();
         io.github.openspacedrepetition.Card next = reviewWithFuzz(card, scheduler, current, rating, now);
 
         // Intervalo a mano: el repaso cuenta como uno normal (estabilidad, dificultad, último repaso e
@@ -184,8 +223,10 @@ public class FsrsSchedulerService {
         // «Set due date» de Anki. Si se aplaza un día o más, la tarjeta sale de los pasos de aprendizaje:
         // si no, al volver seguiría en pasos de minutos aunque hayan pasado semanas.
         if (customIntervalMinutes != null) {
-            next.setDue(now.plus(Duration.ofMinutes(customIntervalMinutes)));
-            if (customIntervalMinutes >= 1440 && next.getState() != State.REVIEW) {
+            next.setDue(customIntervalMinutes % MINUTES_PER_DAY == 0
+                    ? calendar.plusDays(now, customIntervalMinutes / MINUTES_PER_DAY)
+                    : now.plus(Duration.ofMinutes(customIntervalMinutes)));
+            if (customIntervalMinutes >= MINUTES_PER_DAY && next.getState() != State.REVIEW) {
                 next.setState(State.REVIEW);
                 next.setStep(null);
             }
@@ -195,7 +236,12 @@ public class FsrsSchedulerService {
         card.setDue(next.getDue());
         card.setState(next.getState().name().toLowerCase());
         card.setLearningStep(next.getStep() == null ? 0 : next.getStep());
-        card.setIntervalDays(Math.max(0, Duration.between(now, next.getDue()).toMillis() / 86_400_000.0));
+        // Por debajo de un día, la cola respeta la hora exacta; a partir de uno, cuenta por día de estudio.
+        double intervalDays;
+        if (customIntervalMinutes != null) intervalDays = customIntervalMinutes / (double) MINUTES_PER_DAY;
+        else if (next.getState() == State.REVIEW) intervalDays = calendar.daysBetween(now, next.getDue());
+        else intervalDays = Math.max(0, Duration.between(now, next.getDue()).toMillis() / 86_400_000.0);
+        card.setIntervalDays(intervalDays);
         card.setRepetitions((card.getRepetitions() == null ? 0 : card.getRepetitions()) + 1);
         if (rating == 1 && "review".equals(current.getState().name().toLowerCase())) {
             card.setLapses((card.getLapses() == null ? 0 : card.getLapses()) + 1);

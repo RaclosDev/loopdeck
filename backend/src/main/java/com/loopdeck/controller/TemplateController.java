@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,11 +29,12 @@ public class TemplateController {
     }
 
     @PostMapping("/import")
-    public ResponseEntity<Deck> importTemplate(@RequestParam String type, Authentication authentication) {
+    public ResponseEntity<Deck> importTemplate(@RequestParam String type, Authentication authentication,
+            @RequestHeader(value = "Idempotency-Key", required = false) String requestKey) {
         if (type == null || !type.matches("^[a-zA-Z0-9_-]+$")) {
             throw new IllegalArgumentException("Invalid template type format");
         }
         
-        return ResponseEntity.ok(templateService.importTemplate(authentication.getName(), type));
+        return ResponseEntity.ok(templateService.importTemplate(authentication.getName(), type, requestKey));
     }
 }

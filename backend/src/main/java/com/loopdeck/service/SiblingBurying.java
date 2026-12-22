@@ -26,9 +26,13 @@ public class SiblingBurying {
         this.zone = ZoneId.of(zone);
     }
 
-    /** Entierra las hermanas de {@code cardId}; se llama dentro de la transacción del repaso. */
-    public int buryAfterReview(String noteId, String cardId, Instant now) {
-        return cards.burySiblings(noteId, cardId, now);
+    /**
+     * Entierra las hermanas de {@code cardId}; se llama dentro de la transacción del repaso. Una respuesta dada sin
+     * conexión en un día de estudio anterior ya no entierra nada: el día en que debían esperar ha pasado.
+     */
+    public int buryAfterReview(String noteId, String cardId, Instant reviewedAt) {
+        if (reviewedAt.isBefore(StudyDay.startOf(Instant.now(), zone))) return 0;
+        return cards.burySiblings(noteId, cardId, reviewedAt);
     }
 
     /**

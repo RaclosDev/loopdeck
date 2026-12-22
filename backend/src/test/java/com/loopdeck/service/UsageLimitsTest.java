@@ -49,7 +49,7 @@ class UsageLimitsTest {
         DeckMapper mapper = mock(DeckMapper.class);
         when(mapper.toEntity(any())).thenReturn(new Deck());
         when(decks.countByUserId("u1")).thenReturn((long) UsageLimits.MAX_DECKS);
-        DeckService service = new DeckService(decks, mock(CardRepository.class), mapper);
+        DeckService service = new DeckService(decks, mock(CardRepository.class), mapper, null, null);
 
         assertThrows(ConflictException.class,
                 () -> service.createDeck("u1", new DeckService.CreateDeckRequest("Nuevo", "", null)));
@@ -64,7 +64,7 @@ class UsageLimitsTest {
         DeckRepository decks = mock(DeckRepository.class);
         when(decks.findByIdAndUserId("d", "u1")).thenReturn(Optional.of(new Deck()));
         when(notes.countByUserId("u1")).thenReturn((long) UsageLimits.MAX_NOTES);
-        CardService service = new CardService(notes, cards, decks, null);
+        CardService service = new CardService(notes, cards, decks, null, null, null);
 
         assertThrows(ConflictException.class, () -> service.createNote("u1",
                 new CardService.CreateNoteRequest("d", "basic", "{\"front\":\"f\",\"back\":\"b\"}", "")));
@@ -86,5 +86,39 @@ class UsageLimitsTest {
         assertThrows(ConflictException.class, () -> service.importNotes("u1", "d", List.of(request, request), null));
 
         verifyNoInteractions(jdbc);
+    }
+
+    private static final String PHOTO = "{\"front\":\"" + "x".repeat(200_000) + "\",\"back\":\"b\"}";
+
+    @Test
+    void aFullAccountCannotAddContentByCreatingOrImporting() {
+        DeckRepository decks = mock(DeckRepository.class);
+        NoteRepository notes = mock(NoteRepository.class);
+        CardRepository cards = mock(CardRepository.class);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(decks.findByIdAndUserId("d", "u1")).thenReturn(Optional.of(new Deck()));
+        when(notes.sumContentBytesByUserId("u1")).thenReturn(UsageLimits.MAX_NOTE_BYTES_TOTAL - 1_000);
+        var photo = new CardService.CreateNoteRequest("d", "basic", PHOTO, "");
+
+        assertThrows(ConflictException.class, () -> new CardService(notes, cards, decks, null, null, null).createNote("u1", photo));
+        assertThrows(ConflictException.class, () -> new NoteImportService(decks, notes, jdbc, new ObjectMapper()).importNotes("u1", "d", List.of(photo), null));
+
+        verify(notes, never()).save(any());
+        verifyNoInteractions(cards, jdbc);
+    }
+
+    @Test
+    void aFullAccountCanStillCorrectTextShrinkAndDeleteButNotKeepAddingPhotos() {
+        NoteRepository notes = mock(NoteRepository.class);
+        var note = com.loopdeck.model.Note.builder().id("n").userId("u1").deckId("d").noteType("basic").fieldsJson(PHOTO).build();
+        when(notes.findByIdAndUserId("n", "u1")).thenReturn(Optional.of(note));
+        when(notes.sumContentBytesByUserId("u1")).thenReturn(UsageLimits.MAX_NOTE_BYTES_TOTAL + 5_000_000);
+        CardService service = new CardService(notes, mock(CardRepository.class), mock(DeckRepository.class), null, null, null);
+
+        assertThrows(ConflictException.class, () -> service.updateNote("u1", "n",
+                new CardService.UpdateNoteRequest(PHOTO.replace("\"b\"", "\"" + "y".repeat(100) + "\""), null)));
+        assertDoesNotThrow(() -> service.updateNote("u1", "n", new CardService.UpdateNoteRequest("{\"front\":\"f\",\"back\":\"b\"}", null)));
+        assertDoesNotThrow(() -> service.updateNote("u1", "n", new CardService.UpdateNoteRequest("{\"front\":\"f corregido\",\"back\":\"b\"}", null)));
+        assertDoesNotThrow(() -> service.deleteNote("u1", "n"));
     }
 }
