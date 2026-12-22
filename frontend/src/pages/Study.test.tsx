@@ -102,3 +102,32 @@ it('says there is nothing to review instead of celebrating a session that never 
   open();
   expect(await screen.findByRole('heading', { name: '¡Al día!' })).toBeVisible();
 });
+
+it('a double tap on a rating does not show the next answer unread', () => {
+  vi.useFakeTimers();
+  show();
+  act(() => void vi.advanceTimersByTime(300));
+  fireEvent.click(good());
+  const next = screen.getByRole('button', { name: 'Mostrar respuesta' });
+  expect(next).toHaveStyle({ pointerEvents: 'none' });
+  act(() => void vi.advanceTimersByTime(300));
+  expect(next).toHaveStyle({ pointerEvents: 'auto' });
+});
+
+it('says when the failed card comes back instead of celebrating the end', async () => {
+  const due = new Date(Date.now() + 60_000).toISOString();
+  vi.mocked(studyApi.reviewCard).mockImplementation(
+    async (id) => ({ card: { id, state: 'learning', due }, reviewId: id }) as never,
+  );
+  for (let i = 0; i < 2; i++) {
+    show();
+    vi.mocked(studyApi.getBatch).mockResolvedValue({
+      items: [],
+      counts: { newCount: 0, learningCount: 0, reviewCount: 0 },
+      hasMore: false,
+    } as never);
+    fireEvent.click(screen.getByRole('button', { name: /Olvidada/ }));
+  }
+  expect(await screen.findByRole('heading', { name: '¡Hecho por ahora!' })).toBeVisible();
+  expect(screen.getByText(/2 tarjetas vuelven a partir de las/)).toBeVisible();
+});

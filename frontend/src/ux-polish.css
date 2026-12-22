@@ -33,6 +33,7 @@
 .browser-page,
 .stats-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 .browser-filters {
@@ -68,6 +69,9 @@
 }
 .note-content {
   overflow-wrap: anywhere;
+}
+.note-content pre {
+  overflow-x: auto;
 }
 .stats-page .kpi-grid {
   margin: 0;
@@ -268,6 +272,22 @@
   color: var(--color-primary-foreground);
   white-space: pre-wrap;
 }
+.tutor-report {
+  min-height: 44px;
+  margin-bottom: -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tutor-report:disabled {
+  text-decoration: none;
+  cursor: default;
+}
 .tutor-typing {
   align-self: flex-start;
   padding: 12px 16px;
@@ -435,7 +455,8 @@
   transition: box-shadow var(--transition-fast);
 }
 .add-card-editor:focus-within {
-  box-shadow: none;
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
 }
 .add-card-tools {
   display: flex;
@@ -729,6 +750,10 @@
   /* Con el teclado abierto no hay barra inferior: los botones bajan hasta él. */
   body:has(:is(input, [contenteditable='true']):focus) .add-card-actions {
     bottom: 8px;
+  }
+  /* Al enfocar las etiquetas, que no queden debajo de los botones. */
+  #add-card-tags {
+    scroll-margin-bottom: 96px;
   }
 }
 

@@ -35,6 +35,13 @@ describe('api client session handling', () => {
     expect(window.location.href).toBe('/');
   });
 
+  it('also signs out when the renewal itself is forbidden (403)', async () => {
+    api.defaults.adapter = (config) => respond(config, config.url === '/auth/refresh' ? 403 : 401);
+    await expect(api.get('/decks')).rejects.toBeTruthy();
+    expect(localStorage.getItem('loopdeck_jwt_token')).toBeNull();
+    expect(window.location.href).toBe('/');
+  });
+
   it('does not try to refresh (and so cannot revive a closed session) without a token', async () => {
     localStorage.removeItem('loopdeck_jwt_token');
     const calls: string[] = [];

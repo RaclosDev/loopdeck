@@ -17,7 +17,8 @@ const REFRESH_TIMEOUT_MS = 15_000;
 const EXPIRY_LEEWAY_MS = 10_000;
 
 /**
- * Un refresco que no llegó a decidir nada: sin red, tiempo agotado o fallo del servidor (5xx).
+ * Un refresco que no llegó a decidir nada: sin red, tiempo agotado, límite de peticiones o fallo del
+ * servidor (408, 429 y 5xx).
  * No es lo mismo que un rechazo (401/403): en ese caso la sesión sí ha terminado.
  */
 class RefreshUnavailable extends Error {}
@@ -115,7 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             method: 'POST',
             signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
           });
-          if (res.status >= 500) throw new RefreshUnavailable('Refresh unavailable');
+          if (res.status >= 500 || res.status === 408 || res.status === 429)
+            throw new RefreshUnavailable('Refresh unavailable');
           if (!res.ok) throw new Error('Refresh failed');
           const data = await res.json();
           if (!data.token) throw new Error('No token in response');

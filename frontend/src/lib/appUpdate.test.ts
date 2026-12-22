@@ -85,9 +85,12 @@ it('a tab with a draft is not stuck in the old version when another tab activate
 });
 
 it('does not reload when the first service worker takes control', async () => {
+  // Nada espera: el primero se activa solo.
+  waiting = null;
   await start(null);
   takesControl();
   await vi.advanceTimersByTimeAsync(0);
+  expect(postMessage).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
 });
 

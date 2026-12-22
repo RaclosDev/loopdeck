@@ -235,6 +235,11 @@ body.light-mode .sheet-canvas {
   margin-right: 4px;
   font-variant-numeric: tabular-nums;
 }
+.today-returning {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
 .today-bar {
   display: flex;
   gap: 2px;

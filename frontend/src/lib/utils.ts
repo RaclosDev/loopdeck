@@ -6,6 +6,13 @@ export function htmlToText(html: string): string {
   return DOMPurify.sanitize(html, { ALLOWED_TAGS: [], KEEP_CONTENT: true });
 }
 
+/** El contenido de una tarjeta no puede salirse de ella y tapar la pantalla. */
+const LAYER_STYLES = ['position', 'z-index', 'inset', 'top', 'right', 'bottom', 'left'];
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (!(node instanceof HTMLElement) || !node.hasAttribute('style')) return;
+  for (const name of LAYER_STYLES) node.style.removeProperty(name);
+});
+
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
   return DOMPurify.sanitize(html, {
@@ -43,6 +50,12 @@ export function sanitizeHtml(html: string): string {
     ALLOWED_ATTR: ['href', 'target', 'class', 'style', 'src', 'alt', 'title'],
     ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   });
+}
+
+/** Si una cara enseña algo: texto que no sean espacios (`&nbsp;` incluido) o una imagen. */
+export function hasCardContent(html: string): boolean {
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  return (body.textContent ?? '').trim() !== '' || body.querySelector('img') !== null;
 }
 
 /**

@@ -87,7 +87,7 @@ function StudyGuide() {
               <div
                 key={item.id}
                 style={{
-                  background: 'var(--bg-glass-strong)',
+                  background: 'var(--paper)',
                   border: '1px solid var(--border-subtle)',
 
                   borderRadius: 'var(--radius-lg)',
@@ -164,14 +164,16 @@ function StudyGuide() {
         </div>
       )}
 
-      <div style={{ textAlign: 'center', marginTop: '3rem' }}>
-        <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>
-          ¿Ya te suenan los conceptos?
-        </p>
-        <button className="btn btn-primary" onClick={() => navigate(`/study/${deckId}`)}>
-          Empezar a Memorizar
-        </button>
-      </div>
+      {notes.length > 0 && (
+        <div style={{ textAlign: 'center', marginTop: '3rem' }}>
+          <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>
+            ¿Ya te suenan los conceptos?
+          </p>
+          <button className="btn btn-primary" onClick={() => navigate(`/study/${deckId}`)}>
+            Empezar a memorizar
+          </button>
+        </div>
+      )}
     </div>
   );
 }

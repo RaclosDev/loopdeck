@@ -104,7 +104,7 @@ for (const [width, height] of [
       page.getByRole('button', { name: /Difícil/ }),
       page.getByRole('button', { name: /Bien/ }),
       page.getByRole('button', { name: /Fácil/ }),
-      page.getByRole('button', { name: 'Elegir cuándo repasar esta tarjeta' }),
+      page.getByRole('button', { name: 'Elegir otro momento para repasar esta tarjeta' }),
       page.getByRole('button', { name: 'Deshacer' }),
     ];
     const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
@@ -134,4 +134,42 @@ test('short cards keep the classic layout', async ({ page }) => {
   await page.goto(`/study/${deck.id}`);
   await expect(page.locator('.study-session')).not.toHaveClass(/study-session--reading/);
   await expect(page.getByRole('button', { name: 'Mostrar respuesta' })).toBeVisible();
+});
+
+test('al girar la tarjeta, el foco pasa a la respuesta', async ({ page }) => {
+  await fixture(page, [note('short', 'Mitocondria', 'Da energía a la célula')]);
+  await page.goto(`/study/${deck.id}`);
+  await page.getByRole('button', { name: 'Mostrar respuesta', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent))
+    .toContain('Da energía a la célula');
+});
+
+test('el código largo no ensancha las opciones del test ni las tarjetas de Explorar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const code = (id: string) =>
+    `<pre><code>${`private_static_final_ThreadLocal_${id}_`.repeat(6)}</code></pre>`;
+  const all = ['a', 'b', 'c', 'd'].map((id) => note(id, code(`frente_${id}`), code(id)));
+  await fixture(page, all);
+  await page.route('**/study-notes?**', (route) =>
+    route.fulfill({ json: { notes: all, total: all.length, next: null } }),
+  );
+  const widest = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((items) => Math.max(...items.map((item) => item.getBoundingClientRect().right)));
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+  await page.goto(`/hub/${deck.id}/quiz`);
+  await expect(page.getByRole('group', { name: 'Opciones' }).getByRole('button')).toHaveCount(4);
+  expect(await widest('[aria-label="Opciones"] button')).toBeLessThanOrEqual(390);
+  expect(await fits()).toBe(true);
+
+  await page.goto(`/hub/${deck.id}/explore`);
+  await expect(page.getByRole('button', { name: 'Voltear tarjeta' })).toBeVisible();
+  expect(await widest('.flashcard-content')).toBeLessThanOrEqual(390);
+  expect(await fits()).toBe(true);
 });

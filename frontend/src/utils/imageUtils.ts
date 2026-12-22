@@ -1,8 +1,14 @@
+import { htmlToText } from '../lib/utils';
+
 /**
  * Utility to compress images pasted from clipboard before inserting them as Base64.
  * Returns a Promise that resolves to the compressed Base64 string.
  */
-export const compressImageFromPaste = (file: File, maxWidth = 800, quality = 0.7): Promise<string> => {
+export const compressImageFromPaste = (
+  file: File,
+  maxWidth = 800,
+  quality = 0.7,
+): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -25,6 +31,9 @@ export const compressImageFromPaste = (file: File, maxWidth = 800, quality = 0.7
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (ctx) {
+          // JPEG no guarda transparencia: sin fondo, un dibujo negro sobre transparente saldría todo negro.
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
           const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
           resolve(compressedBase64);
@@ -41,9 +50,23 @@ export const compressImageFromPaste = (file: File, maxWidth = 800, quality = 0.7
 /**
  * Handles paste event on a contenteditable element to compress images.
  */
-export const handleImagePaste = async (e: React.ClipboardEvent<HTMLDivElement> | ClipboardEvent, onImageInsert?: () => void) => {
-  const clipboardData = (e as React.ClipboardEvent<HTMLDivElement>).clipboardData || ('originalEvent' in e && (e as unknown as { originalEvent: { clipboardData: DataTransfer } }).originalEvent?.clipboardData) || (e as ClipboardEvent).clipboardData;
+export const handleImagePaste = async (
+  e: React.ClipboardEvent<HTMLDivElement> | ClipboardEvent,
+  onImageInsert?: () => void,
+) => {
+  const clipboardData =
+    (e as React.ClipboardEvent<HTMLDivElement>).clipboardData ||
+    ('originalEvent' in e &&
+      (e as unknown as { originalEvent: { clipboardData: DataTransfer } }).originalEvent
+        ?.clipboardData) ||
+    (e as ClipboardEvent).clipboardData;
   if (!clipboardData) return;
+  // Excel y Word copian el texto y, además, una imagen de cómo se ve: vale el texto.
+  if (
+    clipboardData.getData('text/plain').trim() ||
+    htmlToText(clipboardData.getData('text/html')).trim()
+  )
+    return;
   const items = clipboardData.items;
 
   for (let index = 0; index < items.length; index++) {
@@ -57,7 +80,7 @@ export const handleImagePaste = async (e: React.ClipboardEvent<HTMLDivElement> |
           // Insert the compressed image at cursor position
           const imgHtml = `<img src="${compressedDataUrl}" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" alt="Imagen pegada"/>`;
           document.execCommand('insertHTML', false, imgHtml);
-          
+
           // Callback if needed (e.g. to update react state)
           if (onImageInsert) {
             onImageInsert();

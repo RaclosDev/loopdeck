@@ -1,0 +1,79 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AxiosError } from 'axios';
+import toast from 'react-hot-toast';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { notesApi } from '../services/api';
+import Browser from './Browser';
+
+vi.mock('../services/api', () => ({
+  notesApi: { getPage: vi.fn(), getTags: vi.fn(), update: vi.fn(), delete: vi.fn() },
+}));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
+vi.mock('../hooks/useDecks', () => ({
+  useDecks: () => ({
+    data: [{ id: 'deck', name: 'Mazo' }],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
+
+const HOSTILE = '<img src="/x.png" onerror="x()"><b>texto</b>';
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  vi.mocked(notesApi.getTags).mockResolvedValue([]);
+  const note = {
+    id: 'n',
+    noteType: 'basic',
+    fieldsJson: JSON.stringify({ front: `Frente ${HOSTILE}`, back: `Dorso ${HOSTILE}` }),
+    tags: '',
+  };
+  vi.mocked(notesApi.getPage).mockResolvedValue({
+    items: [{ note, state: 'new' }],
+    total: 1,
+  } as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Browser />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar tarjeta' }));
+});
+
+const side = (name: string) => screen.getByRole('textbox', { name: `${name} de la tarjeta` });
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+it('sanitizes the cards in the list and in the editor', () => {
+  // Cuatro: las dos caras en la lista y las dos en el editor.
+  expect(document.querySelectorAll('img[src="/x.png"]')).toHaveLength(4);
+  expect(document.querySelector('[onerror]')).toBeNull();
+});
+
+it('does not save a card with an empty side', () => {
+  const back = side('Dorso');
+  back.innerHTML = '&nbsp;<br>';
+  fireEvent.input(back);
+  save();
+  expect(notesApi.update).not.toHaveBeenCalled();
+  expect(toast.error).toHaveBeenCalledWith('El frente y el dorso son obligatorios');
+});
+
+it('says that the card was deleted elsewhere and refreshes the list', async () => {
+  vi.mocked(notesApi.update).mockRejectedValue(
+    new AxiosError('no', 'ERR', undefined, undefined, { status: 404 } as never),
+  );
+  save();
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Esa tarjeta ya no existe: se ha borrado en otro sitio.',
+    ),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(notesApi.getPage).toHaveBeenCalledTimes(2));
+});

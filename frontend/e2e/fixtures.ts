@@ -17,6 +17,8 @@ export const test = base.extend<{ unexpectedApiCalls: string[] }>({
             return route.fulfill({ status: 401, json: {} });
           case 'GET /version':
             return route.fulfill({ json: { version: 'fixture' } });
+          // Cada sesión que se abre cuenta su zona horaria.
+          case 'PUT /users/me/time-zone':
           case 'POST /vitals':
           case 'POST /client-errors':
             return route.fulfill({ status: 204 });

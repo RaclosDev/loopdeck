@@ -319,4 +319,27 @@ describe('importing in bulk', () => {
     expect(calls[1]).toEqual(calls[0]);
     await waitFor(() => expect(localStorage.getItem('loopdeck_card_draft:ana')).toBeNull());
   });
+
+  it('shows the import still running after leaving and coming back, without starting another', async () => {
+    let answer: (cards: object[]) => void = () => undefined;
+    vi.mocked(aiApi.massDefine).mockReturnValue(
+      new Promise((resolve) => (answer = resolve as typeof answer)) as never,
+    );
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    const first = open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    fireEvent.change(screen.getByLabelText('Lista de conceptos'), { target: { value: 'Uno' } });
+    fireEvent.click(screen.getByRole('button', { name: /Generar y añadir/ }));
+    first.unmount();
+    open();
+    const list = screen.getByLabelText('Lista de conceptos');
+    expect(list).toHaveValue('Uno');
+    for (const button of screen.queryAllByRole('button', { name: /Generar y añadir/ }))
+      expect(button).toBeDisabled();
+    await act(async () => answer([{ front: 'Uno', back: 'A' }]));
+    await waitFor(() => expect(list).toHaveValue(''));
+    expect(aiApi.massDefine).toHaveBeenCalledTimes(1);
+    expect(notesApi.importBulk).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Generar y añadir/ })).toBeInTheDocument();
+  });
 });

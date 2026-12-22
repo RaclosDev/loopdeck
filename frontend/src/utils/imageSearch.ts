@@ -11,6 +11,8 @@ export interface ImageResult {
   /** Miniatura de tamaño razonable que se inserta en la tarjeta. */
   url: string;
   title: string;
+  /** Autoría y licencia («Ana Ruiz · CC BY-SA 4.0»), que casi todas exigen citar. */
+  credit?: string;
 }
 
 const THUMB_WIDTH = 640;
@@ -114,7 +116,8 @@ function commonsUrl(query: string) {
   return `https://commons.wikimedia.org/w/api.php?${params}`;
 }
 
-type Candidate = ImageResult & { key: string };
+/** `file`: título del archivo en Commons, para pedir su autoría. */
+type Candidate = ImageResult & { key: string; file: string };
 
 async function searchCommons(query: string, signal?: AbortSignal): Promise<Candidate[]> {
   const allowNoise = NOISE.test(query) || query.startsWith('haswbstatement:');
@@ -126,13 +129,20 @@ async function searchCommons(query: string, signal?: AbortSignal): Promise<Candi
     if (info.width !== undefined && info.width < MIN_WIDTH) return [];
     const title = cleanTitle(page.title);
     if (!allowNoise && NOISE.test(title)) return [];
-    return [{ url: info.thumburl, title, key: fileKey(page.title) }];
+    return [{ url: info.thumburl, title, key: fileKey(page.title), file: page.title }];
   });
 }
 
 const articleImage = (page: WikiPage): Candidate[] =>
   page.thumbnail?.source && page.pageimage && page.thumbnail.width >= MIN_WIDTH
-    ? [{ url: page.thumbnail.source, title: page.title, key: fileKey(page.pageimage) }]
+    ? [
+        {
+          url: page.thumbnail.source,
+          title: page.title,
+          key: fileKey(page.pageimage),
+          file: `File:${page.pageimage}`,
+        },
+      ]
     : [];
 
 /**
@@ -143,6 +153,47 @@ const depictsQuery = (page: WikiPage | undefined) => {
   const item = page?.pageprops?.wikibase_item;
   return item && /^Q\d+$/.test(item) ? `haswbstatement:P180=${item}` : undefined;
 };
+
+interface CreditPage {
+  title: string;
+  imageinfo?: { extmetadata?: Record<string, { value?: unknown } | undefined> }[];
+}
+
+/** El autor llega como HTML (un enlace a su página, a veces con saltos de línea). */
+const plain = (html: unknown) =>
+  typeof html === 'string'
+    ? (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80)
+    : '';
+
+/** Autoría y licencia de cada archivo, por su clave. Si no se pueden pedir, la búsqueda sigue sin ellas. */
+async function findCredits(files: string[], signal?: AbortSignal): Promise<Map<string, string>> {
+  const credits = new Map<string, string>();
+  if (files.length === 0) return credits;
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    origin: '*',
+    titles: files.join('|'),
+    prop: 'imageinfo',
+    iiprop: 'extmetadata',
+    iiextmetadatafilter: 'Artist|LicenseShortName',
+  });
+  try {
+    const url = `https://commons.wikimedia.org/w/api.php?${params}`;
+    for (const page of await getPages<CreditPage>(url, signal)) {
+      const data = page.imageinfo?.[0]?.extmetadata;
+      const credit = [plain(data?.Artist?.value), plain(data?.LicenseShortName?.value)];
+      if (credit.some(Boolean))
+        credits.set(fileKey(page.title), credit.filter(Boolean).join(' · '));
+    }
+  } catch {
+    // Mejor las fotos sin el dato que ninguna foto.
+  }
+  return credits;
+}
 
 const settle = <T>(promise: Promise<T>) => Promise.allSettled([promise]).then(([result]) => result);
 
@@ -224,13 +275,18 @@ export async function findImages(term: string, signal?: AbortSignal): Promise<Im
   ];
 
   const seen = new Set<string>();
-  const images: ImageResult[] = [];
-  for (const { url, title, key } of collected) {
+  const chosen: Candidate[] = [];
+  for (const candidate of collected) {
+    const { url, key } = candidate;
     if (seen.has(key) || seen.has(url)) continue;
     seen.add(key);
     seen.add(url);
-    images.push({ url, title });
-    if (images.length === MAX_RESULTS) break;
+    chosen.push(candidate);
+    if (chosen.length === MAX_RESULTS) break;
   }
-  return images;
+  const credits = await findCredits(
+    chosen.map(({ file }) => file),
+    signal,
+  );
+  return chosen.map(({ url, title, key }) => ({ url, title, credit: credits.get(key) }));
 }

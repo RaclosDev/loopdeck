@@ -22,6 +22,8 @@ const layers: Layer[] = [];
 const added = () => (window.history.state as HistoryState)?.layer ?? 0;
 
 let scheduled = false;
+/** Lo que espera a que se quite la entrada de una capa: cuántas capas debe haber como mucho. */
+let afterwards: { depth: number; action: () => void }[] = [];
 /** Se ha pedido retroceder para quitar entradas sobrantes y aún no ha ocurrido. */
 let removing: ReturnType<typeof setTimeout> | null = null;
 /** Si en este tiempo no ha ocurrido, el navegador lo ha descartado (se navegó a otro sitio). */
@@ -61,7 +63,11 @@ function reconcile() {
   if (current > layers.length) {
     removing = setTimeout(removed, REMOVE_TIMEOUT_MS);
     window.history.go(layers.length - current);
+    return;
   }
+  const ready = afterwards.filter(({ depth }) => layers.length <= depth);
+  afterwards = afterwards.filter(({ depth }) => layers.length > depth);
+  ready.forEach(({ action }) => action());
 }
 
 function removed() {
@@ -101,6 +107,16 @@ if (!EMBED) {
   window.addEventListener('beforeunload', handleBeforeUnload);
   window.addEventListener('pageshow', stay);
   // Si se recargó con algo abierto, su entrada sobra.
+  schedule();
+}
+
+/**
+ * Hace algo cuando la capa de arriba, que se está cerrando, ya no tiene entrada en el historial. Lo que
+ * cambia la dirección sin añadir entrada (los filtros de Explorar) cambiaría la de la capa y se perdería.
+ */
+export function afterLayerCloses(action: () => void) {
+  if (layers.length === 0 && added() === 0) return action();
+  afterwards.push({ depth: Math.max(0, layers.length - 1), action });
   schedule();
 }
 

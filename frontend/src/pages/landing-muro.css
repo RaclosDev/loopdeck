@@ -459,7 +459,8 @@ button.ld-tile[aria-pressed='true'] :is(.ld-tile__when, kbd) {
   padding: 7px 0;
   font-size: 0.92rem;
   font-weight: 600;
-  opacity: 0.45;
+  /* Por debajo de 0,65 el texto de las que esperan no llega al contraste mínimo. */
+  opacity: 0.65;
   transition: opacity 300ms var(--ld-ease);
 }
 .ld-bar.is-on {

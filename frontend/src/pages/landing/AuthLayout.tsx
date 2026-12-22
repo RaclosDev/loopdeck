@@ -45,7 +45,7 @@ export default function AuthLayout({
       <TitleTag id="auth-title" className="fam-access__title">
         Entra en LoopDeck
       </TitleTag>
-      <p className="fam-access__sub">Si es tu primera vez, se crea tu cuenta.</p>
+      <p className="fam-access__sub">Entra o crea tu cuenta con los mismos datos.</p>
       <AuthForm googleEnabled={googleEnabled} />
     </>
   );

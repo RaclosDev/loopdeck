@@ -14,11 +14,17 @@ import { useAuth } from '../context/AuthContext';
 import { Skeleton } from '../components/ui/skeleton';
 import { useReturnTo } from '../hooks/useReturnTo';
 import { useUnsavedWork } from '../lib/reloadGuard';
+import { returningText, useReturningCards } from '../lib/returningCards';
 import { sanitizeHtml } from '../lib/utils';
 import CustomReviewScheduleDialog from '../components/CustomReviewScheduleDialog';
 
-/** Tras mostrar la respuesta, los botones de nota ocupan el sitio del que se acaba de tocar. */
+/**
+ * Los botones de nota ocupan el sitio de «Mostrar respuesta», y al revés: durante este tiempo tras cada
+ * cambio, el segundo toque de un doble toque no cuenta.
+ */
 const TAP_GUARD_MS = 300;
+/** La sesión ya vuelve sola con la tarjeta cuando vence (useStudySession): aquí no hay nada que hacer. */
+const nothing = () => undefined;
 
 /** Al terminar, el botón con el foco ya no existe: se lleva al titular del resultado. */
 const focusOnMount = (element: HTMLElement | null) => element?.focus({ preventScroll: true });
@@ -60,6 +66,7 @@ export default function Study() {
     handleFlip,
     handleCustomInterval,
   } = useStudySession(deckId, settings?.studyOrder || 'new_first', user?.id);
+  const returning = useReturningCards(user?.id, nothing).filter((item) => item.deckId === deckId);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [customScheduleOpen, setCustomScheduleOpen] = useState(false);
   useEffect(() => {
@@ -113,11 +120,11 @@ export default function Study() {
   // Una versión nueva no debe cortar un repaso en marcha.
   useUnsavedWork(!!card && !isComplete);
 
-  // Un doble toque en «Mostrar respuesta» no puede calificar sin haberla leído.
-  const [ratingsReady, setRatingsReady] = useState(false);
+  // Un doble toque en «Mostrar respuesta» no puede calificar sin haberla leído, y uno en la nota no
+  // puede enseñar la respuesta siguiente. `tapsFor`: la cara para la que ya se admiten toques.
+  const [tapsFor, setTapsFor] = useState(false);
   useEffect(() => {
-    if (!flipped) return setRatingsReady(false);
-    const timer = setTimeout(() => setRatingsReady(true), TAP_GUARD_MS);
+    const timer = setTimeout(() => setTapsFor(flipped), TAP_GUARD_MS);
     return () => clearTimeout(timer);
   }, [flipped]);
 
@@ -226,12 +233,21 @@ export default function Study() {
     return (
       <div className="fade-in flex flex-col items-center justify-center min-h-[80vh] text-center px-4">
         <Trophy className="w-16 h-16 text-[var(--accent-primary)] mb-6" />
-        <h2 ref={focusOnMount} tabIndex={-1} className="text-3xl font-bold mb-3 outline-none">
-          ¡Sesión completada!
-        </h2>
+        <h1 ref={focusOnMount} tabIndex={-1} className="text-3xl font-bold mb-3 outline-none">
+          {returning.length > 0 ? '¡Hecho por ahora!' : '¡Sesión completada!'}
+        </h1>
         <p className="text-muted-foreground text-lg mb-8 max-w-md">
-          Has terminado todas las tarjetas de <strong className="text-primary">{deck?.name}</strong>
-          .
+          {returning.length > 0 ? (
+            <>
+              {returningText(returning.length, returning[0].due)} Si te quedas aquí, el repaso sigue
+              solo.
+            </>
+          ) : (
+            <>
+              Has terminado todas las tarjetas de{' '}
+              <strong className="text-primary">{deck?.name}</strong>.
+            </>
+          )}
         </p>
 
         <div
@@ -315,9 +331,13 @@ export default function Study() {
     return (
       <div className="fade-in flex flex-col items-center justify-center min-h-[80vh] text-center px-4">
         <CheckCircle2 className="w-16 h-16 text-emerald-500 mb-6" />
-        <h2 className="text-2xl font-bold mb-2">¡Al día!</h2>
+        <h1 className="text-2xl font-bold mb-2">
+          {returning.length > 0 ? 'Nada pendiente ahora' : '¡Al día!'}
+        </h1>
         <p className="text-muted-foreground text-lg mb-8 max-w-md">
-          No hay más tarjetas pendientes en este mazo.
+          {returning.length > 0
+            ? returningText(returning.length, returning[0].due)
+            : 'No hay más tarjetas pendientes en este mazo.'}
         </p>
         <button
           className="btn btn-primary"
@@ -331,7 +351,7 @@ export default function Study() {
   }
 
   // Solo se frena el toque, sin cambiar el aspecto: con el teclado se puede calificar al momento.
-  const ratingsStyle = { pointerEvents: ratingsReady ? 'auto' : 'none' } as const;
+  const tapStyle = { pointerEvents: tapsFor === flipped ? 'auto' : 'none' } as const;
 
   return (
     <div
@@ -410,6 +430,7 @@ export default function Study() {
             minHeight: 0,
             padding: reading ? '0.25rem 0' : '1rem 0',
             width: '100%',
+            ...(flipped ? undefined : tapStyle),
           }}
         >
           <FlashCard
@@ -436,13 +457,19 @@ export default function Study() {
             {!flipped ? (
               <button
                 className="btn btn-primary"
-                style={{ flex: 1, minHeight: '2.75rem', padding: '0 1rem', fontSize: '0.95rem' }}
+                style={{
+                  flex: 1,
+                  minHeight: '2.75rem',
+                  padding: '0 1rem',
+                  fontSize: '0.95rem',
+                  ...tapStyle,
+                }}
                 onClick={handleFlip}
               >
                 <Eye size={16} /> Mostrar respuesta
               </button>
             ) : (
-              <div className="flex min-w-0 flex-1" style={ratingsStyle}>
+              <div className="flex min-w-0 flex-1" style={tapStyle}>
                 <RatingButtons
                   compact
                   intervals={intervals}
@@ -484,13 +511,14 @@ export default function Study() {
                   padding: '1.25rem',
                   fontSize: '1.25rem',
                   borderRadius: 'var(--radius-xl)',
+                  ...tapStyle,
                 }}
                 onClick={handleFlip}
               >
                 <Eye size={20} /> Mostrar respuesta
               </button>
             ) : (
-              <div style={ratingsStyle}>
+              <div style={tapStyle}>
                 <RatingButtons
                   intervals={intervals}
                   onRate={handleRate}

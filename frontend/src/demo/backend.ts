@@ -788,6 +788,7 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
   }
 
   if (root === 'ai') {
+    if (id === 'reports') return undefined;
     if (id === 'chat')
       return { response: tutorReply(String(data.prompt ?? ''), String(data.context ?? '')) };
     if (id === 'mass-define')

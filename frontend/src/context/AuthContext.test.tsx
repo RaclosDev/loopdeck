@@ -134,12 +134,16 @@ describe('account data isolation', () => {
       expect(removeCache).not.toHaveBeenCalled();
     });
 
-    it('keeps the session when the server is down (5xx) or too slow', async () => {
-      fetchMock.mockResolvedValue({ ok: false, status: 503 });
-      const first = mount();
-      await screen.findByText('a');
-      expect(localStorage.getItem('loopdeck_jwt_token')).toBe(expired('a'));
-      first.unmount();
+    it('keeps the session when the server is down (5xx), too busy (429) or too slow', async () => {
+      for (const status of [503, 429, 408]) {
+        fetchMock.mockClear().mockResolvedValue({ ok: false, status });
+        const { unmount } = mount();
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        await act(async () => undefined);
+        expect(screen.getByText('a')).toBeInTheDocument();
+        expect(localStorage.getItem('loopdeck_jwt_token')).toBe(expired('a'));
+        unmount();
+      }
       fetchMock.mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
       mount();
       await screen.findByText('a');

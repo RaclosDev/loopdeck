@@ -117,7 +117,7 @@ it('a deck created offline fails at once, says why and can be repeated with the 
   await screen.findByRole('heading', { name: 'Historia' });
   setOnline(false);
   vi.mocked(decksApi.create).mockRejectedValue(noNetwork());
-  fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Nuevo mazo' }));
   fireEvent.change(await screen.findByLabelText('Nombre del mazo'), {
     target: { value: 'Química' },
   });

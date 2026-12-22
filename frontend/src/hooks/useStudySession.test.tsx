@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { studyApi } from '../services/api';
+import { setReturningCard, useReturningCards } from '../lib/returningCards';
 import { useStudySession } from './useStudySession';
 import type { DueCardDto, StudyBatch } from '../types';
 
@@ -581,4 +582,67 @@ it('sends a custom interval as a real "Good" review that stays in the history', 
   });
   expect(result.current.sessionStats).toMatchObject({ reviewed: 1, correct: 1 });
   expect(result.current.undoStack).toHaveLength(1);
+});
+
+it('asks again when another part of the app cancels the batch, instead of showing a load error', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.mocked(studyApi.getBatch)
+    .mockImplementationOnce(() => new Promise(() => undefined))
+    .mockResolvedValue(batch());
+  const { result } = session(client);
+  await act(() => client.cancelQueries());
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.queue).toHaveLength(1);
+});
+
+it.each([
+  ['comes back within hours', { due: 5 }, 1],
+  ['is left to the server when it is far away', { due: 7 }, 0],
+  ['never comes back once suspended', { due: 0, suspended: true }, 0],
+])('a failed card %s', async (_name, { due, ...card }, waiting) => {
+  vi.mocked(studyApi.getBatch).mockResolvedValueOnce(batch()).mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard).mockResolvedValue({
+    card: { ...failed(new Date(Date.now() + due * 3_600_000)), ...card },
+    reviewId: 'action',
+  });
+  const { result } = session();
+  const returning = renderHook(() => useReturningCards(undefined, () => undefined));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(1));
+  await waitFor(() => expect(result.current.isComplete).toBe(true));
+  expect(result.current.queue).toHaveLength(0);
+  expect(returning.result.current).toHaveLength(waiting);
+  act(() => setReturningCard('one', null));
+});
+
+it.each([
+  [
+    'a review due later today is shown first again',
+    'review',
+    '2026-03-11T02:00:00',
+    ['one', 'other'],
+  ],
+  ['a review of tomorrow is not', 'review', '2026-03-11T04:00:00', ['other']],
+  ['nor a learning step still to come', 'relearning', '2026-03-10T21:00:00', ['other']],
+])('after undoing, %s', async (_name, state, due, expected) => {
+  vi.useFakeTimers({ now: new Date('2026-03-10T20:00:00'), toFake: ['Date'] });
+  try {
+    const other = { ...pair, card: { ...pair.card, id: 'other' } };
+    const card = { ...pair.card, state, due: new Date(due).toISOString() };
+    vi.mocked(studyApi.getBatch)
+      .mockResolvedValueOnce(batch())
+      .mockResolvedValue(batch([other]));
+    vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'action' });
+    vi.mocked(studyApi.restoreCard).mockResolvedValue({ card, alreadyUndone: false });
+    const { result } = session();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.handleFlip());
+    await act(() => result.current.handleRate(3));
+    await act(() => result.current.handleUndo());
+    expect(result.current.queue.map((item) => item.card.id)).toEqual(expected);
+  } finally {
+    vi.useRealTimers();
+  }
 });

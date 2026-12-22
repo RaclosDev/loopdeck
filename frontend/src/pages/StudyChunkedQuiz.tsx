@@ -133,7 +133,7 @@ function StudyChunkedQuiz() {
             <span>Preguntas por bloque</span>
             <SelectMenu
               variant="pill"
-              aria-label="Tamaño del bloque"
+              aria-label="Preguntas por bloque"
               value={String(chunkSize)}
               onChange={(value) => changeChunkSize(parseInt(value, 10))}
               options={['5', '10', '20', '50'].map((size) => ({ value: size, label: size }))}

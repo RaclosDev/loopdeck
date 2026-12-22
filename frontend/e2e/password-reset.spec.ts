@@ -20,7 +20,7 @@ test('the login links to password recovery and the request shows a neutral confi
   await expect(page.getByRole('heading', { name: 'Recupera tu contraseña' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill('ana@example.com');
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
-  await expect(page.getByRole('status')).toContainText('Si hay una cuenta con ese correo');
+  await expect(page.getByRole('status')).toContainText('Si hay una cuenta con ese email');
   expect(body).toEqual({ email: 'ana@example.com' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

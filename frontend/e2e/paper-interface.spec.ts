@@ -259,7 +259,7 @@ test('editor fits narrow screens and exposes labelled inputs', async ({ page }) 
           ),
       );
     expect(clipped).toEqual([]);
-    await expect(page.getByRole('button', { name: /Seleccionar mazo/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Mazo:/ })).toBeVisible();
     if (width < 768) {
       await editor.focus();
       await expect(page.locator('.mobile-bottom-nav')).toBeHidden();
@@ -367,16 +367,16 @@ test('browser filters exact tags and keeps the selected deck in its URL', async 
     });
   });
   await page.goto('/browser?deck=paper-deck');
-  await page.getByLabel('Etiqueta', { exact: true }).click();
+  await page.getByRole('button', { name: /^Etiqueta:/ }).click();
   await page.getByRole('menuitemradio', { name: 'bio', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('1 nota');
   await expect(page.getByText('Concepto 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Concepto 2', { exact: true })).toHaveCount(0);
-  await page.getByLabel('Mazo', { exact: true }).click();
+  await page.getByRole('button', { name: /^Mazo:/ }).click();
   await page.getByRole('menuitemradio', { name: 'Historia', exact: true }).click();
   await expect(page).toHaveURL(/deck=history/);
   await page.reload();
-  await expect(page.getByLabel('Mazo', { exact: true })).toHaveText('Historia');
+  await expect(page.getByRole('button', { name: 'Mazo: Historia' })).toHaveText('Historia');
 });
 
 for (const width of [390, 1440]) {
@@ -436,7 +436,10 @@ test('login, registration and safe errors', async ({ page }) => {
   await page.getByLabel('Email', { exact: true }).fill('fixture@example.invalid');
   await page.getByLabel('Contraseña', { exact: true }).fill('fixture-only');
   await page.locator('button[type=submit]').click();
-  await expect(page.getByRole('alert')).toContainText('No se ha podido entrar');
+  // Puede ser la primera vez: se ofrece crear la cuenta en vez de darlo por error.
+  const offer = page.getByRole('group', { name: /No encontramos una cuenta con estos datos/ });
+  await expect(offer).toBeFocused();
+  await expect(offer.getByRole('button', { name: 'Crear cuenta nueva' })).toBeVisible();
   await noOverflow(page);
   if (process.env.LOOPDECK_SCREENSHOTS)
     await page.screenshot({
@@ -449,11 +452,11 @@ test('dialog keyboard, themes and reduced motion', async ({ page }) => {
   await fixture(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Crear un mazo' }).click();
+  await page.getByRole('button', { name: 'Nuevo mazo' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Crear un mazo' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Nuevo mazo' })).toBeFocused();
   await page.getByRole('button', { name: `Opciones del mazo ${deck.name}` }).click();
   await page.keyboard.press('Escape');
   await page.goto('/settings');
@@ -539,7 +542,7 @@ test('loading, empty and error surfaces remain usable', async ({ page }) => {
   await page.route('**/api/decks', (route) => route.fulfill({ status: 500, json: {} }));
   await page.reload();
   await expect(page.getByText('Error cargando mazos.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Crear un mazo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nuevo mazo' })).toBeVisible();
 });
 
 test('deck creation, notification and study rating use local fixtures', async ({ page }) => {
@@ -551,7 +554,7 @@ test('deck creation, notification and study rating use local fixtures', async ({
     return route.fulfill({ json: { card: { id: 'card-0' }, reviewId: body.requestId } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Crear un mazo' }).click();
+  await page.getByRole('button', { name: 'Nuevo mazo' }).click();
   await page.getByRole('textbox', { name: 'Nombre del mazo' }).fill('Mazo de prueba');
   await page.getByRole('button', { name: 'Crear', exact: true }).click();
   await expect(page.getByText('Mazo creado', { exact: true })).toBeVisible();
@@ -600,6 +603,7 @@ test('auto image offers several photos and builds an image card', async ({ page 
         thumburl: `https://upload.wikimedia.org/thumb/${name}.jpg`,
         mime: 'image/jpeg',
         width: 1200,
+        extmetadata: { Artist: { value: 'Ana' }, LicenseShortName: { value: 'CC BY 4.0' } },
       },
     ],
   });
@@ -619,6 +623,7 @@ test('auto image offers several photos and builds an image card', async ({ page 
   const dialog = page.getByRole('dialog', { name: 'Elige una foto de «perro»' });
   await expect(dialog.getByRole('button', { name: /Seleccionar imagen/ })).toHaveCount(2);
   await noOverflow(page);
+  await expect(dialog.getByText('Ana · CC BY 4.0')).toHaveCount(2);
   await dialog.getByRole('button', { name: 'Seleccionar imagen: Perro dos' }).click();
   await expect(dialog).toHaveCount(0);
   const editors = page.locator('[contenteditable="true"]');
@@ -626,6 +631,7 @@ test('auto image offers several photos and builds an image card', async ({ page 
     'src',
     'https://upload.wikimedia.org/thumb/Perro dos.jpg',
   );
+  await expect(editors.first().locator('img')).toHaveAttribute('title', /Ana · CC BY 4\.0/);
   await expect(editors.nth(1)).toHaveText('PERRO');
   await expect(editors.nth(1).locator('strong')).toHaveText('PERRO');
 });
@@ -692,6 +698,8 @@ test('browser requests bounded pages and searches the whole deck on the server',
 test('study continues after fifty cards and completes only after the last confirmed write', async ({
   page,
 }) => {
+  // Son 102 toques, y tras cada uno los botones esperan 300 ms por si es un doble toque.
+  test.slow();
   await fixture(page);
   const pending = Array.from({ length: 51 }, (_, i) => ({
     note: {

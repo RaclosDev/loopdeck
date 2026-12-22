@@ -13,6 +13,7 @@ import { accountApi, type Reauth } from '../services/api';
 import { reauthMessage } from '../lib/reauth';
 import { clearReviewOutbox } from '../lib/reviewOutbox';
 import { flushPendingReviews } from '../services/reviewSync';
+import LogoutDialog from '../components/LogoutDialog';
 import ReauthDialog from '../components/ReauthDialog';
 import PasskeySettings from '../components/PasskeySettings';
 import AccountSecuritySettings from '../components/AccountSecuritySettings';
@@ -123,12 +124,6 @@ export default function Settings() {
     setShowClearModal(true);
   };
 
-  const handleLogout = async () => {
-    await logout();
-    if (DEMO) return; // logout() ya ha salido de la demo
-    window.location.href = '/';
-  };
-
   const tabs = [
     { value: 'study', label: 'Estudio' },
     { value: 'appearance', label: 'Apariencia' },
@@ -188,6 +183,7 @@ export default function Settings() {
               <Button
                 type="button"
                 variant={currentTheme === 'dark' ? 'default' : 'secondary'}
+                aria-pressed={currentTheme === 'dark'}
                 onClick={() => handleThemeChange('dark')}
                 className="flex-1"
               >
@@ -196,6 +192,7 @@ export default function Settings() {
               <Button
                 type="button"
                 variant={currentTheme === 'light' ? 'default' : 'secondary'}
+                aria-pressed={currentTheme === 'light'}
                 onClick={() => handleThemeChange('light')}
                 className="flex-1"
               >
@@ -256,14 +253,17 @@ export default function Settings() {
                 Efecto de giro al voltear tarjetas
               </div>
             </div>
-            <input
-              type="checkbox"
-              className="w-6 h-6 accent-[var(--accent-primary)]"
-              id="animations-checkbox"
-              aria-label="Animaciones 3D de giro de tarjetas"
-              checked={settings.animationsEnabled ?? true}
-              onChange={(e) => updateSettings({ animationsEnabled: e.target.checked })}
-            />
+            <span className="ld-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                id="animations-checkbox"
+                aria-label="Animaciones 3D de giro de tarjetas"
+                checked={settings.animationsEnabled ?? true}
+                onChange={(e) => updateSettings({ animationsEnabled: e.target.checked })}
+              />
+              <span aria-hidden="true" />
+            </span>
           </label>
         </div>
       )}
@@ -274,10 +274,10 @@ export default function Settings() {
 
           {user && (
             <div className="flex items-center gap-4 p-5 bg-[var(--bg-glass-strong)] rounded-xl mb-6 border border-[var(--border-subtle)]">
-              <div className="w-14 h-14 rounded-full bg-[var(--accent-primary)] flex items-center justify-center text-2xl font-black text-primary-foreground">
+              <div className="w-14 h-14 shrink-0 rounded-full bg-[var(--accent-primary)] flex items-center justify-center text-2xl font-black text-primary-foreground">
                 {user.name?.charAt(0).toUpperCase() || '?'}
               </div>
-              <div>
+              <div className="min-w-0 [overflow-wrap:anywhere]">
                 <div className="font-bold text-lg text-foreground">{user.name}</div>
                 <div className="text-sm text-muted-foreground mt-1">{user.email}</div>
               </div>
@@ -337,6 +337,11 @@ export default function Settings() {
                 {' · '}
                 <a className="underline underline-offset-2" href={TERMS_PATH}>
                   Condiciones de uso
+                </a>
+                {' · '}
+                {/* Un archivo, no una pantalla de la app. */}
+                <a className="underline underline-offset-2" href="/licencias.txt" data-reload>
+                  Licencias
                 </a>
               </p>
             </div>
@@ -432,28 +437,7 @@ export default function Settings() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showLogoutModal} onOpenChange={setShowLogoutModal}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Cerrar sesión</DialogTitle>
-          </DialogHeader>
-          <p className="text-muted-foreground text-sm my-2">
-            ¿Estás seguro de que quieres cerrar tu sesión actual?
-          </p>
-          <DialogFooter className="mt-4 flex gap-3">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={() => setShowLogoutModal(false)}
-            >
-              Cancelar
-            </Button>
-            <Button variant="destructive" className="flex-1" onClick={handleLogout}>
-              Cerrar sesión
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LogoutDialog open={showLogoutModal} onOpenChange={setShowLogoutModal} />
     </div>
   );
 }

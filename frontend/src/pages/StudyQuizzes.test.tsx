@@ -100,6 +100,13 @@ describe('quiz options', () => {
     expect(createQuizOptions(notes, 0)).toHaveLength(2);
   });
 
+  it('has no links inside, because each option is a button', () => {
+    const notes = [note(0, 'Uno', '<a href="https://x.test">París</a>'), note(1, 'Dos', 'Roma')];
+    const html = createQuizOptions(notes, 0).map((option) => option.html);
+    expect(html.join()).toContain('París');
+    expect(html.join()).not.toContain('<a');
+  });
+
   it('gives one correct option and three others when there are enough', () => {
     const options = createQuizOptions(many(10), 4);
     expect(options).toHaveLength(4);
