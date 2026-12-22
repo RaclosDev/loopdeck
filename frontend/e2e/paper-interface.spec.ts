@@ -323,6 +323,7 @@ test('study modes recover from failed loads', async ({ page }) => {
     );
   }
   await page.unroute('**/api/decks/paper-deck/notes');
+  await page.unroute('**/api/decks/paper-deck/study**');
   await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
   await expect(page.getByRole('heading', { name: /Tutor IA/ })).toBeVisible();
 });
@@ -639,7 +640,7 @@ test('document dialog has paper, fullscreen and a recoverable local error', asyn
     route.fulfill({ status: 404, body: '' }),
   );
   await page.goto('/hub/paper-deck');
-  await page.getByRole('button', { name: /Ver Documento Original/ }).click();
+  await page.getByRole('button', { name: /Ver documento original/i }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/El documento no se pudo cargar/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Pantalla Completa' }).click();

@@ -82,6 +82,8 @@ export async function fixture(page: Page, authenticated = true) {
         hasMore: false,
       };
     else if (path.endsWith('/notes')) body = notes;
+    // Los modos de estudio leen el mazo por tramos.
+    else if (path.endsWith('/study-notes')) body = { notes, total: notes.length, next: null };
     else if (path.endsWith('/card-states')) body = {};
     else if (path.endsWith('/study'))
       body = notes.map((note, index) => ({
