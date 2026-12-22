@@ -12,8 +12,11 @@ const STATES = [
 export default function StudySummary({
   stats,
   action,
+  returning,
 }: {
   stats: DeckStats[];
+  /** «1 tarjeta vuelve a las 14:32»: aún no está pendiente, pero hoy no se ha terminado. */
+  returning?: string;
   action?: ReactNode;
 }) {
   const counts = STATES.map((state) => ({
@@ -28,7 +31,11 @@ export default function StudySummary({
       </h2>
       <p className="today-total">
         {total === 0 ? (
-          'Todo al día'
+          returning ? (
+            'Nada pendiente ahora'
+          ) : (
+            'Todo al día'
+          )
         ) : (
           <>
             <strong>{total.toLocaleString('es-ES')}</strong>{' '}
@@ -36,6 +43,7 @@ export default function StudySummary({
           </>
         )}
       </p>
+      {returning && <p className="today-returning">{returning}</p>}
       {total > 0 && (
         <div className="today-bar" aria-hidden="true">
           {counts.map(
