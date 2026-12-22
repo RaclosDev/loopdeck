@@ -57,6 +57,7 @@ public class CardController {
     ) {}
 
 
+    /** El mazo entero de una vez. La interfaz ya usa `study-notes`; se mantiene para las versiones que siguen abiertas. */
     @GetMapping("/decks/{deckId}/notes")
     public ResponseEntity<List<Note>> listNotes(Authentication auth, @PathVariable String deckId) {
         return ResponseEntity.ok(cardService.getNotesByDeck(auth.getName(), deckId));
@@ -71,6 +72,14 @@ public class CardController {
     @GetMapping("/decks/{deckId}/notes/tags")
     public ResponseEntity<List<String>> noteTags(Authentication auth, @PathVariable String deckId) {
         return ResponseEntity.ok(noteQueries.tags(auth.getName(), deckId));
+    }
+
+    /** Las notas de un mazo para los modos de estudio, por tramos (`next` es el `offset` del siguiente). */
+    @GetMapping("/decks/{deckId}/study-notes")
+    public ResponseEntity<com.loopdeck.service.NoteQueryService.StudyNotes> studyNotes(Authentication auth, @PathVariable String deckId,
+            @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "newest") String order,
+            @RequestParam(defaultValue = "") String seed) {
+        return ResponseEntity.ok(noteQueries.studyNotes(auth.getName(), deckId, offset, order, seed));
     }
 
     @PostMapping("/notes")
