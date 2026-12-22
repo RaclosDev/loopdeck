@@ -112,16 +112,21 @@ class ApiAccessIntegrationTest {
         assertEquals(VALID_BODIES.keySet(), withIdentifier, "cada ruta con identificador tiene que probarse aquí");
 
         String stranger = user();
+        var wrong = new ArrayList<String>();
         for (String route : withIdentifier) {
             Owned owned = owned();
             String before = contents(owned.user());
             var refused = call(route, owned, stranger);
-            assertTrue(refused.getStatus() >= 400 && refused.getStatus() < 500, route + " " + refused.getStatus());
-            assertEquals(before, contents(owned.user()), route);
+            if (refused.getStatus() < 400 || refused.getStatus() >= 500) wrong.add(route + " responde " + refused.getStatus() + " a otra cuenta");
+            if (!before.equals(contents(owned.user()))) {
+                wrong.add(route + " cambia datos de otra cuenta");
+                continue;
+            }
             // La misma petición vale para su dueño: lo de antes no se rechazó por otro motivo.
             var accepted = call(route, owned, owned.user());
-            assertTrue(accepted.getStatus() < 300, route + " " + accepted.getStatus() + " " + accepted.getContentAsString());
+            if (accepted.getStatus() >= 300) wrong.add(route + " responde " + accepted.getStatus() + " a su dueño: " + accepted.getContentAsString());
         }
+        assertEquals(List.of(), wrong);
     }
 
     @Test void nobodyCanPointToTheDeckOfAnotherAccountFromTheBody() throws Exception {

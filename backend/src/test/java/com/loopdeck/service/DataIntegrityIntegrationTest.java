@@ -245,7 +245,7 @@ class DataIntegrityIntegrationTest {
             final java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(MAX_SIMULTANEOUS_EXPORTS);
             @Override void exportTo(String user, java.io.OutputStream out, int pageSize) {
                 inside.countDown();
-                try { release.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                try { release.await(10, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { throw new IllegalStateException(e); }
             }
         };
         var out = java.io.OutputStream.nullOutputStream();
