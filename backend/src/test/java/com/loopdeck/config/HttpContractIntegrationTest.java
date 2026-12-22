@@ -94,6 +94,12 @@ class HttpContractIntegrationTest {
                 "og:url\" content=\"https://loopdeck.raclos.es/privacidad\"", "<title>Política de privacidad · LoopDeck</title>"}) {
             assertEquals(true, privacy.contains(expected), expected);
         }
+        assertEquals(3, privacy.split("content=\"Qué datos guarda LoopDeck", -1).length - 1, "descripción, og y twitter");
+        assertEquals(2, privacy.split("content=\"Política de privacidad · LoopDeck\"", -1).length - 1, "og y twitter");
+        assertEquals(true, privacy.contains("<h1>Política de privacidad</h1>"));
+        assertFalse(privacy.contains("portada\"") || privacy.contains("Deja de empollar"), privacy);
+        for (String page : new String[] {"/", "/privacidad", "/login"})
+            mvc.perform(get(page).header("Accept-Language", "en-US")).andExpect(header().string("Content-Language", org.hamcrest.Matchers.anyOf(org.hamcrest.Matchers.nullValue(), org.hamcrest.Matchers.is("es"))));
         mvc.perform(get("/condiciones")).andExpect(content().string(containsString("https://loopdeck.raclos.es/condiciones\"")));
         mvc.perform(get("/login")).andExpect(content().string(containsString("rel=\"canonical\" href=\"https://loopdeck.raclos.es/\"")));
     }
@@ -175,6 +181,36 @@ class HttpContractIntegrationTest {
         try (var left = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
             assertEquals(0, left.filter(path -> path.getFileName().toString().startsWith("loopdeck-datos")).count());
         }
+    }
+
+    @Test void aRejectedNameOrAMissingCardSaysWhatIsWrong() throws Exception {
+        String longName = "{\"name\":\"" + "x".repeat(300) + "\"}";
+        assertEquals("El nombre es demasiado largo: como máximo 255 caracteres", json(post("/api/decks"), longName, 400).get("error").asString());
+        assertEquals("Revisa los campos de la solicitud", json(post("/api/decks"), "{\"name\":\"\"}", 400).get("error").asString());
+        assertEquals("Esa tarjeta ya no existe", json(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/notes/borrada"), "{\"fieldsJson\":\"{}\"}", 400).get("error").asString());
+        assertEquals("Ese mazo ya no existe", json(get("/api/decks/borrado/study/batch"), "", 400).get("error").asString());
+    }
+
+    @Test void anAiAnswerCanBeReportedAndIsPartOfTheExport() throws Exception {
+        String longAnswer = "{\"message\":\"" + "x".repeat(8001) + "\"}";
+        mvc.perform(signed(post("/api/ai/reports")).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Respuesta\",\"reason\":\"Es falsa\"}")).andExpect(status().isNoContent());
+        for (String bad : new String[] {"{}", "{\"message\":\" \"}", longAnswer}) json(post("/api/ai/reports"), bad, 400);
+        JsonNode export = JSON.readTree(mvc.perform(signed(get("/api/users/me/export"))).andReturn().getResponse().getContentAsByteArray());
+        assertEquals("Respuesta", export.get("aiReports").get(0).get("message").asString());
+    }
+
+    /** Las hermanas de ayer vuelven con la primera petición del día aunque la tarea de las 4:00 no corriera. */
+    @Test void theFirstRequestOfTheDayBringsBackTheBuriedSiblings() throws Exception {
+        String deck = json(post("/api/decks"), "{\"name\":\"Mazo\"}", 200).get("id").asString();
+        String note = json(post("/api/notes"), "{\"deckId\":\"" + deck + "\",\"noteType\":\"basic\",\"fieldsJson\":\"{\\\"front\\\":\\\"f\\\",\\\"back\\\":\\\"b\\\"}\"}", 200).get("id").asString();
+        for (String path : new String[] {"/api/decks/" + deck + "/study/batch", "/api/decks/stats"}) {
+            jdbc.update("UPDATE cards SET buried = true, buried_at = now() - interval '3 days' WHERE note_id = ?", note);
+            // Como un servidor recién arrancado.
+            org.springframework.test.util.ReflectionTestUtils.setField(context.getBean(com.loopdeck.service.SiblingBurying.class), "unburiedFor", java.time.Instant.MIN);
+            mvc.perform(signed(get(path))).andExpect(status().isOk());
+            assertEquals(false, jdbc.queryForObject("SELECT buried FROM cards WHERE note_id = ?", Boolean.class, note), path);
+        }
+        assertEquals(1, json(get("/api/decks/" + deck + "/study/batch"), "", 200).get("items").size());
     }
 
     @Test void browserErrorsAreAcceptedWithoutSessionAndLimitedPerVisitor() throws Exception {

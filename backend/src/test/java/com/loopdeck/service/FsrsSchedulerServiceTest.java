@@ -314,4 +314,19 @@ class FsrsSchedulerServiceTest {
 
         assertEquals(fsrs(sameDay).getStability(), fsrs(acrossTheCut).getStability(), 1e-9);
     }
+
+    @Test
+    void aCardForgottenEightTimesAfterLearningItIsMarkedAsDifficult() {
+        FsrsSchedulerService scheduler = new FsrsSchedulerService(mock(ReviewRepository.class));
+        Card card = new Card();
+        card.setId("card-leech");
+        card.setState("new");
+        for (int lapse = 1; lapse <= 8; lapse++) {
+            while (!"review".equals(card.getState())) scheduler.apply(card, 4, null);
+            assertNotEquals(Boolean.TRUE, card.isLeech(), "con " + (lapse - 1) + " olvidos");
+            scheduler.apply(card, 1, null);
+            assertEquals(lapse, card.getLapses());
+        }
+        assertEquals(Boolean.TRUE, card.isLeech());
+    }
 }

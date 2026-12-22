@@ -1,5 +1,6 @@
 package com.loopdeck.controller;
 
+import com.loopdeck.security.ClientIp;
 import com.loopdeck.security.RefreshCookies;
 import com.loopdeck.security.TrustedOrigins;
 import com.loopdeck.service.AuthService;
@@ -19,10 +20,12 @@ public class AuthController {
 
     private final AuthService authService;
     private final TrustedOrigins trustedOrigins;
+    private final ClientIp clientIp;
 
-    public AuthController(AuthService authService, TrustedOrigins trustedOrigins) {
+    public AuthController(AuthService authService, TrustedOrigins trustedOrigins, ClientIp clientIp) {
         this.authService = authService;
         this.trustedOrigins = trustedOrigins;
+        this.clientIp = clientIp;
     }
 
     public record RegisterBody(
@@ -62,9 +65,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponseDto> login(@Valid @RequestBody LoginBody body) {
+    public ResponseEntity<AuthResponseDto> login(@Valid @RequestBody LoginBody body, HttpServletRequest request) {
         AuthService.AuthResponse res = authService.login(
-                new AuthService.LoginRequest(body.email(), body.password()));
+                new AuthService.LoginRequest(body.email(), body.password()), clientIp.identify(request).key());
         return buildAuthCookieResponse(res);
     }
 

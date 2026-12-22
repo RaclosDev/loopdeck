@@ -1,5 +1,6 @@
 package com.loopdeck.exception;
 
+import jakarta.validation.ConstraintViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -17,9 +18,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        // Solo el límite de la contraseña trae un mensaje para enseñar; los demás son los de la librería, en inglés.
+        // Los mensajes escritos en la propia validación se enseñan; los de la librería son una clave entre llaves.
         String message = ex.getBindingResult().getFieldErrors().stream()
-            .filter(error -> "NewPassword".equals(error.getCode()))
+            .filter(error -> error.contains(ConstraintViolation.class)
+                && !error.unwrap(ConstraintViolation.class).getMessageTemplate().startsWith("{"))
             .map(org.springframework.validation.FieldError::getDefaultMessage)
             .findFirst().orElse("Revisa los campos de la solicitud");
         return buildErrorResponse(message, HttpStatus.BAD_REQUEST);

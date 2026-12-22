@@ -1,5 +1,6 @@
 package com.loopdeck.service;
 
+import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.model.Card;
 import com.loopdeck.model.Note;
 import com.loopdeck.repository.CardRepository;
@@ -27,13 +28,12 @@ public class CardService {
 
     public record CreateNoteRequest(String deckId, String noteType, String fieldsJson, String tags) {}
     public record UpdateNoteRequest(String fieldsJson, String tags) {}
-    public record ReviewRequest(int rating, int timeTakenMs) {}
 
 
     @Transactional(readOnly = true)
     public List<Note> getNotesByDeck(String userId, String deckId) {
         deckRepository.findByIdAndUserId(deckId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
+                .orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
         return noteRepository.findByDeckIdOrderByCreatedAtDesc(deckId);
     }
 
@@ -46,7 +46,7 @@ public class CardService {
     @Transactional
     public Note createNote(String userId, CreateNoteRequest req, String requestKey) {
         deckRepository.findByIdAndUserId(req.deckId(), userId)
-                .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
+                .orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
 
         NoteContent content = NoteContent.validate(req.noteType(), req.fieldsJson(), req.tags());
         if (requestKey != null) {
@@ -79,7 +79,7 @@ public class CardService {
     @Transactional
     public Note updateNote(String userId, String noteId, UpdateNoteRequest req) {
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Note not found"));
+                .orElseThrow(() -> new RejectedInputException("Esa tarjeta ya no existe"));
         NoteContent content = NoteContent.validate(note.getNoteType(), req.fieldsJson(), req.tags() == null ? note.getTags() : req.tags());
         int size = UsageLimits.bytes(content.fieldsJson()), previousSize = UsageLimits.bytes(note.getFieldsJson());
         UsageLimits.checkNoteSize(size, previousSize);
@@ -123,7 +123,7 @@ public class CardService {
     @Transactional
     public void deleteNote(String userId, String noteId) {
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Note not found"));
+                .orElseThrow(() -> new RejectedInputException("Esa tarjeta ya no existe"));
         // Cards are deleted via cascade
         noteRepository.delete(note);
     }
@@ -134,7 +134,7 @@ public class CardService {
     @Transactional(readOnly = true)
     public List<DueCardDto> getDueCards(String userId, String deckId, int limit) {
         deckRepository.findByIdAndUserId(deckId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
+                .orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
         
         if (limit < 1 || limit > 1000) throw new com.loopdeck.exception.InvalidInputException("El tamaño de repaso debe estar entre 1 y 1000");
         Instant now = Instant.now();
@@ -156,7 +156,7 @@ public class CardService {
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public StudyBatch getStudyBatch(String userId, String deckId, int limit, String order) {
-        deckRepository.findByIdAndUserId(deckId, userId).orElseThrow(() -> new IllegalArgumentException("Mazo no encontrado"));
+        deckRepository.findByIdAndUserId(deckId, userId).orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
         if (limit < 1 || limit > 100 || !List.of("new_first", "review_first", "mixed").contains(order))
             throw new com.loopdeck.exception.InvalidInputException("Configuración de repaso no válida");
         Instant now = Instant.now();
@@ -177,7 +177,7 @@ public class CardService {
     @Transactional(readOnly = true)
     public Map<String, String> getCardStatesByDeck(String userId, String deckId) {
         deckRepository.findByIdAndUserId(deckId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
+                .orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
 
         return NoteStates.aggregate(cardRepository.findCardStatesByDeckId(deckId));
     }

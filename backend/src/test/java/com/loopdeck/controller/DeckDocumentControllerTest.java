@@ -75,6 +75,14 @@ class DeckDocumentControllerTest {
             .andExpect(content().bytes(new byte[]{1,2,3}));
     }
 
+    @Test void aFileOverTheLimitIsRejectedEvenIfItReachesTheService() throws Exception {
+        var file = new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[] {1}) {
+            @Override public long getSize() { return 15L * 1024 * 1024 + 1; }
+        };
+        mvc.perform(multipart("/api/decks/deck/document").file(file).principal(user)).andExpect(status().is(413));
+        verifyNoInteractions(documents);
+    }
+
     @Test void aDeckWithoutADocumentIsNotFound() throws Exception {
         when(documents.findInfo("deck")).thenReturn(Optional.empty());
         mvc.perform(get("/api/decks/deck/document").principal(user)).andExpect(status().isNotFound());

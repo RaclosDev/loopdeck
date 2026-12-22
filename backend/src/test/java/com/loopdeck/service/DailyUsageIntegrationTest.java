@@ -117,6 +117,39 @@ class DailyUsageIntegrationTest {
         assertEquals(1, jdbc.queryForObject("SELECT SUM(samples) FROM web_vitals_daily", Integer.class));
     }
 
+    @Test void aReportedAnswerIsKeptWithItsAccountAndTheOwnerIsToldWithoutTheContent() {
+        AiReports reports = new AiReports(jdbc, events::add);
+        reports.report(user, " Respuesta\0 dañina ", " ");
+        reports.report(other, "Otra", "Motivo");
+        assertEquals("Respuesta dañina", reports.of(user).get(0).message());
+        assertEquals(1, reports.of(user).size());
+        assertEquals("Motivo", reports.of(other).get(0).reason());
+        assertTrue(events.stream().noneMatch(event -> event.toString().contains("dañina")));
+        assertEquals(2, events.size());
+
+        for (int i = 1; i < AiReports.REPORTS_PER_HOUR; i++) reports.report(user, "x", null);
+        assertThrows(TooManyRequestsException.class, () -> reports.report(user, "x", null));
+
+        jdbc.update("UPDATE ai_reports SET created_at = now() - interval '181 days' WHERE user_id = ?", other);
+        reports.purgeOld();
+        assertEquals(0, reports.of(other).size());
+        jdbc.update("DELETE FROM users WHERE id = ?", user);
+        assertEquals(0, reports.of(user).size());
+    }
+
+    @Test void theOwnerIsToldOncePerWeekWhenTheDatabaseIsFillingUp() {
+        jdbc.update("DELETE FROM owner_notices");
+        new DatabaseSizeWatch(jdbc, events::add, 1_000_000).check();
+        new DatabaseSizeWatch(jdbc, events::add, 0).check();
+        assertTrue(events.isEmpty());
+        // Cada llamada es otro arranque del servidor.
+        for (int i = 0; i < 3; i++) new DatabaseSizeWatch(jdbc, events::add, 1).check();
+        assertEquals(1, events.size());
+        jdbc.update("UPDATE owner_notices SET sent_at = now() - interval '8 days'");
+        new DatabaseSizeWatch(jdbc, events::add, 1).check();
+        assertEquals(2, events.size());
+    }
+
     @Test void oldRowsArePurged() {
         jdbc.update("INSERT INTO web_vitals_daily VALUES (CURRENT_DATE - 181,'LCP','/','mobile',1000,1),(CURRENT_DATE - 10,'LCP','/','mobile',1000,1)");
         jdbc.update("INSERT INTO ai_usage_daily VALUES (CURRENT_DATE - 31, 5),(CURRENT_DATE - 1, 5)");

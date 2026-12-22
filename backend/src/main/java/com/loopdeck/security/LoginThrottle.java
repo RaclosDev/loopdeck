@@ -6,33 +6,42 @@ import org.springframework.stereotype.Component;
 import java.util.Locale;
 
 /**
- * Tope de intentos de contraseña fallidos por cuenta, con independencia de la IP: quien rota de
- * dirección no puede probar contraseñas sin fin contra el mismo correo. Un acierto reinicia la cuenta.
+ * Tope de intentos de contraseña por cuenta. Cada intento se apunta antes de comprobar la contraseña, para que muchos a
+ * la vez no se cuelen, y un acierto borra los de quien acierta.
+ *
+ * <p>Quien falla {@value #MAX_FAILURES} veces se bloquea él, no la cuenta: si no, cualquiera que supiera el correo de otra
+ * persona podría impedirle entrar. Un segundo tope, mayor y para toda la cuenta, frena a quien rota de dirección.
  */
 @Component
 public class LoginThrottle {
 
     static final int MAX_FAILURES = 10;
+    static final int MAX_PER_ACCOUNT = 100;
     static final long WINDOW_MS = 5 * 60_000L;
 
-    private final SlidingWindowLimiter failures = new SlidingWindowLimiter(WINDOW_MS);
+    private final SlidingWindowLimiter attempts = new SlidingWindowLimiter(WINDOW_MS);
 
-    /** Lanza 429 si la cuenta ya acumula demasiados fallos recientes. */
-    public void check(String email) {
-        if (failures.count(key(email), System.currentTimeMillis()) >= MAX_FAILURES) {
+    /** Apunta un intento de {@code visitor} contra la cuenta, o lanza 429 si ya acumula demasiados. */
+    public void attempt(String account, String visitor) {
+        long now = System.currentTimeMillis();
+        if (!attempts.tryAcquire(key(account) + visitor, MAX_FAILURES, now)
+                || !attempts.tryAcquire(key(account) + "\n", MAX_PER_ACCOUNT, now)) {
             throw new TooManyRequestsException("Demasiados intentos. Inténtalo de nuevo en unos minutos");
         }
     }
 
-    public void recordFailure(String email) {
-        failures.record(key(email), System.currentTimeMillis());
+    /** Ha acertado: sus fallos anteriores ya no cuentan. Los de otros, sí. */
+    public void succeeded(String account, String visitor) {
+        attempts.clear(key(account) + visitor);
     }
 
-    public void reset(String email) {
-        failures.clear(key(email));
+    /** La cuenta tiene otra contraseña: los intentos anteriores, de quien sean, dejan de contar. */
+    public void reset(String account) {
+        attempts.clearStartingWith(key(account));
     }
 
-    private static String key(String email) {
-        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    /** Termina en un salto de línea, que ningún correo lleva: una cuenta no puede ser el principio de otra. */
+    private static String key(String account) {
+        return (account == null ? "" : account.trim().toLowerCase(Locale.ROOT)) + "\n";
     }
 }

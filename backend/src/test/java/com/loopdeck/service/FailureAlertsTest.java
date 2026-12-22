@@ -78,4 +78,16 @@ class FailureAlertsTest {
         };
         assertDoesNotThrow(() -> fail(new FailureAlerts(broken, "aviso@example.invalid", clock), 10));
     }
+
+    @Test
+    void aNoticeIsSentOncePerHourAndNeverDelaysTheAlertOfAnOutage() {
+        FailureAlerts alerts = new FailureAlerts(sender, "aviso@example.invalid", clock);
+        for (int i = 0; i < 5; i++) alerts.onNotice(new FailureAlerts.Notice("Denuncia", "Texto fijo"));
+        alerts.onNotice(new FailureAlerts.Notice("Otro", "Texto fijo"));
+        fail(alerts, FailureAlerts.THRESHOLD);
+        assertEquals(java.util.List.of("Denuncia", "Otro", "LoopDeck está fallando"), sent.stream().map(EmailSender.Email::subject).toList());
+        now = now.plus(Duration.ofHours(1));
+        alerts.onNotice(new FailureAlerts.Notice("Denuncia", "Texto fijo"));
+        assertEquals(4, sent.size());
+    }
 }

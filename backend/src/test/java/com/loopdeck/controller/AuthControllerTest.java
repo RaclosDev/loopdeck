@@ -21,7 +21,7 @@ import com.loopdeck.interceptor.RateLimitInterceptor;
 
 @WebMvcTest(AuthController.class)
 @MockitoBean(types = com.loopdeck.service.SiblingBurying.class)
-@Import(com.loopdeck.security.TrustedOrigins.class)
+@Import({com.loopdeck.security.TrustedOrigins.class, com.loopdeck.security.ClientIp.class})
 @AutoConfigureMockMvc(addFilters = false) // Disable security for unit testing controller
 public class AuthControllerTest {
 
@@ -86,7 +86,7 @@ public class AuthControllerTest {
         AuthService.AuthResponse mockResponse = new AuthService.AuthResponse(
             "token", "refresh", 
             new AuthService.UserDto("1", "test@test.com", "Sesi\u00f3n"));
-        when(authService.login(any())).thenReturn(mockResponse);
+        when(authService.login(any(), any())).thenReturn(mockResponse);
 
         AuthController.LoginBody body = new AuthController.LoginBody("test@test.com", "password");
 

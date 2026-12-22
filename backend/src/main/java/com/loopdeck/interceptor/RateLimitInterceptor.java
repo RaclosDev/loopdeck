@@ -13,9 +13,10 @@ import org.springframework.web.util.UrlPathHelper;
 import java.security.Principal;
 
 /**
- * Ventana deslizante de un minuto por IP y ruta en autenticación, IA y avisos del navegador (métricas y errores). La IP del visitante sale
- * del proxy de confianza; como quien llama sin proxy puede inventarse esa cabecera, la dirección
- * real de la conexión tiene además su propio cubo, mayor, que pone tope a las falsificaciones.
+ * Ventana deslizante de un minuto por visitante y ruta en autenticación, IA y avisos del navegador (métricas y errores).
+ * El visitante sale del proxy de confianza ({@link ClientIp}); como quien llama sin proxy, o a través de Cloudflare con
+ * un programa propio, puede inventarse esa cabecera, el intermediario por el que llega tiene además su propio cubo,
+ * mayor, que pone tope a las falsificaciones sin afectar a quien entra por otro sitio.
  * La ruta se normaliza (decodificada, sin parámetros de ruta ni barras repetidas) para que escribirla
  * de otra forma, como {@code /api/%61uth/login}, no esquive el límite. En IA hay además un tope por
  * usuario, porque la IP es fácil de rotar; el gasto diario lo limita {@code AiBudget}.
@@ -25,6 +26,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     static final int MAX_REQUESTS_PER_MINUTE = 60;
     static final int PROXY_HOP_MULTIPLIER = 20;
+    /** Un nodo de Cloudflare lo comparten muchos visitantes de verdad. */
+    static final int EDGE_MULTIPLIER = 100;
     static final int AI_REQUESTS_PER_USER_PER_MINUTE = 30;
     static final int CLIENT_ERRORS_PER_MINUTE = 20;
     private static final long MINUTE_MS = 60_000;
@@ -56,15 +59,11 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         }
 
         long now = System.currentTimeMillis();
-        String visitor = clientIp.resolve(request);
-        String connection = request.getRemoteAddr();
+        ClientIp.Caller caller = clientIp.identify(request);
         int perVisitor = clientErrors ? CLIENT_ERRORS_PER_MINUTE : MAX_REQUESTS_PER_MINUTE;
-        boolean allowed = perMinute.tryAcquire(visitor + ":" + path, perVisitor, now);
-        if (allowed && connection != null && !connection.equals(visitor)) {
-            allowed = perMinute.tryAcquire("hop:" + connection + ":" + path, perVisitor * PROXY_HOP_MULTIPLIER, now);
-        }
+        boolean allowed = withinLimit(perMinute, caller, path, perVisitor, now);
         if (allowed && auth) {
-            allowed = passwordResetAllowed(path, visitor, connection, now);
+            allowed = passwordResetAllowed(path, caller, now);
         }
         if (allowed && ai) {
             Principal user = request.getUserPrincipal();
@@ -81,7 +80,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         return allowed;
     }
 
-    private boolean passwordResetAllowed(String path, String visitor, String connection, long now) {
+    private boolean passwordResetAllowed(String path, ClientIp.Caller caller, long now) {
         int limit;
         if (PASSWORD_RESET_REQUEST_PATH.equals(path)) {
             limit = PASSWORD_RESET_REQUESTS_PER_HOUR;
@@ -90,11 +89,13 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         } else {
             return true;
         }
-        boolean allowed = perHour.tryAcquire(visitor + ":" + path, limit, now);
-        if (allowed && connection != null && !connection.equals(visitor)) {
-            allowed = perHour.tryAcquire("hop:" + connection + ":" + path, limit * PROXY_HOP_MULTIPLIER, now);
-        }
-        return allowed;
+        return withinLimit(perHour, caller, path, limit, now);
+    }
+
+    private static boolean withinLimit(SlidingWindowLimiter window, ClientIp.Caller caller, String path, int limit, long now) {
+        if (!window.tryAcquire(caller.key() + ":" + path, limit, now)) return false;
+        return caller.via() == null || window.tryAcquire("hop:" + caller.via() + ":" + path,
+            limit * (caller.edge() ? EDGE_MULTIPLIER : PROXY_HOP_MULTIPLIER), now);
     }
 
     /** Ruta tal como la enruta Spring: decodificada, sin ;parámetros y con las barras repetidas colapsadas. */

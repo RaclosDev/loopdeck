@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -35,6 +36,8 @@ public class FailureAlerts {
 
     /** Algo ha fallado en {@code source} (una ruta genérica o una descripción fija, nunca datos de nadie). */
     public record Failure(String source, boolean urgent) {}
+    /** Algo que el dueño debe saber y no es un fallo. {@code subject} es fijo o casi: se avisa una vez por hora de cada uno. */
+    public record Notice(String subject, String text) {}
     private record Seen(Instant at, String source) {}
 
     private final EmailSender email;
@@ -42,6 +45,7 @@ public class FailureAlerts {
     private final Clock clock;
     private final Deque<Seen> recent = new ArrayDeque<>();
     private Instant lastSent = Instant.MIN;
+    private final Map<String, Instant> lastNotices = new HashMap<>();
 
     @Autowired
     public FailureAlerts(EmailSender email, @Value("${alert.email:}") String recipient) {
@@ -68,10 +72,26 @@ public class FailureAlerts {
             summary = recent.stream().collect(Collectors.groupingBy(Seen::source, TreeMap::new, Collectors.counting()));
             recent.clear();
         }
+        send(message(summary));
+    }
+
+    /** Tiene su propia pausa: un aviso de estos no puede retrasar el de una caída. */
+    @EventListener
+    public void onNotice(Notice notice) {
+        if (recipient.isEmpty()) return;
+        synchronized (this) {
+            Instant now = clock.instant();
+            lastNotices.values().removeIf(sent -> !sent.isAfter(now.minus(PAUSE)));
+            if (lastNotices.putIfAbsent(notice.subject(), now) != null) return;
+        }
+        send(email(notice.subject(), notice.text() + "\n\nSi se repite, no habrá otro aviso igual hasta dentro de una hora."));
+    }
+
+    private void send(EmailSender.Email message) {
         try {
-            email.send(message(summary));
+            email.send(message);
         } catch (RuntimeException e) {
-            log.warn("No se pudo mandar el aviso de fallos: {}", e.getClass().getSimpleName());
+            log.warn("No se pudo mandar el aviso: {}", e.getClass().getSimpleName());
         }
     }
 
@@ -80,7 +100,11 @@ public class FailureAlerts {
                 .collect(Collectors.joining("\n"));
         String text = "Fallos en los últimos " + WINDOW_MINUTES + " minutos:\n\n" + lines
                 + "\n\nEl detalle está en el registro del servidor. No habrá otro aviso hasta dentro de una hora.";
-        return new EmailSender.Email(recipient, "LoopDeck está fallando", text,
+        return email("LoopDeck está fallando", text);
+    }
+
+    private EmailSender.Email email(String subject, String text) {
+        return new EmailSender.Email(recipient, subject, text,
                 "<pre style=\"font-family:inherit;white-space:pre-wrap\">" + HtmlUtils.htmlEscape(text) + "</pre>");
     }
 }

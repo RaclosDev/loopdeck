@@ -1,5 +1,6 @@
 package com.loopdeck.service;
 
+import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.model.Deck;
 import com.loopdeck.repository.CardRepository;
 import com.loopdeck.repository.DeckRepository;
@@ -25,7 +26,7 @@ public class DeckService {
     public record UpdateDeckRequest(@NotBlank String name, String description) {}
 
     public void verifyOwnership(String userId, String deckId) {
-        deckRepository.findByIdAndUserId(deckId, userId).orElseThrow(() -> new IllegalArgumentException("Deck not found or access denied"));
+        deckRepository.findByIdAndUserId(deckId, userId).orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +62,7 @@ public class DeckService {
     @Transactional
     public Deck updateDeck(String userId, String deckId, UpdateDeckRequest req) {
         Deck deck = deckRepository.findByIdAndUserId(deckId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
+                .orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
         UsageLimits.checkDescription(req.description(), deck.getDescription());
         deckMapper.updateEntity(req, deck);
         return deckRepository.save(deck);
@@ -70,7 +71,7 @@ public class DeckService {
     @Transactional
     public void deleteDeck(String userId, String deckId) {
         Deck deck = deckRepository.findByIdAndUserId(deckId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Deck not found"));
+                .orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
         deckRepository.delete(deck);
     }
 

@@ -26,28 +26,23 @@ public class SlidingWindowLimiter {
     public boolean tryAcquire(String key, int weight, int limit, long now) {
         pruneIfLarge(now);
         Deque<Long> timestamps = events.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
-        expire(timestamps, now);
-        if (timestamps.size() + weight > limit) {
-            return false;
+        // Contar y apuntar van juntos: varias peticiones a la vez no pueden colarse por encima del límite.
+        synchronized (timestamps) {
+            expire(timestamps, now);
+            if (timestamps.size() + weight > limit) {
+                return false;
+            }
+            for (int i = 0; i < weight; i++) timestamps.addLast(now);
+            return true;
         }
-        for (int i = 0; i < weight; i++) timestamps.addLast(now);
-        return true;
-    }
-
-    public int count(String key, long now) {
-        Deque<Long> timestamps = events.get(key);
-        if (timestamps == null) return 0;
-        expire(timestamps, now);
-        return timestamps.size();
-    }
-
-    public void record(String key, long now) {
-        pruneIfLarge(now);
-        events.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>()).addLast(now);
     }
 
     public void clear(String key) {
         events.remove(key);
+    }
+
+    public void clearStartingWith(String prefix) {
+        events.keySet().removeIf(key -> key.startsWith(prefix));
     }
 
     private void expire(Deque<Long> timestamps, long now) {

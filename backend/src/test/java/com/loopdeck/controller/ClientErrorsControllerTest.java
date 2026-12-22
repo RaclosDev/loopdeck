@@ -36,6 +36,12 @@ class ClientErrorsControllerTest {
     }
 
     @Test
+    void invisibleCharactersThatCouldDisguiseTheLineAreRemoved() {
+        String line = logged(new ClientErrorsController.ClientError("render", "a\u0085b\u009bc\u202ed\u2066e\u200bf\u2028g", "/", "1", "mobile"));
+        assertTrue(line.endsWith("message=\"a b c d e f g\""), line);
+    }
+
+    @Test
     void longAndMissingFieldsAreTrimmedOrReplaced() {
         assertTrue(logged(new ClientErrorsController.ClientError(null, "a b ".repeat(5_000), "/inventada", "v".repeat(500), null)).length() < 500);
         assertEquals("client_error kind=- route=other device=- version=- message=\"-\"", logged(new ClientErrorsController.ClientError(null, null, null, null, null)));

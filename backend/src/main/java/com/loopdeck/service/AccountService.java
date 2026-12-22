@@ -55,6 +55,7 @@ public class AccountService {
     private final ReviewRepository reviewRepository;
     private final DeckDocumentRepository deckDocumentRepository;
     private final PasskeyRepository passkeyRepository;
+    private final AiReports aiReports;
     private final RefreshTokenService refreshTokenService;
     private final ObjectMapper objectMapper;
     private final PlatformTransactionManager transactionManager;
@@ -62,7 +63,7 @@ public class AccountService {
 
     public AccountService(UserRepository userRepository, DeckRepository deckRepository, NoteRepository noteRepository,
                           CardRepository cardRepository, ReviewRepository reviewRepository,
-                          DeckDocumentRepository deckDocumentRepository, PasskeyRepository passkeyRepository, RefreshTokenService refreshTokenService,
+                          DeckDocumentRepository deckDocumentRepository, PasskeyRepository passkeyRepository, AiReports aiReports, RefreshTokenService refreshTokenService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
                           EntityManager entityManager) {
         this.userRepository = userRepository;
@@ -72,6 +73,7 @@ public class AccountService {
         this.reviewRepository = reviewRepository;
         this.deckDocumentRepository = deckDocumentRepository;
         this.passkeyRepository = passkeyRepository;
+        this.aiReports = aiReports;
         this.refreshTokenService = refreshTokenService;
         this.objectMapper = objectMapper;
         this.transactionManager = transactionManager;
@@ -172,6 +174,9 @@ public class AccountService {
                 objectMapper.writeValue(json, new PasskeyInfo(passkey.getName(), passkey.getCreatedAt(), passkey.getLastUsedAt()));
             }
             json.writeEndArray();
+
+            json.writeName("aiReports");
+            objectMapper.writeValue(json, aiReports.of(userId));
 
             json.writeName("notes");
             json.writeStartArray();

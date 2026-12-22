@@ -221,13 +221,13 @@ class PasswordResetServiceTest {
 
     @Test
     void confirmClearsTheLoginThrottleOfTheAccount() {
-        for (int i = 0; i < 20; i++) throttle.recordFailure(email);
-        assertThrows(RuntimeException.class, () -> throttle.check(email));
+        for (int i = 0; i < 10; i++) throttle.attempt(email, "ip");
+        assertThrows(RuntimeException.class, () -> throttle.attempt(email, "ip"));
         service.request(email);
 
         service.confirm(lastToken(), "clave-nueva-1");
 
-        assertDoesNotThrow(() -> throttle.check(email));
+        assertDoesNotThrow(() -> throttle.attempt(email, "ip"));
     }
 
     @Test
