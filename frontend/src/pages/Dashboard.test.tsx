@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from './Dashboard';
+import { returningText, setReturningCard } from '../lib/returningCards';
 import { useCreateDeck, useDeleteDeck, useUpdateDeck } from '../hooks/useDecks';
 
 vi.mock('../hooks/useDecks', () => ({
@@ -21,6 +22,7 @@ vi.mock('../hooks/useDecks', () => ({
   useDeleteDeck: vi.fn(),
   useUpdateDeck: vi.fn(),
 }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
@@ -61,7 +63,7 @@ const calls = (mutation: unknown) =>
 
 describe('deck actions pressed twice', () => {
   it('creates the deck once when the button is clicked twice', async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo mazo' }));
     fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo…'), {
       target: { value: 'Química' },
     });
@@ -73,7 +75,7 @@ describe('deck actions pressed twice', () => {
   });
 
   it('creates the deck once when Enter is repeated', async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo mazo' }));
     const input = await screen.findByPlaceholderText('Nombre del mazo…');
     fireEvent.change(input, { target: { value: 'Química' } });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -83,13 +85,13 @@ describe('deck actions pressed twice', () => {
   });
 
   it('can create another deck after the first one has finished', async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo mazo' }));
     fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo…'), {
       target: { value: 'Química' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
     await act(async () => release());
-    fireEvent.click(screen.getByRole('button', { name: 'Crear un mazo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo mazo' }));
     fireEvent.change(await screen.findByPlaceholderText('Nombre del mazo…'), {
       target: { value: 'Física' },
     });
@@ -120,4 +122,14 @@ describe('deck actions pressed twice', () => {
     expect(calls(update)).toBe(1);
     await act(async () => release());
   });
+});
+
+it('says when a failed card comes back instead of that there is nothing left, and only its account', () => {
+  const due = Date.now() + 60_000;
+  act(() => setReturningCard('ajena', { account: 'otra', deckId: 'deck', due }));
+  expect(screen.queryByText(/vuelve a las/)).toBeNull();
+  act(() => setReturningCard('mia', { account: 'u', deckId: 'deck', due }));
+  expect(screen.getByText(returningText(1, due))).toBeInTheDocument();
+  act(() => setReturningCard('mia', null));
+  expect(screen.queryByText(/vuelve a las/)).toBeNull();
 });

@@ -31,6 +31,14 @@ const parseHtml = (html: string) => new DOMParser().parseFromString(html, 'text/
 export const readableText = (html: string) =>
   (parseHtml(html).textContent ?? '').replace(/\s+/g, ' ').trim();
 
+/** Sin enlaces: la opción es un botón, y tocar el enlace sacaría de la app con el test a medias. */
+function withoutLinks(html: string): string {
+  if (!/<a[\s>]/i.test(html)) return html;
+  const body = parseHtml(html);
+  body.querySelectorAll('a').forEach((link) => link.replaceWith(...link.childNodes));
+  return body.innerHTML;
+}
+
 /** Lo que se ve de una respuesta: dos que se leen igual son la misma aunque cambie su HTML. */
 function visibleAnswer(html: string): string {
   const images = [...parseHtml(html).querySelectorAll('img')].map((img) => img.getAttribute('src'));
@@ -49,7 +57,7 @@ export function createQuizOptions(notes: StudyNote[], targetIndex: number): Quiz
   const question = visibleAnswer(renderSide(sides.front));
   const correct = renderSide(sides.back);
   const seen = new Set([visibleAnswer(correct), '']);
-  const options: QuizOption[] = [{ html: correct, isCorrect: true }];
+  const options: QuizOption[] = [{ html: withoutLinks(correct), isCorrect: true }];
   for (const note of shuffleArray(notes.filter((_, index) => index !== targetIndex))) {
     if (options.length > WRONG_OPTIONS) break;
     const other = noteSides(note);
@@ -57,7 +65,7 @@ export function createQuizOptions(notes: StudyNote[], targetIndex: number): Quiz
     const answer = visibleAnswer(html);
     if (seen.has(answer) || visibleAnswer(renderSide(other.front)) === question) continue;
     seen.add(answer);
-    options.push({ html, isCorrect: false });
+    options.push({ html: withoutLinks(html), isCorrect: false });
   }
   return shuffleArray(options);
 }

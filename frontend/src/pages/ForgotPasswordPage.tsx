@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
       {sent ? (
         <div className="flex w-full flex-col gap-3" role="status">
           <p>
-            Si hay una cuenta con ese correo, te hemos enviado un enlace para elegir una contraseña
+            Si hay una cuenta con ese email, te hemos enviado un enlace para elegir una contraseña
             nueva. Caduca en 30 minutos y solo sirve una vez.
           </p>
           <p className="fam-card__sub" style={{ margin: 0 }}>
@@ -46,7 +46,7 @@ export default function ForgotPasswordPage() {
       ) : (
         <form onSubmit={handleSubmit} aria-busy={loading} className="flex flex-col gap-3">
           <p className="fam-card__sub" style={{ margin: 0 }}>
-            Escribe el correo de tu cuenta y te mandamos un enlace para elegir una contraseña nueva.
+            Escribe el email de tu cuenta y te mandamos un enlace para elegir una contraseña nueva.
           </p>
           <label htmlFor="forgot-email" className="fam-label">
             Email

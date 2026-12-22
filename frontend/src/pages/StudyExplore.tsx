@@ -10,6 +10,7 @@ import StudyMore from '../components/StudyMore';
 import FlashCard from '../components/FlashCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sanitizeHtml } from '../lib/utils';
+import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
 
 function StudyExplore() {
@@ -18,6 +19,8 @@ function StudyExplore() {
 
   const [place, setPlace] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  // Una recarga por versión nueva volvería a la primera tarjeta.
+  useUnsavedWork(place > 0);
   const study = useStudyNotes(deckId, 'oldest', { position: place });
   const { deck, notes, total, hasMore } = study;
   // Si entre tramos se han borrado tarjetas, la última puede haber quedado antes.
@@ -85,7 +88,7 @@ function StudyExplore() {
           justifyContent: 'center',
         }}
       >
-        <p style={{ color: 'var(--text-muted)' }}>No hay tarjetas en este mazo.</p>
+        <h1 className="study-title">No hay tarjetas en este mazo</h1>
         <button className="btn btn-primary" onClick={returnToDeck}>
           Volver al mazo
         </button>

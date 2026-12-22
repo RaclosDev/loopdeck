@@ -24,7 +24,7 @@ test('registro, mazo, tarjeta, repaso y recarga contra el servidor real', async 
   expect(sql(`SELECT count(*) FROM users WHERE email = '${email}'`)).toBe('1');
 
   // Mazo.
-  await page.getByRole('button', { name: 'Crear un mazo' }).click();
+  await page.getByRole('button', { name: 'Nuevo mazo' }).click();
   await page.getByRole('textbox', { name: 'Nombre del mazo' }).fill('Biología');
   await page.getByRole('button', { name: 'Crear', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Biología' })).toBeVisible();

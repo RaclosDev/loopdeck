@@ -1131,6 +1131,8 @@ body.dark-mode .brand span:first-child {
 }
 .quiz-options {
   display: grid;
+  /* Sin el mínimo, una línea de código o una URL ensancharía todas las opciones. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .quiz-option-btn {
@@ -1139,13 +1141,17 @@ body.dark-mode .brand span:first-child {
   padding: 1rem;
   border: 1px solid var(--border-field);
   border-radius: var(--radius-lg);
-  background: var(--bg-glass-strong);
+  background: var(--paper);
   color: var(--text-primary);
   text-align: left;
   cursor: pointer;
 }
 .quiz-option-btn .flashcard-content {
   display: block;
+  overflow-wrap: anywhere;
+}
+.quiz-option-btn pre {
+  overflow-x: auto;
 }
 .quiz-option-btn[aria-disabled='true'] {
   cursor: default;

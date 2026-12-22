@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
@@ -53,6 +53,11 @@ export default function AuthForm({
   const [error, setError] = useState('');
   /** No se ha podido entrar con estos datos: se ofrece crear una cuenta con ellos. */
   const [offerAccount, setOfferAccount] = useState(false);
+  const offerRef = useRef<HTMLDivElement>(null);
+  // Aparece encima del botón que se acaba de pulsar: el foco va al aviso, que así también se lee.
+  useEffect(() => {
+    if (offerAccount) offerRef.current?.focus();
+  }, [offerAccount]);
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -116,10 +121,8 @@ export default function AuthForm({
     const { password } = form;
     if (await openSession('/auth/login', { email: form.email.trim(), password })) return;
     const problem = newPasswordProblem(password);
-    setError(
-      problem ? `${SIGN_IN_FAILED} Para crear una cuenta nueva: ${problem}` : SIGN_IN_FAILED,
-    );
-    setOfferAccount(!problem);
+    if (problem) setError(`${SIGN_IN_FAILED} Para crear una cuenta nueva: ${problem}`);
+    else setOfferAccount(true);
   };
 
   const handleRegister = async () => {
@@ -161,6 +164,8 @@ export default function AuthForm({
             onChange={handleChange}
             required
             maxLength={255}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'auth-error' : undefined}
             className="fam-access__input"
           />
         </label>
@@ -177,6 +182,8 @@ export default function AuthForm({
               required
               maxLength={100}
               aria-labelledby="auth-password-label"
+              aria-invalid={!!error}
+              aria-describedby={error ? 'auth-error' : undefined}
               className="fam-access__input"
             />
             <button
@@ -203,28 +210,39 @@ export default function AuthForm({
           ¿Has olvidado tu contraseña?
         </button>
         {error && (
-          <p role="alert" className="fam-access__error">
+          <p role="alert" id="auth-error" className="fam-access__error">
             {error}
           </p>
         )}
-        <button
-          type="submit"
-          className="fam-access__btn fam-access__btn--primary"
-          disabled={loading}
-        >
-          {loading ? 'Un momento…' : 'Continuar'}
-        </button>
         {offerAccount && (
-          <>
-            <p className="fam-access__legal">
-              ¿Es tu primera vez? Comprueba el email antes de crear la cuenta:{' '}
-              <strong className="break-all">{form.email.trim()}</strong>
+          <div
+            ref={offerRef}
+            tabIndex={-1}
+            role="group"
+            aria-labelledby="auth-offer"
+            className="fam-access__offer"
+          >
+            <p id="auth-offer">
+              No encontramos una cuenta con estos datos. Si es tu primera vez, comprueba el email y
+              créala: <strong className="break-all">{form.email.trim()}</strong>
             </p>
-            <button type="button" className="fam-access__btn" onClick={() => void handleRegister()}>
+            <button
+              type="button"
+              className="fam-access__btn fam-access__btn--primary"
+              disabled={loading}
+              onClick={() => void handleRegister()}
+            >
               Crear cuenta nueva
             </button>
-          </>
+          </div>
         )}
+        <button
+          type="submit"
+          className={`fam-access__btn${offerAccount ? '' : ' fam-access__btn--primary'}`}
+          disabled={loading}
+        >
+          {loading ? 'Un momento…' : offerAccount ? 'Volver a intentar entrar' : 'Continuar'}
+        </button>
       </form>
       {!passkeyFirst && passkeyButton}
       <p className="fam-access__legal">

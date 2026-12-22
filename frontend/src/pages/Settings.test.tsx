@@ -42,13 +42,14 @@ describe('Settings logout', () => {
   });
 
   it('waits for logout() to clear the session before navigating away', async () => {
+    globalThis.indexedDB = new IDBFactory();
     let finish!: () => void;
     logout.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
     render(<Settings />);
     fireEvent.click(screen.getByText('Cuenta'));
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
-    expect(logout).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
     expect(window.location.href).toBe('/ajustes');
     await act(async () => finish());
     expect(window.location.href).toBe('/');
@@ -88,6 +89,29 @@ describe('Settings logout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar igualmente' }));
     await vi.waitFor(() => expect(window.location.href).toBe('/'));
     expect(await storedReviews('a')).toEqual([]);
+  });
+
+  it('sends the pending reviews before closing the session, and warns if it cannot', async () => {
+    globalThis.indexedDB = new IDBFactory();
+    await queueReview({
+      requestId: 'pending',
+      account: 'a',
+      deckId: 'deck',
+      cardId: 'card',
+      body: { rating: 3, timeTakenMs: 1, requestId: 'pending' },
+    });
+    reviewCard.mockReset().mockRejectedValue(new AxiosError('offline', 'ERR_NETWORK'));
+    logout.mockResolvedValue(undefined);
+    render(<Settings />);
+    fireEvent.click(screen.getByText('Cuenta'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Queda 1 repaso sin enviar');
+    expect(logout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar igualmente' }));
+    await vi.waitFor(() => expect(window.location.href).toBe('/'));
+    // Se queda guardado para cuando vuelva a entrar.
+    expect(await storedReviews('a')).toHaveLength(1);
   });
 
   it('asks for the passkeys again when they are all removed', () => {

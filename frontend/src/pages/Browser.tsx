@@ -6,7 +6,8 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import { errorMessage } from '../lib/errorMessage';
 import { useUnsavedWork } from '../lib/reloadGuard';
-import { sanitizeHtml } from '../lib/utils';
+import { hasCardContent, sanitizeHtml } from '../lib/utils';
+import { isAxiosError } from 'axios';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { notesApi } from '../services/api';
@@ -33,6 +34,9 @@ const getStateColor = (state: string) => {
   return 'var(--srs-review)';
 };
 
+/** Se borró en otro dispositivo o pestaña con esta lista abierta. */
+const isGone = (error: unknown) => isAxiosError(error) && error.response?.status === 404;
+
 export default function Browser() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -50,9 +54,13 @@ export default function Browser() {
   const search = searchParams.get('q') || '';
   const page = Math.min(100_000, Math.max(0, Math.floor(Number(searchParams.get('page')) || 0)));
   const [searchQuery, setSearchQuery] = useState(search);
+  const [editingNote, setEditingNote] = useState<BrowserNote | null>(null);
+  const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+  const dialogOpen = editingNote !== null || deletingNoteId !== null;
   useEffect(() => setSearchQuery(search), [search]);
   useEffect(() => {
-    if (searchQuery === search) return;
+    // Con un diálogo abierto la búsqueda espera: cambiaría la dirección de la entrada del diálogo.
+    if (searchQuery === search || dialogOpen) return;
     const timer = setTimeout(() => {
       const params = new URLSearchParams(searchParams);
       params.set('q', searchQuery);
@@ -60,7 +68,7 @@ export default function Browser() {
       setSearchParams(params, { replace: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchQuery, search, searchParams, setSearchParams]);
+  }, [searchQuery, search, dialogOpen, searchParams, setSearchParams]);
   const changeFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams);
     value ? params.set(key, value) : params.delete(key);
@@ -69,11 +77,9 @@ export default function Browser() {
     setSearchParams(params, { replace: true });
   };
 
-  const [editingNote, setEditingNote] = useState<BrowserNote | null>(null);
   const [editFront, setEditFront] = useState('');
   const [editBack, setEditBack] = useState('');
   const [saving, setSaving] = useState(false);
-  const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const {
@@ -131,8 +137,19 @@ export default function Browser() {
     else setEditingNote(null);
   };
 
+  const forgetGoneNote = () => {
+    setEditingNote(null);
+    toast.error('Esa tarjeta ya no existe: se ha borrado en otro sitio.');
+    void invalidateStudyData(queryClient, selectedDeckId);
+  };
+
   const handleSaveEdit = async () => {
     if (!editingNote) return;
+    const cloze = editingNote.noteType === 'cloze';
+    if (!hasCardContent(editFront) || (!cloze && !hasCardContent(editBack)))
+      return toast.error(
+        cloze ? 'El texto es obligatorio' : 'El frente y el dorso son obligatorios',
+      );
     setSaving(true);
     try {
       const fields = { ...editingNote.parsedFields };
@@ -145,9 +162,10 @@ export default function Browser() {
       await notesApi.update(editingNote.id, { fieldsJson: newFieldsJson, tags: editingNote.tags });
       await invalidateStudyData(queryClient, selectedDeckId);
       setEditingNote(null);
-      toast.success('Nota actualizada');
+      toast.success('Tarjeta actualizada');
     } catch (error) {
-      toast.error(errorMessage(error, 'No se ha podido guardar la nota.'));
+      if (isGone(error)) return forgetGoneNote();
+      toast.error(errorMessage(error, 'No se ha podido guardar la tarjeta.'));
     } finally {
       setSaving(false);
     }
@@ -159,9 +177,10 @@ export default function Browser() {
     try {
       await notesApi.delete(deletingNoteId);
       await invalidateStudyData(queryClient, selectedDeckId);
-      toast.success('Nota eliminada');
+      toast.success('Tarjeta eliminada');
     } catch (error) {
-      toast.error(errorMessage(error, 'No se ha podido eliminar la nota.'));
+      if (isGone(error)) return forgetGoneNote();
+      toast.error(errorMessage(error, 'No se ha podido eliminar la tarjeta.'));
     } finally {
       setDeleting(false);
       setDeletingNoteId(null);
@@ -195,6 +214,7 @@ export default function Browser() {
           <label htmlFor="browser-deck">Mazo</label>
           <SelectMenu
             id="browser-deck"
+            aria-label="Mazo"
             value={selectedDeckId}
             onChange={(value) => changeFilter('deck', value)}
             options={decks.map((deck) => ({ value: deck.id, label: deck.name }))}
@@ -204,6 +224,7 @@ export default function Browser() {
           <label htmlFor="browser-tag">Etiqueta</label>
           <SelectMenu
             id="browser-tag"
+            aria-label="Etiqueta"
             value={selectedTag}
             onChange={(value) => changeFilter('tag', value)}
             options={[
