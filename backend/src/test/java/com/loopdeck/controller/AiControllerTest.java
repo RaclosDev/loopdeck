@@ -1,5 +1,6 @@
 package com.loopdeck.controller;
 
+import com.loopdeck.exception.AiUnavailableException;
 import com.loopdeck.exception.TooManyRequestsException;
 import com.loopdeck.service.AiBudget;
 import com.loopdeck.service.AiReports;
@@ -17,6 +18,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 class AiControllerTest {
@@ -37,6 +41,17 @@ class AiControllerTest {
         order.verify(ai).getChatResponse("Hola", null);
         order.verify(budget).spend("u1", AiBudget.MASS_DEFINITIONS);
         order.verify(ai).generateMassDefinitions("perro, gato");
+    }
+
+    @Test
+    void whatTheAiDidNotAnswerIsGivenBackAndAUselessAnswerIsNot() {
+        when(ai.getDefinition("perro")).thenThrow(new AiUnavailableException("saturada", false));
+        assertThrows(AiUnavailableException.class, () -> controller.getDefinition(user, "perro"));
+        verify(budget).refund("u1", AiBudget.DEFINITION);
+
+        when(ai.getChatResponse("Hola", null)).thenThrow(new AiUnavailableException("sin texto"));
+        assertThrows(AiUnavailableException.class, () -> controller.chat(user, new AiController.ChatRequest("Hola", null)));
+        verify(budget, never()).refund("u1", AiBudget.CHAT);
     }
 
     @Test

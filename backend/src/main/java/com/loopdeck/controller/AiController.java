@@ -1,5 +1,6 @@
 package com.loopdeck.controller;
 
+import com.loopdeck.exception.AiUnavailableException;
 import com.loopdeck.service.AiBudget;
 import com.loopdeck.service.AiReports;
 import com.loopdeck.service.AiService;
@@ -9,6 +10,8 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.function.Supplier;
 
 
 @RestController
@@ -38,8 +41,7 @@ public class AiController {
         if (word == null || word.trim().isEmpty() || word.length() > 50) {
             throw new IllegalArgumentException("Palabra inválida o demasiado larga");
         }
-        budget.spend(auth.getName(), AiBudget.DEFINITION);
-        return ResponseEntity.ok(new DefinitionResponse(aiService.getDefinition(word)));
+        return ResponseEntity.ok(new DefinitionResponse(spending(auth, AiBudget.DEFINITION, () -> aiService.getDefinition(word))));
     }
 
     @PostMapping("/chat")
@@ -54,8 +56,7 @@ public class AiController {
             throw new IllegalArgumentException("El contexto excede el límite permitido");
         }
 
-        budget.spend(auth.getName(), AiBudget.CHAT);
-        return ResponseEntity.ok(new ChatResponse(aiService.getChatResponse(prompt, context)));
+        return ResponseEntity.ok(new ChatResponse(spending(auth, AiBudget.CHAT, () -> aiService.getChatResponse(prompt, context))));
     }
 
     @PostMapping("/mass-define")
@@ -64,9 +65,18 @@ public class AiController {
         if (words == null || words.trim().isEmpty() || words.length() > 5000) {
             throw new IllegalArgumentException("La lista de palabras es inválida o excede los 5000 caracteres");
         }
-        budget.spend(auth.getName(), AiBudget.MASS_DEFINITIONS);
-        String jsonArray = aiService.generateMassDefinitions(words);
-        return ResponseEntity.ok(jsonArray);
+        return ResponseEntity.ok(spending(auth, AiBudget.MASS_DEFINITIONS, () -> aiService.generateMassDefinitions(words)));
+    }
+
+    /** Se gasta antes de llamar, para que varias a la vez no pasen del tope, y se devuelve si Gemini no llegó a atenderla. */
+    private String spending(Authentication auth, int units, Supplier<String> call) {
+        budget.spend(auth.getName(), units);
+        try {
+            return call.get();
+        } catch (AiUnavailableException e) {
+            if (!e.isCharged()) budget.refund(auth.getName(), units);
+            throw e;
+        }
     }
 
     /** {@code message} es la respuesta denunciada; {@code reason}, lo que quiera añadir quien la denuncia. */

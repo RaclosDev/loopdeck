@@ -65,6 +65,14 @@ public class AiBudget {
         }
     }
 
+    /** Devuelve lo gastado en una petición que Gemini no llegó a atender. */
+    @Transactional
+    public void refund(String userId, int units) {
+        Date today = Date.valueOf(LocalDate.now(ZONE));
+        jdbc.update("UPDATE ai_user_usage_daily SET units = GREATEST(units - ?, 0) WHERE user_id = ? AND day = ?", units, userId, today);
+        jdbc.update("UPDATE ai_usage_daily SET units = GREATEST(units - ?, 0) WHERE day = ?", units, today);
+    }
+
     @Scheduled(cron = "0 1 4 * * *", zone = "Europe/Madrid")
     @Transactional
     public void purgeOld() {

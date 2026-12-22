@@ -57,6 +57,15 @@ class DailyUsageIntegrationTest {
         assertTrue(events.isEmpty());
     }
 
+    @Test void aRefundReturnsTheUnitsToTheAccountAndToTheApplication() {
+        AiBudget budget = new AiBudget(jdbc, events::add, 10, 10);
+        transactions.executeWithoutResult(status -> { budget.spend(user, 8); budget.refund(user, 8); });
+        assertEquals(0, spentToday());
+        spend(user, 8, 10, 10);
+        transactions.executeWithoutResult(status -> budget.refund(user, 100));
+        assertEquals(0, spentToday());
+    }
+
     @Test void theGlobalAiBudgetStopsEveryoneAlertsAndChargesNothingForWhatItRejects() {
         spend(user, 8, 10, 500);
         assertThrows(TooManyRequestsException.class, () -> spend(other, 8, 10, 500));

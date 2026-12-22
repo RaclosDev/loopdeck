@@ -204,7 +204,7 @@ public class AiService {
     private String generate(String primary, String system, String userText, int maxOutputTokens,
                             Map<String, Object> schema, boolean allowTruncated) {
         if (apiKey == null || apiKey.isBlank() || "TU_CLAVE_AQUI".equals(apiKey) || "CHANGE_ME".equals(apiKey)) {
-            throw new AiUnavailableException("Clave de Gemini no configurada");
+            throw new AiUnavailableException("Clave de Gemini no configurada", false);
         }
 
         Map<String, Object> response = null;
@@ -239,10 +239,11 @@ public class AiService {
                 log.warn("Gemini ({}) saturado o caído tras {} ms: {}", current, elapsedMs(start), e.getStatusCode());
             } catch (RestClientException e) {
                 log.error("Error llamando a Gemini ({}): {}", current, e.getMessage());
-                throw new AiUnavailableException("Gemini no responde");
+                // Un rechazo no se cobra; si se corta la espera, puede que ya la estuviera generando.
+                throw new AiUnavailableException("Gemini no responde", !(e instanceof HttpClientErrorException));
             }
         }
-        if (response == null) throw new AiUnavailableException("Gemini no responde");
+        if (response == null) throw new AiUnavailableException("Gemini no responde", false);
 
         List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
         if (candidates == null || candidates.isEmpty()) throw new AiUnavailableException("Gemini sin candidatos");
