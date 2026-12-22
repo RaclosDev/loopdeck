@@ -167,11 +167,17 @@ describe('nothing old is taken as good after writing', () => {
     expect(chunks.map(([name]) => stores.get(name)!.size)).toEqual([0, 0]);
   });
 
-  it('also when the answer is lost: the server may have saved it', async () => {
+  it('keeps the copy when nothing was saved, so the app still works offline', async () => {
     await fill();
+    const everything = saved();
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(route('/api/notes', 'POST')!.run()).rejects.toThrow('Failed to fetch');
-    expect(saved()).toEqual([]);
+    for (const path of ['/api/notes', '/api/cards/c/review'])
+      await expect(route(path, 'POST')!.run()).rejects.toThrow('Failed to fetch');
+    for (const status of [401, 409, 503]) {
+      fetchMock.mockResolvedValue(new Response('{}', { status }));
+      expect((await route('/api/notes', 'POST')!.run()).status).toBe(status);
+    }
+    expect(saved()).toEqual(everything);
   });
 
   it('does not store a read that was already on its way when something was written', async () => {

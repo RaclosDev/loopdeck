@@ -75,16 +75,20 @@ public class DeckController {
     }
 
     @GetMapping("/{id}/document")
-    public ResponseEntity<byte[]> getDocument(Authentication auth, @PathVariable String id) {
-        return documents.find(auth.getName(), id)
-            .map(doc -> ResponseEntity.ok()
-                .headers(headers -> headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment()
-                        .filename(doc.getFileName(), java.nio.charset.StandardCharsets.UTF_8)
-                        .build()))
-                .header(org.springframework.http.HttpHeaders.CONTENT_TYPE,
-                        doc.getContentType() != null ? doc.getContentType() : "application/octet-stream")
-                .body(doc.getFileData()))
-            .orElse(ResponseEntity.notFound().build());
+    public void getDocument(Authentication auth, @PathVariable String id,
+                            jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+        var file = documents.find(auth.getName(), id).orElse(null);
+        if (file == null) {
+            response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        response.setHeader(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                org.springframework.http.ContentDisposition.attachment()
+                        .filename(file.getFileName(), java.nio.charset.StandardCharsets.UTF_8)
+                        .build().toString());
+        response.setContentType(file.getContentType() != null ? file.getContentType() : "application/octet-stream");
+        response.setContentLengthLong(file.getSize());
+        documents.write(id, file, response.getOutputStream());
     }
 
     @GetMapping("/{id}/document/info")

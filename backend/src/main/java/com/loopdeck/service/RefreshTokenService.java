@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
@@ -134,6 +135,15 @@ public class RefreshTokenService {
         refreshTokenRepository.findUserIdByToken(hash).ifPresent(refreshTokenRepository::lockAccount);
         refreshTokenRepository.findByToken(hash)
                 .ifPresent(found -> refreshTokenRepository.deleteByFamilyId(found.getFamilyId()));
+    }
+
+    /**
+     * Pone en fila, hasta que acabe la transacción, todo lo que da o quita acceso a la cuenta. Hay que llamarlo
+     * antes de leer lo que se va a comprobar: así nadie entra con una credencial que otra petición está anulando.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAccount(String userId) {
+        refreshTokenRepository.lockAccount(userId);
     }
 
     /** Revoca todas las familias de la cuenta. */

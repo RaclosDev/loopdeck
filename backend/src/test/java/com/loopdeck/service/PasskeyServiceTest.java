@@ -36,7 +36,7 @@ class PasskeyServiceTest {
         AuthService auth = mock(AuthService.class);
         doThrow(new ReauthenticationException("Confirma tu identidad para continuar"))
                 .when(auth).confirmIdentity("u1", null, null);
-        PasskeyService service = new PasskeyService(relyingParty, passkeys, challenges, users, auth);
+        PasskeyService service = new PasskeyService(relyingParty, passkeys, challenges, users, auth, mock(RefreshTokenService.class));
 
         assertThatThrownBy(() -> service.startRegistration("u1", null, null))
                 .isInstanceOf(ReauthenticationException.class);

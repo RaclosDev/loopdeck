@@ -8,6 +8,7 @@ import com.loopdeck.model.RefreshToken;
 import com.loopdeck.model.User;
 import com.loopdeck.repository.DeckRepository;
 import com.loopdeck.repository.NoteRepository;
+import com.loopdeck.repository.PasskeyChallengeRepository;
 import com.loopdeck.repository.PasskeyRepository;
 import com.loopdeck.repository.UserRepository;
 import com.loopdeck.security.LoginThrottle;
@@ -55,7 +56,8 @@ class AuthServiceTest {
         service = new AuthService(users, mock(DeckRepository.class), mock(NoteRepository.class), encoder,
             jwtEncoder, refreshTokens, mapper, passkeys, new LoginThrottle(),
             new org.springframework.transaction.support.TransactionTemplate(
-                mock(org.springframework.transaction.PlatformTransactionManager.class)));
+                mock(org.springframework.transaction.PlatformTransactionManager.class)),
+            mock(PasskeyChallengeRepository.class));
     }
 
     private static User passwordUser() {
@@ -128,6 +130,7 @@ class AuthServiceTest {
     void loginIsBlockedAfterTooManyFailuresForTheSameEmailAndReopensAfterASuccess() {
         User user = passwordUser();
         when(users.findByEmail("victima@example.com")).thenReturn(Optional.of(user));
+        when(users.findById("victima")).thenReturn(Optional.of(user));
         when(encoder.matches("mala", "hash-del-atacante")).thenReturn(false);
         when(encoder.matches("buena", "hash-del-atacante")).thenReturn(true);
 
@@ -148,6 +151,7 @@ class AuthServiceTest {
     void aSuccessfulLoginResetsTheFailureCount() {
         User user = passwordUser();
         when(users.findByEmail("victima@example.com")).thenReturn(Optional.of(user));
+        when(users.findById("victima")).thenReturn(Optional.of(user));
         when(encoder.matches("mala", "hash-del-atacante")).thenReturn(false);
         when(encoder.matches("buena", "hash-del-atacante")).thenReturn(true);
 

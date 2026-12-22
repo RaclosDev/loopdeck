@@ -3,6 +3,7 @@ package com.loopdeck.service;
 import com.loopdeck.exception.InvalidResetTokenException;
 import com.loopdeck.model.PasswordResetToken;
 import com.loopdeck.model.User;
+import com.loopdeck.repository.PasskeyChallengeRepository;
 import com.loopdeck.repository.PasskeyRepository;
 import com.loopdeck.repository.PasswordResetTokenRepository;
 import com.loopdeck.repository.UserRepository;
@@ -59,6 +60,7 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository tokenRepository;
     private final PasskeyRepository passkeyRepository;
+    private final PasskeyChallengeRepository passkeyChallengeRepository;
     private final RefreshTokenService refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final LoginThrottle loginThrottle;
@@ -70,21 +72,22 @@ public class PasswordResetService {
 
     @Autowired
     public PasswordResetService(UserRepository userRepository, PasswordResetTokenRepository tokenRepository,
-                                PasskeyRepository passkeyRepository, RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
+                                PasskeyRepository passkeyRepository, PasskeyChallengeRepository passkeyChallengeRepository, RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
                                 LoginThrottle loginThrottle, EmailSender emailSender,
                                 PlatformTransactionManager transactionManager,
                                 @Value("${app.public-url:http://localhost:5173}") String publicUrl) {
-        this(userRepository, tokenRepository, passkeyRepository, refreshTokenService, passwordEncoder, loginThrottle, emailSender,
+        this(userRepository, tokenRepository, passkeyRepository, passkeyChallengeRepository, refreshTokenService, passwordEncoder, loginThrottle, emailSender,
                 transactionManager, publicUrl, newExecutor());
     }
 
     PasswordResetService(UserRepository userRepository, PasswordResetTokenRepository tokenRepository,
-                         PasskeyRepository passkeyRepository, RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
+                         PasskeyRepository passkeyRepository, PasskeyChallengeRepository passkeyChallengeRepository, RefreshTokenService refreshTokenService, PasswordEncoder passwordEncoder,
                          LoginThrottle loginThrottle, EmailSender emailSender,
                          PlatformTransactionManager transactionManager, String publicUrl, Executor executor) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.passkeyRepository = passkeyRepository;
+        this.passkeyChallengeRepository = passkeyChallengeRepository;
         this.refreshTokenService = refreshTokenService;
         this.passwordEncoder = passwordEncoder;
         this.loginThrottle = loginThrottle;
@@ -167,6 +170,7 @@ public class PasswordResetService {
         transactions.executeWithoutResult(status -> {
             PasswordResetToken found = tokenRepository.findByTokenHash(hash).orElseThrow(InvalidResetTokenException::new);
             String userId = found.getUserId();
+            refreshTokenService.lockAccount(userId);
             // Gasto atómico: si dos peticiones llegan con el mismo enlace, solo una lo consigue.
             if (tokenRepository.consume(hash, Instant.now()) != 1) {
                 throw new InvalidResetTokenException();
@@ -180,6 +184,8 @@ public class PasswordResetService {
             userRepository.save(user);
             refreshTokenService.deleteByUserId(userId);
             passkeyRepository.deleteByUserId(userId);
+            // También las altas de llave a medias: pedida antes con la contraseña antigua, dejaría una llave nueva.
+            passkeyChallengeRepository.deleteByUserId(userId);
             tokenRepository.deleteByUserId(userId);
             loginThrottle.reset(user.getEmail());
             loginThrottle.reset("reauth:" + userId);
