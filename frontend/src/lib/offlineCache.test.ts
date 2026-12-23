@@ -3,6 +3,7 @@ import {
   adoptAccount,
   clearOfflineApiCache,
   offlineCacheFor,
+  outdatedByWrite,
   API_CACHE_NAME,
   STUDY_CACHE_NAME,
 } from './offlineCache';
@@ -98,4 +99,14 @@ describe('adoptAccount', () => {
     expect(await adoptAccount('a')).toBe(true);
     expect(remove).toHaveBeenCalledWith(API_CACHE_NAME);
   });
+});
+
+it('limiting the new cards of a deck drops its counts and its saved batch, not the notes', () => {
+  const drops = (path: string) =>
+    outdatedByWrite('/api/decks/d1/new-per-day').some((pattern) => pattern.test(path));
+  expect(drops('/api/decks')).toBe(true);
+  expect(drops('/api/decks/stats')).toBe(true);
+  expect(drops('/api/decks/d1/study/saved-batch')).toBe(true);
+  expect(drops('/api/decks/d2/study/saved-batch')).toBe(false);
+  expect(drops('/api/decks/d1/notes/page')).toBe(false);
 });

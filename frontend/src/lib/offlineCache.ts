@@ -61,6 +61,8 @@ const OFFLINE_API_PATHS = [
 
 /** Escrituras que dejan antigua parte de lo guardado: un repaso no toca el contenido de las notas. */
 const REVIEW_WRITE = /^\/api\/cards\/[^/]+\/(?:review|restore)$/;
+/** Cambia cuántas nuevas salen hoy de un mazo, no sus tarjetas. */
+const LIMIT_WRITE = /^(\/api\/decks\/[^/]+)\/new-per-day$/;
 const CONTENT_WRITE =
   /^\/api\/(?:decks(?:\/[^/]+(?:\/import)?)?|notes(?:\/[^/]+)?|templates\/import)$/;
 
@@ -82,6 +84,8 @@ export function offlineCacheFor({
 /** Rutas guardadas que dejan de valer cuando se escribe en `pathname`; vacío si no afecta a ninguna. */
 export function outdatedByWrite(pathname: string): RegExp[] {
   if (REVIEW_WRITE.test(pathname)) return [STATS, ACTIVITY, NOTE_PAGES, CARD_STATES];
+  const limited = LIMIT_WRITE.exec(pathname)?.[1];
+  if (limited) return [DECKS, STATS, savedBatchOf(limited)];
   if (!CONTENT_WRITE.test(pathname)) return [];
   return ONE_DECK.test(pathname)
     ? [...OFFLINE_API_PATHS, savedBatchOf(pathname)]

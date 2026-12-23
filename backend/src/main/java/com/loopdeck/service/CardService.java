@@ -4,6 +4,7 @@ import com.loopdeck.exception.ConflictException;
 import com.loopdeck.exception.MissingContentException;
 import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.model.Card;
+import com.loopdeck.model.Deck;
 import com.loopdeck.model.Note;
 import com.loopdeck.repository.CardRepository;
 import com.loopdeck.repository.DeckRepository;
@@ -29,6 +30,7 @@ public class CardService {
     private final IdempotencyKeys idempotency;
     private final NoteContents contents;
     private final PlatformTransactionManager transactions;
+    private final NewCardQuota quota;
 
 
     public record CreateNoteRequest(String deckId, String noteType, String fieldsJson, String tags) {}
@@ -154,7 +156,7 @@ public class CardService {
     private record Queue(List<Card> cards, DeckService.DeckStats counts) {}
 
     public StudyBatch getStudyBatch(String userId, String deckId, int limit, String order) {
-        deckRepository.findByIdAndUserId(deckId, userId).orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
+        Deck deck = deckRepository.findByIdAndUserId(deckId, userId).orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
         if (limit < 1 || limit > 100 || !List.of("new_first", "review_first", "mixed").contains(order))
             throw new com.loopdeck.exception.InvalidInputException("Configuración de repaso no válida");
         Instant now = Instant.now();
@@ -162,14 +164,14 @@ public class CardService {
         Instant dayEnd = calendar.dayEnd(now);
         Queue queue = Snapshot.read(transactions, () -> {
             var raw = cardRepository.getStatsForDecks(List.of(deckId), now, dayEnd);
-            var counts = raw.isEmpty() ? new DeckService.DeckStats(deckId,0,0,0,0,0) : new DeckService.DeckStats(deckId,
-                count(raw.get(0).getNewCount()), count(raw.get(0).getLearningCount()), count(raw.get(0).getReviewCount()),
-                count(raw.get(0).getTotalCount()), count(raw.get(0).getNoteCount()));
-            return new Queue(cardRepository.findStudyBatch(deckId, now, dayEnd, limit, order), counts);
+            Long newLeft = quota.left(List.of(deck), calendar, now).get(deckId);
+            return new Queue(newLeft == null ? cardRepository.findStudyBatch(deckId, now, dayEnd, limit, order)
+                : cardRepository.findLimitedStudyBatch(deckId, now, dayEnd, limit, order, newLeft),
+                DeckService.DeckStats.of(deckId, raw.isEmpty() ? null : raw.get(0), newLeft));
         });
         var items = withNotes(userId, queue.cards(), calendar);
         var counts = queue.counts();
-        return new StudyBatch(items, counts, counts.newCount() + counts.learningCount() + counts.reviewCount() > items.size());
+        return new StudyBatch(items, counts, counts.pending() > items.size());
     }
 
     /** Las tarjetas con su nota y sus plazos, hasta donde quepa el contenido: con muchas fotos la tanda sale más corta. */
@@ -179,8 +181,6 @@ public class CardService {
         var intervals = fsrsScheduler.previewAll(loaded, Instant.now(), calendar);
         return loaded.stream().map(card -> new DueCardDto(card, notes.get(card.getNoteId()), intervals.get(card.getId()))).toList();
     }
-
-    private static long count(Long value) { return value == null ? 0 : value; }
 
     @Transactional(readOnly = true)
     public Map<String, String> getCardStatesByDeck(String userId, String deckId) {

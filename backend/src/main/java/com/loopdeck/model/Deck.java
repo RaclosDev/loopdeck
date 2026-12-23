@@ -28,6 +28,10 @@ public class Deck {
     @Column(name = "created_at")
     private Instant createdAt;
 
+    /** Tarjetas nuevas que salen al día; nulo, sin límite. */
+    @Column(name = "new_per_day")
+    private Integer newPerDay;
+
     @PrePersist
     void prePersist() {
         if (id == null) id = java.util.UUID.randomUUID().toString();
@@ -68,6 +72,10 @@ public class Deck {
     public Instant getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public Integer getNewPerDay() { return newPerDay; }
+
+    public void setNewPerDay(Integer newPerDay) { this.newPerDay = newPerDay; }
 
     public static DeckBuilder builder() { return new DeckBuilder(); }
 
