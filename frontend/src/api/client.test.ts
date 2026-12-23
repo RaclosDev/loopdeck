@@ -32,14 +32,14 @@ describe('api client session handling', () => {
     await expect(api.get('/decks')).rejects.toBeTruthy();
     expect(localStorage.getItem('loopdeck_jwt_token')).toBeNull();
     expect(remove).toHaveBeenCalledWith('api-cache');
-    expect(window.location.href).toBe('/');
+    expect(window.location.href).toBe('/login');
   });
 
   it('also signs out when the renewal itself is forbidden (403)', async () => {
     api.defaults.adapter = (config) => respond(config, config.url === '/auth/refresh' ? 403 : 401);
     await expect(api.get('/decks')).rejects.toBeTruthy();
     expect(localStorage.getItem('loopdeck_jwt_token')).toBeNull();
-    expect(window.location.href).toBe('/');
+    expect(window.location.href).toBe('/login');
   });
 
   it('does not try to refresh (and so cannot revive a closed session) without a token', async () => {
