@@ -1,0 +1,98 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { DueCardDto, StudyBatch } from '../types';
+import { outdatedByWrite } from './offlineCache';
+import { canStoreReviews, storedReviews } from './reviewOutbox';
+import { rememberAnswer, rememberBatch, savedCards } from './savedBatch';
+
+vi.mock('./reviewOutbox', () => ({
+  canStoreReviews: vi.fn(),
+  storedReviews: vi.fn(),
+  purgeReviewsExcept: vi.fn(),
+}));
+
+const stored = new Map<string, Response>();
+const cache = {
+  put: async (key: string, response: Response) =>
+    void stored.set(new URL(key, 'https://x').href, response),
+  match: async (key: string | Request) =>
+    stored.get(new URL(typeof key === 'string' ? key : key.url, 'https://x').href)?.clone(),
+  delete: async (key: string | Request) =>
+    stored.delete(new URL(typeof key === 'string' ? key : key.url, 'https://x').href),
+  keys: async () => [...stored.keys()].map((url) => ({ url })),
+};
+const pair = (id: string, repetitions = 1) =>
+  ({
+    card: { id, state: 'review', repetitions },
+    note: { id: `n${id}` },
+    intervals: {},
+  }) as DueCardDto;
+const batch = (...items: DueCardDto[]) => ({ items, hasMore: false }) as unknown as StudyBatch;
+const left = async (deck = 'd') =>
+  (await savedCards('ana', deck, 'new_first')).map(({ card }) => card.id);
+
+beforeEach(() => {
+  stored.clear();
+  vi.useRealTimers();
+  vi.mocked(canStoreReviews).mockResolvedValue(true);
+  vi.mocked(storedReviews).mockResolvedValue([]);
+  vi.stubGlobal('caches', { open: async () => cache });
+  Object.defineProperty(navigator, 'serviceWorker', {
+    value: { controller: {} },
+    configurable: true,
+  });
+  localStorage.setItem('loopdeck_jwt_token', 't');
+  localStorage.setItem('loopdeck_last_sub', 'ana');
+});
+
+it('gives back the batch of the day without what has been answered here', async () => {
+  await rememberBatch('ana', 'd', 'new_first', batch(pair('1'), pair('2'), pair('3')));
+  await Promise.all([
+    rememberAnswer('ana', 'd', pair('1').card),
+    rememberAnswer('ana', 'd', pair('2').card),
+  ]);
+  expect(await left()).toEqual(['3']);
+  // Deshecha, vuelve; y una que el servidor manda con más repasos es otra vuelta.
+  await rememberAnswer('ana', 'd', pair('1').card, false);
+  await rememberBatch('ana', 'd', 'new_first', batch(pair('1'), pair('2', 2), pair('3')));
+  expect(await left()).toEqual(['1', '2', '3']);
+});
+
+it('leaves out what is still waiting to be sent', async () => {
+  await rememberBatch('ana', 'd', 'new_first', batch(pair('1'), pair('2')));
+  vi.mocked(storedReviews).mockResolvedValue([{ cardId: '2' }] as never);
+  expect(await left()).toEqual(['1']);
+});
+
+it('belongs to one account, one deck and one day, and needs somewhere to keep the answers', async () => {
+  await rememberBatch('ana', 'd', 'new_first', batch(pair('1')));
+  expect(await savedCards('luis', 'd', 'new_first')).toEqual([]);
+  expect(await left('otro')).toEqual([]);
+  vi.mocked(canStoreReviews).mockResolvedValue(false);
+  expect(await left()).toEqual([]);
+  vi.mocked(canStoreReviews).mockResolvedValue(true);
+  vi.useFakeTimers({ now: Date.now() + 24 * 60 * 60 * 1000, toFake: ['Date'] });
+  expect(await left()).toEqual([]);
+});
+
+it('is not written once the session has ended', async () => {
+  localStorage.removeItem('loopdeck_jwt_token');
+  await rememberBatch('ana', 'd', 'new_first', batch(pair('1')));
+  expect(stored.size).toBe(0);
+});
+
+it('keeps the last eight decks', async () => {
+  for (let i = 0; i < 10; i++) {
+    vi.useFakeTimers({ now: Date.now() + 1000, toFake: ['Date'] });
+    await rememberBatch('ana', `d${i}`, 'new_first', batch(pair('1')));
+  }
+  expect([...stored.keys()].filter((key) => key.includes('saved-batch'))).toHaveLength(8);
+  expect(await left('d0')).toEqual([]);
+});
+
+it('is thrown away when decks or notes change, not when reviewing', () => {
+  const clears = (write: string) =>
+    outdatedByWrite(write).some((path) => path.test('/api/decks/d/study/saved-batch'));
+  expect(clears('/api/notes/n')).toBe(true);
+  expect(clears('/api/decks/d')).toBe(true);
+  expect(clears('/api/cards/c/review')).toBe(false);
+});

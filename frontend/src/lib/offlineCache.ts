@@ -29,8 +29,9 @@ export const lastAccount = () => localStorage.getItem(LAST_ACCOUNT_KEY);
 /**
  * Lista blanca de lo que se guarda para consultar sin conexión: los mazos, sus estadísticas y sus
  * notas. Todo lo demás se queda fuera a propósito: la exportación, los documentos, las passkeys,
- * el perfil, la IA, las plantillas y la sesión no deben quedarse en el disco, y la cola de estudio
- * (/study) tampoco: una cola antigua serviría tarjetas ya repasadas.
+ * el perfil, la IA, las plantillas y la sesión no deben quedarse en el disco. La cola de estudio
+ * (/study) tampoco la guarda el service worker, porque serviría tarjetas ya repasadas: la guarda la app,
+ * que sabe cuáles se han respondido (ver savedBatch.ts).
  */
 const DECKS = /^\/api\/decks$/;
 const STATS = /^\/api\/decks\/stats$/;
@@ -40,6 +41,8 @@ const NOTE_PAGES = /^\/api\/(?:decks\/[^/]+\/)?notes\/page$/;
 const NOTE_TAGS = /^\/api\/(?:decks\/[^/]+\/)?notes\/tags$/;
 const CARD_STATES = /^\/api\/decks\/[^/]+\/card-states$/;
 const STUDY_NOTES = /^\/api\/decks\/[^/]+\/study-notes$/;
+/** Tandas de repaso guardadas por la app; no es una ruta del servidor. */
+const SAVED_BATCHES = /^\/api\/decks\/[^/]+\/study\/saved-(?:batch|answers)$/;
 const OFFLINE_API_PATHS = [
   DECKS,
   STATS,
@@ -74,7 +77,7 @@ export function offlineCacheFor({
 /** Rutas guardadas que dejan de valer cuando se escribe en `pathname`; vacío si no afecta a ninguna. */
 export function outdatedByWrite(pathname: string): RegExp[] {
   if (REVIEW_WRITE.test(pathname)) return [STATS, ACTIVITY, NOTE_PAGES, CARD_STATES];
-  return CONTENT_WRITE.test(pathname) ? OFFLINE_API_PATHS : [];
+  return CONTENT_WRITE.test(pathname) ? [...OFFLINE_API_PATHS, SAVED_BATCHES] : [];
 }
 
 /** Mensaje al service worker: lo que aún esté en camino es de la sesión que se cierra y no se guarda. */

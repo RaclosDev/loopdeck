@@ -21,6 +21,7 @@ import type {
 import { studyBatchOptions } from '../lib/studyQuery';
 import { preparedStudy, previewKey } from '../lib/studyPreparation';
 import { STUDY_DAY_START_HOUR } from '../lib/studyDay';
+import { rememberAnswer, rememberBatch, savedCards } from '../lib/savedBatch';
 import { setReturningCard } from '../lib/returningCards';
 import {
   OUTBOX_EVENT,
@@ -194,6 +195,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           ...studyBatchOptions(deckId, account, order),
           staleTime: 0,
         });
+        if (account) void rememberBatch(account, deckId, order, batch);
         if (version !== generation.current || epoch !== writeEpoch.current || busy.current) return;
         setQueue((items) => {
           const ids = new Set(items.map((item) => item.card.id));
@@ -253,6 +255,8 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         const batch: StudyBatch =
           preview?.batch ?? (await fetchBatch(version, allowPrepared ? 10_000 : 0));
         if (version !== generation.current) return;
+        // La preparada trae dos tarjetas: la entera se guarda al completarla (fillRemaining).
+        if (!preview && account) void rememberBatch(account, deckId, order, batch);
         if (!batch.items.length && batch.hasMore)
           throw new Error('La cola ha cambiado; vuelve a cargarla');
         if (preview)
@@ -296,7 +300,25 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         started.current = Date.now();
         if (preview && batch.hasMore) void fillRemaining(version, writeEpoch.current);
       } catch {
-        if (version === generation.current) setLoadError(true);
+        // Sin red se sigue con la tanda guardada en el dispositivo; con red, un fallo es un fallo.
+        const offline =
+          account && navigator.onLine === false ? await savedCards(account, deckId, order) : [];
+        if (version !== generation.current) return;
+        if (!offline.length) return setLoadError(true);
+        const items = withEdits(offline, edited.current);
+        const count = (matches: (state: string) => boolean) =>
+          items.filter(({ card }) => matches(card.state)).length;
+        setQueue(items);
+        revealed.current = null;
+        restored.current = null;
+        setIsFlipped(false);
+        setCounts({
+          new: count((state) => state === 'new'),
+          learning: count((state) => state.includes('learn')),
+          review: count((state) => state === 'review'),
+        });
+        setIsComplete(false);
+        started.current = Date.now();
       } finally {
         if (version === generation.current) {
           loadingRef.current = false;
@@ -477,6 +499,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       ? queueReview({ requestId, account, deckId, cardId: pair.card.id, body })
       : Promise.resolve();
     pending.current.push({ pair, body, requestId, stored });
+    if (account && deckId) void rememberAnswer(account, deckId, pair.card);
     writeEpoch.current++;
     const state = pair.card.state;
     setCounts((previous) => {
@@ -507,6 +530,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         action.pair.card,
         action.reviewId,
       );
+      if (account && deckId) void rememberAnswer(account, deckId, action.pair.card, false);
       void invalidateStudyData(client, deckId);
       if (version !== generation.current) return;
       clearTimeout(waiting.current.get(action.pair.card.id)?.timer);

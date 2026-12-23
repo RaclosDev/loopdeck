@@ -7,11 +7,17 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { studyApi } from '../services/api';
 import { setReturningCard, useReturningCards } from '../lib/returningCards';
+import { rememberAnswer, savedCards } from '../lib/savedBatch';
 import { useStudySession } from './useStudySession';
 import type { DueCardDto, StudyBatch } from '../types';
 
 vi.mock('../services/api', () => ({
   studyApi: { getBatch: vi.fn(), reviewCard: vi.fn(), restoreCard: vi.fn() },
+}));
+vi.mock('../lib/savedBatch', () => ({
+  savedCards: vi.fn(async () => []),
+  rememberBatch: vi.fn(),
+  rememberAnswer: vi.fn(),
 }));
 const pair = { card: { id: 'one', state: 'new' }, note: { id: 'note' } } as DueCardDto;
 const batch = (items = [pair]): StudyBatch => ({
@@ -19,8 +25,11 @@ const batch = (items = [pair]): StudyBatch => ({
   counts: { newCount: items.length, learningCount: 0, reviewCount: 0, totalCount: items.length },
   hasMore: false,
 });
-function session(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
-  return renderHook(() => useStudySession('deck', 'new_first'), {
+function session(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  account?: string,
+) {
+  return renderHook(() => useStudySession('deck', 'new_first', account), {
     wrapper: ({ children }) => (
       <StrictMode>
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -645,4 +654,25 @@ it.each([
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('goes on without network with the batch saved in the device, and only without network', async () => {
+  vi.mocked(studyApi.getBatch).mockRejectedValue(new Error('offline'));
+  vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
+  vi.mocked(savedCards).mockResolvedValue([pair]);
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  const failed = session(undefined, 'ana');
+  await waitFor(() => expect(failed.result.current.loadError).toBe(true));
+  failed.unmount();
+
+  online.mockReturnValue(false);
+  const { result } = session(undefined, 'ana');
+  await waitFor(() => expect(result.current.queue).toHaveLength(1));
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.counts.new).toBe(1);
+  act(() => result.current.handleFlip());
+  await act(async () => void (await result.current.handleRate(3)));
+  expect(rememberAnswer).toHaveBeenCalledWith('ana', 'deck', pair.card);
+  expect(result.current.saveError).toBe(true);
+  online.mockRestore();
 });

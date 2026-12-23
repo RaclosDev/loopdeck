@@ -1,5 +1,6 @@
 import { isLongCardContent, parseNoteFields, renderCloze } from '../lib/noteFields';
 import useStore from '../store/useStore';
+import { useOnline } from '../hooks/useOnline';
 import StudyLoadError from '../components/StudyLoadError';
 import {
   useState,
@@ -59,6 +60,7 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
       ? '/'
       : `/hub/${deckId}`;
   const returnLabel = returnTo === '/' ? 'Volver a mis mazos' : 'Volver al mazo';
+  const online = useOnline();
   const settings = useStore((s) => s.settings);
   const { user } = useAuth();
 
@@ -223,7 +225,8 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     handleUndo,
   ]);
 
-  if (loadError || deckError)
+  // Con tarjetas en pantalla se puede seguir aunque la lista de mazos no haya llegado.
+  if (loadError || (deckError && queue.length === 0))
     return (
       <StudyLoadError
         deckId={deckId}
@@ -240,15 +243,19 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
   // Ya no quedan tarjetas cargadas y las últimas respuestas siguen sin enviarse.
   if (saveError && queue.length === 0 && !undoing) {
     return (
-      <div className="page-state" role="alert">
-        <h1 className="study-title">Faltan respuestas por enviar</h1>
+      <div className="page-state" role={online ? 'alert' : 'status'}>
+        <h1 className="study-title">
+          {online ? 'Faltan respuestas por enviar' : 'Hecho sin conexión'}
+        </h1>
         <p>
           Están guardadas en este dispositivo y se enviarán solas, sin duplicarse, en cuanto haya
           conexión.
         </p>
-        <button className="sheet-action" disabled={saving} onClick={() => void retrySave()}>
-          {saving ? 'Enviando…' : 'Reintentar ahora'}
-        </button>
+        {online && (
+          <button className="sheet-action" disabled={saving} onClick={() => void retrySave()}>
+            {saving ? 'Enviando…' : 'Reintentar ahora'}
+          </button>
+        )}
         <button className="sheet-action" onClick={() => goTo(returnTo)}>
           {returnLabel}
         </button>

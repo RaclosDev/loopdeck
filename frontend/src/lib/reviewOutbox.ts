@@ -95,6 +95,14 @@ export async function queueReview(review: Omit<StoredReview, 'seq'>): Promise<vo
   });
 }
 
+/** Si este navegador guarda de verdad los repasos: en modo privado o sin espacio puede no hacerlo. */
+export const canStoreReviews = (): Promise<boolean> =>
+  withStore<boolean>('readwrite', false, (store, done) => {
+    const probe = { requestId: 'prueba', account: '' };
+    store.put(probe);
+    store.delete(probe.requestId).onsuccess = () => done(true);
+  });
+
 /** Quita un repaso de la cola: ya está confirmado o el servidor no lo aceptará nunca. */
 export async function dropReview(requestId: string): Promise<void> {
   await withStore<void>('readwrite', undefined, (store) => {
