@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { editableHtml } from '../lib/cardHtml';
 import { errorMessage } from '../lib/errorMessage';
 import { isGone } from '../lib/goneNote';
+import { forgetNoteDraft, useNoteDraft } from '../lib/noteDraft';
 import { parseNoteFields } from '../lib/noteFields';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { createRequestKey } from '../lib/requestKey';
@@ -83,6 +84,21 @@ export default function NoteEditor({
     !!note &&
     (editFront !== original.front || editBack !== original.back || editTags !== original.tags);
   useUnsavedWork(editChanged);
+  const { draft, dismiss } = useNoteDraft(
+    note,
+    { front: editFront, back: editBack, tags: editTags },
+    editChanged,
+  );
+  const recover = () => {
+    if (!draft) return;
+    if (editFrontRef.current) editFrontRef.current.innerHTML = editableHtml(draft.front);
+    if (editBackRef.current) editBackRef.current.innerHTML = editableHtml(draft.back);
+    setEditFront(draft.front);
+    setEditBack(draft.back);
+    setEditTags(draft.tags);
+    dismiss();
+    editFrontRef.current?.focus();
+  };
   /** Cierra la edición; si hay cambios, antes pregunta (tocar fuera o «atrás» es fácil sin querer). */
   const closeEdit = () => {
     if (saving) return;
@@ -137,11 +153,15 @@ export default function NoteEditor({
         saved = await notesApi.create(created, requestKey.current.for(JSON.stringify(created)));
         requestKey.current.done();
       }
+      forgetNoteDraft(note);
       onSaved({ ...note, ...changes, ...saved });
       onClose();
       toast.success(note.id ? 'Tarjeta guardada' : 'Tarjeta añadida');
     } catch (error) {
-      if (note.id && isGone(error)) return onGone?.();
+      if (note.id && isGone(error)) {
+        forgetNoteDraft(note);
+        return onGone?.();
+      }
       requestKey.current.failed(error);
       if (isAxiosError(error) && error.response?.status === 409) onOutdated?.();
       toast.error(errorMessage(error, 'No se ha podido guardar la tarjeta.'));
@@ -174,6 +194,29 @@ export default function NoteEditor({
           <DialogHeader>
             <DialogTitle>{shown?.id ? 'Editar tarjeta' : 'Nueva tarjeta'}</DialogTitle>
           </DialogHeader>
+          {draft && (
+            <div className="note-draft" role="status">
+              <p>
+                {draft.version === note?.version
+                  ? 'Tienes cambios sin guardar de la última vez.'
+                  : 'Tienes cambios sin guardar, pero la tarjeta se ha cambiado después.'}
+              </p>
+              <Button size="sm" onClick={recover}>
+                Recuperar
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (note) forgetNoteDraft(note);
+                  dismiss();
+                  editFrontRef.current?.focus();
+                }}
+              >
+                Descartar
+              </Button>
+            </div>
+          )}
           <div className="flex flex-col gap-4 my-4">
             <div>
               {sideHeading('front', cloze ? 'Texto con huecos' : 'Frente')}
@@ -301,6 +344,7 @@ export default function NoteEditor({
               className="flex-1"
               onClick={() => {
                 setDiscarding(false);
+                if (note) forgetNoteDraft(note);
                 onClose();
               }}
             >

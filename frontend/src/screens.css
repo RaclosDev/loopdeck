@@ -404,6 +404,21 @@
 .study-tools > .listen-button ~ * {
   justify-self: end;
 }
+.note-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-medium);
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+.note-draft p {
+  flex: 1 1 100%;
+  margin: 0;
+}
 .deck-voices {
   display: grid;
   gap: 16px;

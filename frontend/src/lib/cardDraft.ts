@@ -18,6 +18,8 @@ export interface CardDraft {
 }
 
 const PREFIX = 'loopdeck_card_draft:';
+/** Lo cambiado en una tarjeta que ya existe (noteDraft.ts). */
+export const NOTE_DRAFT_PREFIX = 'loopdeck_note_draft:';
 
 const hasContent = (draft: CardDraft) =>
   [draft.front, draft.back, draft.massInput, draft.tagInput].some((text) => text.trim() !== '') ||
@@ -61,5 +63,6 @@ export function loadDraft(account: string): CardDraft | null {
 /** Borra los borradores de cualquier cuenta que no sea `account`; sin ella, todos. */
 export function purgeDraftsExcept(account?: string): void {
   for (const key of Object.keys(localStorage))
-    if (key.startsWith(PREFIX) && key !== PREFIX + account) localStorage.removeItem(key);
+    if ([PREFIX, NOTE_DRAFT_PREFIX].some((p) => key.startsWith(p) && key !== p + account))
+      localStorage.removeItem(key);
 }

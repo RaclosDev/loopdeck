@@ -9,6 +9,7 @@ import { cardExcerpt } from '../lib/cardHtml';
 import { readableText } from '../utils/quizOptions';
 import NoteEditor from '../components/NoteEditor';
 import { GONE_NOTE, isGone } from '../lib/goneNote';
+import { forgetNoteDraft } from '../lib/noteDraft';
 import { tagList } from '../lib/tags';
 import type { NotePage } from '../types';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -189,6 +190,7 @@ export default function Browser() {
     setDeleting(true);
     try {
       await notesApi.delete(deletingNoteId);
+      if (editingNote) forgetNoteDraft(editingNote);
       setEditingNote(null);
       await showInList((shown) => {
         const items = shown.items.filter((item) => item.note.id !== deletingNoteId);
