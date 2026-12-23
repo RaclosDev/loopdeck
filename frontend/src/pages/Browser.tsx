@@ -146,7 +146,8 @@ export default function Browser() {
         return {
           front: front || '(Vacío)',
           back: cardExcerpt(note.parsedFields.back || '') || '(Vacío)',
-          name: readableText(front).slice(0, 60),
+          // Con solo una foto delante, se la llama por el dorso.
+          name: (readableText(front) || readableText(note.parsedFields.back || '')).slice(0, 60),
         };
       }),
     [browserData],
@@ -255,7 +256,10 @@ export default function Browser() {
             options={[
               { value: '', label: 'Todas las etiquetas' },
               { separator: true as const },
-              ...tags.map((tag) => ({ value: tag, label: tag })),
+              // La elegida sigue ahí aunque ya no la lleve ninguna.
+              ...(selectedTag && !tags.includes(selectedTag) ? [selectedTag, ...tags] : tags).map(
+                (tag) => ({ value: tag, label: tag }),
+              ),
             ]}
           />
         )}
@@ -349,7 +353,9 @@ export default function Browser() {
                 <button
                   type="button"
                   className="note-row-open"
-                  aria-label={`Editar «${excerpts[index].name}»`}
+                  aria-label={
+                    excerpts[index].name ? `Editar «${excerpts[index].name}»` : 'Editar tarjeta'
+                  }
                   onClick={() => setEditingNote(note)}
                 />
               </li>
@@ -358,7 +364,8 @@ export default function Browser() {
         </ul>
       )}
 
-      {total > 25 && (
+      {/* Si una página no ha llegado, se puede volver a la anterior. */}
+      {(total > 25 || (isErrorNotes && page > 0)) && (
         <nav
           className="flex flex-wrap items-center justify-between gap-3 my-6"
           aria-label="Páginas de notas"
@@ -374,7 +381,8 @@ export default function Browser() {
             role="status"
             className="order-first w-full text-center whitespace-nowrap sm:order-none sm:w-auto"
           >
-            Página {page + 1} de {Math.ceil(total / 25)}
+            Página {page + 1}
+            {total > 0 && ` de ${Math.ceil(total / 25)}`}
           </span>
           <Button
             variant="secondary"

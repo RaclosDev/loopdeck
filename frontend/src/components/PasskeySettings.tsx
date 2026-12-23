@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { KeyRound, Trash2, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from './ui/button';
@@ -64,8 +65,11 @@ export default function PasskeySettings() {
     try {
       setPasskeys(await passkeysApi.remove(passkey.id));
       toast.success('Llave borrada');
-    } catch {
-      toast.error('No se ha podido borrar la llave de acceso.');
+    } catch (error) {
+      // Ya se había borrado desde otro dispositivo.
+      if (isAxiosError(error) && error.response?.status === 404)
+        setPasskeys((list) => list?.filter((item) => item.id !== passkey.id) ?? null);
+      else toast.error('No se ha podido borrar la llave de acceso.');
     } finally {
       setBusy(false);
       setRemoving(null);

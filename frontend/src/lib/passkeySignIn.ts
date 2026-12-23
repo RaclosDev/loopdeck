@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { passkeysApi, type PasskeyCeremony } from '../services/api';
 import { markDeviceHasPasskey, notePasskeyAutoCancel } from './passkeyDevice';
 import { getPasskey, isPasskeyCancel } from './webauthn';
@@ -40,6 +41,8 @@ export async function signInWithPasskey({
       if (automatic) notePasskeyAutoCancel();
       return null;
     }
+    // La han borrado de la cuenta: no se pide sola para siempre.
+    if (automatic && isAxiosError(error) && error.response?.status === 401) notePasskeyAutoCancel();
     if (automatic || conditional) return null;
     throw error;
   }

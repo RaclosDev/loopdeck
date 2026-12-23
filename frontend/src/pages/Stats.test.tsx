@@ -104,3 +104,11 @@ it('leads to the cards that are failed most, only if there are any', async () =>
     '/browser?order=failed',
   );
 });
+
+it('without reviews in thirty days the server leaves the accuracy out', async () => {
+  vi.mocked(decksApi.getActivity).mockResolvedValue({ streak: 0, days: week });
+  open();
+  expect((await screen.findByText('Aciertos, 30 días')).nextElementSibling).toHaveTextContent(
+    /^—$/,
+  );
+});

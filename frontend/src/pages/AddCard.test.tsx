@@ -536,3 +536,22 @@ it('does not move the card to another deck because the copy of the device lacks 
     Object.assign(decksState, { dataUpdatedAt: 1, ids: ['deck'] });
   }
 });
+
+it('a card is not added without the picture that is still being prepared', async () => {
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      readAsDataURL() {}
+    },
+  );
+  const { container } = open();
+  type('Frente', 'Término');
+  type('Dorso', 'Significado');
+  fireEvent.change(container.querySelector('input[type=file][accept="image/*"]')!, {
+    target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+  });
+  fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+  await act(async () => undefined);
+  expect(notesApi.create).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});

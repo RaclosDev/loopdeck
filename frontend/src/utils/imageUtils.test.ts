@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import toast from 'react-hot-toast';
 import { compressImageFromPaste, handleCardPaste } from './imageUtils';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+vi.mock('react-hot-toast', () => ({ default: { error: vi.fn() } }));
 
 const insert = vi.fn();
 beforeEach(() => {
@@ -70,4 +73,30 @@ it('paints a white background first, because JPEG has no transparency', async ()
   );
   await compressImageFromPaste(new File(['x'], 'a.png', { type: 'image/png' }));
   expect(steps).toEqual(['fondo #ffffff', 'imagen']);
+});
+
+it('says that a pasted image cannot be read, and until then nothing is saved', async () => {
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      onerror?: (e: string) => void;
+      readAsDataURL() {
+        queueMicrotask(() => this.onerror?.('ilegible'));
+      }
+    },
+  );
+  const picking = vi.fn();
+  await handleCardPaste(
+    {
+      preventDefault: vi.fn(),
+      clipboardData: {
+        getData: () => '',
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => new File([], 'a.png') }],
+      },
+    } as unknown as ClipboardEvent,
+    undefined,
+    picking,
+  );
+  expect(toast.error).toHaveBeenCalledWith('No se ha podido leer la imagen.');
+  expect(picking.mock.calls).toEqual([[true], [false]]);
 });

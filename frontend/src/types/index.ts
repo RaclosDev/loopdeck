@@ -19,8 +19,8 @@ export interface DeckStats {
 /** Lo repasado, por día de estudio. */
 export interface StudyActivity {
   streak: number;
-  /** Porcentaje de respuestas que no fueron «Olvidada» en 30 días; nulo si no hay ninguna. */
-  accuracy: number | null;
+  /** Porcentaje de respuestas que no fueron «Olvidada» en 30 días; falta si no hay ninguna. */
+  accuracy?: number | null;
   /** Los últimos siete días, el más antiguo primero. */
   days: { date: string; reviews: number }[];
   /** Si alguna tarjeta se ha fallado al repasarla. Falta en lo guardado por versiones anteriores. */

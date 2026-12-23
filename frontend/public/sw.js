@@ -132,6 +132,18 @@ registerRoute(
     (await caches.match(request.url, { ignoreVary: true })) ?? (await fetch(request)),
 );
 
+/**
+ * Las fotos de Wikimedia se piden con CORS: sin él la respuesta es opaca, no se puede saber si es buena y no se
+ * guardaría para verla sin conexión. Si no se deja, se pide como la pedía la página.
+ */
+const readablePhotos = {
+  requestWillFetch: async ({ request }) =>
+    new URL(request.url).hostname === 'upload.wikimedia.org'
+      ? new Request(request.url, { mode: 'cors', credentials: 'omit' })
+      : request,
+  handlerDidError: async ({ request }) => fetch(request).catch(() => undefined),
+};
+
 // Assets caching - Stale While Revalidate
 registerRoute(
   ({ request }) =>
@@ -142,6 +154,7 @@ registerRoute(
   new StaleWhileRevalidate({
     cacheName: 'assets-cache',
     plugins: [
+      readablePhotos,
       new CacheableResponsePlugin({
         statuses: [200],
       }),

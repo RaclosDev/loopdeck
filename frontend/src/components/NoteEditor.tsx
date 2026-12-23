@@ -190,7 +190,7 @@ export default function NoteEditor({
                 dangerouslySetInnerHTML={{
                   __html: editableHtml(original.front),
                 }}
-                onPaste={(e) => void handleCardPaste(e)}
+                onPaste={(e) => void handleCardPaste(e, undefined, setPicking)}
                 onInput={(e) => {
                   setEditFront(e.currentTarget.innerHTML);
                   if (missing === 'front') setMissing(null);
@@ -218,7 +218,7 @@ export default function NoteEditor({
                   dangerouslySetInnerHTML={{
                     __html: editableHtml(original.back),
                   }}
-                  onPaste={(e) => void handleCardPaste(e)}
+                  onPaste={(e) => void handleCardPaste(e, undefined, setPicking)}
                   onInput={(e) => {
                     setEditBack(e.currentTarget.innerHTML);
                     if (missing === 'back') setMissing(null);

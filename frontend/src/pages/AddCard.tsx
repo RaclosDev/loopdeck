@@ -117,6 +117,8 @@ export default function AddCard() {
   const [previewReversed, setPreviewReversed] = useState(false);
   const [massInput, setMassInput] = useState<string>(savedDraft?.massInput ?? '');
   const [saving, setSaving] = useState<boolean>(false);
+  /** Se está preparando una imagen: la tarjeta se guardaría sin ella. */
+  const [picking, setPicking] = useState(false);
   const massImport = useMassImport(user?.id, savedDraft?.importJob ?? null);
   const requestKey = useRef(createRequestKey(savedDraft?.attempt));
 
@@ -215,17 +217,21 @@ export default function AddCard() {
 
   const handlePaste =
     (field: 'front' | 'back') => async (e: React.ClipboardEvent<HTMLDivElement>) => {
-      handleCardPaste(e, () => {
-        setFields((prev) => ({
-          ...prev,
-          [field]:
-            field === 'front' && frontContentRef.current
-              ? frontContentRef.current.innerHTML
-              : backContentRef.current
-                ? backContentRef.current.innerHTML
-                : '',
-        }));
-      });
+      handleCardPaste(
+        e,
+        () => {
+          setFields((prev) => ({
+            ...prev,
+            [field]:
+              field === 'front' && frontContentRef.current
+                ? frontContentRef.current.innerHTML
+                : backContentRef.current
+                  ? backContentRef.current.innerHTML
+                  : '',
+          }));
+        },
+        setPicking,
+      );
     };
 
   const insertImage = (field: 'front' | 'back', html: string) => {
@@ -306,7 +312,7 @@ export default function AddCard() {
 
   const handleAdd = async (closeAfter: boolean) => {
     // Ctrl+Intro repetido o un doble clic llegan antes de que `saving` deshabilite nada.
-    if (addInFlight.current) return;
+    if (addInFlight.current || picking) return;
     if (!selectedDeckId) return toast.error('Selecciona un mazo');
     const empty = !hasCardContent(fields.front)
       ? 'front'
@@ -458,6 +464,7 @@ export default function AddCard() {
     return () => window.removeEventListener('keydown', handler);
   }, [
     fields,
+    picking,
     selectedDeckId,
     selectedType,
     tags,
@@ -578,6 +585,7 @@ export default function AddCard() {
             side={field === 'front' ? 'frente' : 'dorso'}
             onUpload={(html) => insertImage(field, html)}
             onSearch={() => handleOpenImageSearch(field)}
+            onPicking={setPicking}
           />
         </div>
       </div>
@@ -787,6 +795,7 @@ export default function AddCard() {
                 onMouseDown={keepEditorFocus}
                 onClick={() => handleAdd(false)}
                 disabled={saving}
+                aria-disabled={picking}
               >
                 {saving ? (
                   'Guardando…'
@@ -801,6 +810,7 @@ export default function AddCard() {
                 onMouseDown={keepEditorFocus}
                 onClick={() => handleAdd(true)}
                 disabled={saving}
+                aria-disabled={picking}
               >
                 Añadir y cerrar
               </button>

@@ -99,7 +99,7 @@ export default function Stats() {
     0,
   );
   const hasReviews =
-    !!activity && (activity.accuracy !== null || activity.days.some(({ reviews }) => reviews > 0));
+    !!activity && (activity.accuracy != null || activity.days.some(({ reviews }) => reviews > 0));
   // Cada bloque sale en cuanto llega lo suyo, salvo si aún puede que no haya nada que enseñar.
   const undecided =
     (loadingStats && !hasReviews) || (loadingActivity && !loadingStats && !errorStats && !total);
@@ -139,7 +139,7 @@ export default function Stats() {
             <div className="kpi-card">
               <dt className="kpi-label">Aciertos, 30 días</dt>
               <dd className="kpi-value">
-                {activity.accuracy === null ? (
+                {activity.accuracy == null ? (
                   '—'
                 ) : (
                   <>
