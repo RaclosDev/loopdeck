@@ -195,8 +195,13 @@ class DataIntegrityIntegrationTest {
         assertEquals(1, queries.page(owner, first.getId(), 0, 25, "linguistica", "").total());
         assertEquals(1, queries.page(owner, first.getId(), 0, 25, "SEÑÁLAR", "").total());
         assertEquals(0, queries.page(owner, null, 0, 25, "ano", "").total(), "la ñ no es una n");
+        assertEquals(1, queries.page(owner, null, 0, 25, "Inglés", "").total(), "también busca en las etiquetas");
+        assertEquals(0, queries.page(owner, null, 0, 25, "ajena", "").total(), "nunca en las de otra cuenta");
+        cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "cloze", "{\"text\":\"La {{c1::mitocondria::orgánulo}} produce {{c2::energía}} siempre\"}", ""));
+        assertEquals(1, queries.page(owner, null, 0, 25, "mitocondria produce energia siempre", "").total(), "la frase se busca con los huecos rellenos");
+        assertEquals(0, queries.page(owner, null, 0, 25, "c1::", "").total());
         var found = queries.page(owner, null, 0, 25, "", "");
-        assertEquals(2, found.total());
+        assertEquals(3, found.total());
         assertTrue(found.items().stream().allMatch(item -> item.state().equals("new")));
         assertEquals(1, queries.page(owner, null, 0, 25, "año", "tiempo").total());
         // El editor guarda HTML; una importación, el texto tal cual. Las dos se encuentran por lo que se lee.

@@ -10,15 +10,15 @@
     },
     {
       "front": "Arabia Saudí",
-      "back": "Riyadh"
+      "back": "Riad"
     },
     {
       "front": "Armenia",
-      "back": "Yerevan"
+      "back": "Ereván"
     },
     {
       "front": "Azerbaiyán",
-      "back": "Baku"
+      "back": "Bakú"
     },
     {
       "front": "Bahrein",
@@ -26,7 +26,7 @@
     },
     {
       "front": "Bangladesh",
-      "back": "Dhaka"
+      "back": "Daca"
     },
     {
       "front": "Brunei",
@@ -34,11 +34,11 @@
     },
     {
       "front": "Bután",
-      "back": "Thimphu"
+      "back": "Timbu"
     },
     {
       "front": "Camboya",
-      "back": "Phnom Penh"
+      "back": "Nom Pen"
     },
     {
       "front": "Catar",
@@ -46,19 +46,19 @@
     },
     {
       "front": "China",
-      "back": "Beijing"
+      "back": "Pekín"
     },
     {
       "front": "Corea del Norte",
-      "back": "Pyongyang"
+      "back": "Pionyang"
     },
     {
       "front": "Corea del Sur",
-      "back": "Seoul"
+      "back": "Seúl"
     },
     {
       "front": "Emiratos Árabes Unidos",
-      "back": "Abu Dhabi"
+      "back": "Abu Dabi"
     },
     {
       "front": "Filipinas",
@@ -66,55 +66,55 @@
     },
     {
       "front": "Georgia",
-      "back": "Tbilisi"
+      "back": "Tiflis"
     },
     {
       "front": "Hong Kong",
-      "back": "City of Victoria"
+      "back": "Ciudad de Victoria"
     },
     {
       "front": "India",
-      "back": "New Delhi"
+      "back": "Nueva Delhi"
     },
     {
       "front": "Indonesia",
-      "back": "Jakarta"
+      "back": "Yakarta"
     },
     {
       "front": "Irak",
-      "back": "Baghdad"
+      "back": "Bagdad"
     },
     {
-      "front": "Iran",
-      "back": "Tehran"
+      "front": "Irán",
+      "back": "Teherán"
     },
     {
       "front": "Israel",
-      "back": "Jerusalem"
+      "back": "Jerusalén"
     },
     {
       "front": "Japón",
-      "back": "Tokyo"
+      "back": "Tokio"
     },
     {
       "front": "Jordania",
-      "back": "Amman"
+      "back": "Amán"
     },
     {
       "front": "Kazajistán",
-      "back": "Astana"
+      "back": "Astaná"
     },
     {
       "front": "Kirguizistán",
-      "back": "Bishkek"
+      "back": "Biskek"
     },
     {
       "front": "Kuwait",
-      "back": "Kuwait City"
+      "back": "Ciudad de Kuwait"
     },
     {
       "front": "Laos",
-      "back": "Vientiane"
+      "back": "Vientián"
     },
     {
       "front": "Líbano",
@@ -130,19 +130,19 @@
     },
     {
       "front": "Mongolia",
-      "back": "Ulan Bator"
+      "back": "Ulán Bator"
     },
     {
       "front": "Myanmar",
-      "back": "Naypyidaw"
+      "back": "Naipyidó"
     },
     {
       "front": "Nepal",
-      "back": "Kathmandu"
+      "back": "Katmandú"
     },
     {
       "front": "Omán",
-      "back": "Muscat"
+      "back": "Mascate"
     },
     {
       "front": "Pakistán",
@@ -150,19 +150,19 @@
     },
     {
       "front": "Palestina",
-      "back": "Ramallah"
+      "back": "Ramala"
     },
     {
       "front": "Singapur",
-      "back": "Singapore"
+      "back": "Singapur"
     },
     {
       "front": "Siria",
-      "back": "Damascus"
+      "back": "Damasco"
     },
     {
       "front": "Sri Lanka",
-      "back": "Colombo"
+      "back": "Sri Jayawardenapura Kotte"
     },
     {
       "front": "Tailandia",
@@ -170,11 +170,11 @@
     },
     {
       "front": "Taiwán",
-      "back": "Taipei"
+      "back": "Taipéi"
     },
     {
       "front": "Tayikistán",
-      "back": "Dushanbe"
+      "back": "Dusambé"
     },
     {
       "front": "Timor Oriental",
@@ -182,7 +182,7 @@
     },
     {
       "front": "Turkmenistán",
-      "back": "Ashgabat"
+      "back": "Asjabad"
     },
     {
       "front": "Turquía",
@@ -190,15 +190,15 @@
     },
     {
       "front": "Uzbekistán",
-      "back": "Tashkent"
+      "back": "Taskent"
     },
     {
       "front": "Vietnam",
-      "back": "Hanoi"
+      "back": "Hanói"
     },
     {
       "front": "Yemen",
-      "back": "Sana'a"
+      "back": "Saná"
     }
   ]
 }

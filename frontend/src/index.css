@@ -146,7 +146,7 @@ body {
   --mobile-nav-gap: 24px;
 }
 /* El aviso de «Sin conexión» va arriba del todo: la página baja lo que ocupa para que no tape el título. */
-body:has(.offline-pill) {
+:root.is-offline {
   --safe-top: calc(env(safe-area-inset-top, 0px) + 22px);
 }
 

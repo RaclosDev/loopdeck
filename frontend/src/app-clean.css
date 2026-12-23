@@ -904,6 +904,7 @@ body.dark-mode .brand span:first-child {
   textarea {
     font-size: max(16px, 1rem);
   }
+  textarea.form-input,
   .form-input[contenteditable] {
     font-size: max(16px, 1rem);
   }

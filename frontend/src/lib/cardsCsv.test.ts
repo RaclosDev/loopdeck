@@ -41,6 +41,20 @@ describe('what is pasted', () => {
     expect(sides('Question,Answer\ngato,cat', true)).toEqual([['gato', 'cat']]);
   });
 
+  it('does not take for cards a list copied from Word', () => {
+    expect(pastedCards('1.\tMitosis\n2.\tMeiosis')).toBeNull();
+    expect(pastedCards('•\tMitosis\n•\tMeiosis')).toBeNull();
+    expect(sides('1.\tgato\tcat')).toEqual([['gato', 'cat']]);
+  });
+
+  it('prefers the separator of the titles', () => {
+    expect(sides('front,back\na,x; y', true)).toEqual([['a', 'x; y']]);
+  });
+
+  it('stops reading a file with far more rows than it can add', () => {
+    expect(pastedCards('a;b\n'.repeat(20_000))!.notes).toHaveLength(5000);
+  });
+
   it('reads files that Excel does not save in UTF-8', async () => {
     const latin = new File([new Uint8Array([0x61, 0xf1, 0x6f])], 'a.csv');
     expect(await readTextFile(latin)).toBe('año');
@@ -66,8 +80,26 @@ describe('what is downloaded', () => {
         fieldsJson: JSON.stringify({ text: 'La {{c1::mitocondria::orgánulo}} respira', back: '' }),
         tags: '',
       },
+      {
+        noteType: 'cloze',
+        fieldsJson: JSON.stringify({ text: '{{c1::\\frac{a}{b} = c}}', back: '' }),
+        tags: '',
+      },
+      note('Diferencia entre `&lt;br&gt;` y `&lt;p&gt;`', 'Si a&lt;b, gana b'),
     ];
     expect(back(notes)).toEqual(notes);
+  });
+
+  it('keeps the order of the steps and the signs of raw text', () => {
+    const [steps, raw] = back([
+      note('<ol><li>leer</li><li>repetir</li></ol>', 'x'),
+      note('`<br>` y `<p>`', 'Si a<b, entonces gana b'),
+    ]).map(({ fieldsJson }) => JSON.parse(fieldsJson) as { front: string; back: string });
+    expect(steps.front).toBe('1. leer<div>2. repetir</div>');
+    expect(raw).toEqual({
+      front: '`&lt;br&gt;` y `&lt;p&gt;`',
+      back: 'Si a&lt;b, entonces gana b',
+    });
   });
 
   it('never leaves a cell that Excel would run', () => {

@@ -397,7 +397,8 @@
   grid-template-columns: 1fr auto 1fr;
   white-space: nowrap;
 }
-.study-tools:has(.listen-button) > * {
+/* Sin `:has()` delante: con «> *» detrás, cada tecla recalcularía los estilos de toda la página. */
+.study-tools > * {
   justify-self: start;
 }
 .study-tools > .listen-button ~ * {

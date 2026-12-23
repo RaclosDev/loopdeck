@@ -379,11 +379,23 @@ describe('pasting cards that are already made', () => {
     expect(screen.getByLabelText(/^Conceptos/)).toBeInTheDocument();
   });
 
+  it('keeps the concepts that were written when the cards come from a file', async () => {
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    paste('Mitosis\nMeiosis');
+    fireEvent.change(document.querySelector('input[type=file][accept*=".csv"]')!, {
+      target: { files: [new File(['gato;cat'], 'palabras.csv')] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Añadir 1 tarjeta/ }));
+    await screen.findByRole('link', { name: 'Ver tarjetas creadas' });
+    expect(screen.getByLabelText(/^Conceptos/)).toHaveValue('Mitosis\nMeiosis');
+  });
+
   it('does not add more than a thousand at once, and leaves the AI at hand', () => {
     open();
     paste('a;b\n'.repeat(1001));
     expect(screen.getByRole('alert')).toHaveTextContent('como máximo 1000');
-    expect(screen.getByRole('button', { name: /^Añadir 1001/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Añadir tarjetas/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /crearlas con IA/ })).toBeInTheDocument();
   });
 });

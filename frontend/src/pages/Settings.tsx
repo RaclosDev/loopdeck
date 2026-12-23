@@ -139,7 +139,7 @@ export default function Settings() {
           Apariencia
         </h2>
         <div className="paper-sheet row-list">
-          <div className="row-item">
+          <div className="row-item settings-theme-row">
             <span>Tema</span>
             <SegmentedControl
               aria-label="Tema"

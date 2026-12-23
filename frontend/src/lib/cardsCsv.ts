@@ -10,7 +10,22 @@ const HEADERS = ['Frente', 'Dorso', 'Etiquetas', 'Tipo'];
 const FRONT = /^(frente|pregunta|anverso|t[ée]rmino|front|question|term)$/i;
 const BACK = /^(dorso|respuesta|reverso|definici[óo]n|back|answer|definition)$/i;
 const TYPES: Record<string, string> = { reverse: 'Con reversa', cloze: 'Huecos' };
-const HOLE = /\{\{c[1-9]\d*::[^}]*\S[^}]*\}\}/;
+/** «1.» o «•» en la primera columna: así copia Word una lista. */
+const MARK = /^(?:\d+[.)]|[-*•·–—▪o§])$/;
+/** Con más no se añade ninguna: no hace falta leer el resto. */
+const MAX_ROWS = 5000;
+
+/** Si hay un hueco con algo dentro, con las reglas del servidor: acaba en el primer `}}`. */
+function hasHole(text: string): boolean {
+  for (let open = text.indexOf('{{c'); open >= 0; open = text.indexOf('{{c', open + 1)) {
+    const start = /^\{\{c[1-9]\d*::/.exec(text.slice(open, open + 16))?.[0].length;
+    if (!start) continue;
+    const close = text.indexOf('}}', open + start);
+    if (close < 0) return false;
+    if (text.slice(open + start, close).trim()) return true;
+  }
+  return false;
+}
 
 /** Las filas de un texto separado; `null` si unas comillas no se cierran. */
 function rowsOf(text: string, separator: string, quotes: boolean): string[][] | null {
@@ -29,7 +44,7 @@ function rowsOf(text: string, separator: string, quotes: boolean): string[][] | 
     if (row.some((value) => value.trim())) rows.push(row);
     row = [];
   };
-  for (let at = 0; at < text.length; at++) {
+  for (let at = 0; at < text.length && rows.length < MAX_ROWS; at++) {
     const char = text[at];
     if (quoted) {
       if (char !== '"') cell += char;
@@ -75,7 +90,11 @@ function plainText(source: string): string {
       if (node instanceof HTMLBRElement) text += '\n';
       else if (node instanceof Element && node.matches(BLOCK)) {
         breakLine();
-        if (node.matches('li')) text += '- ';
+        if (node instanceof HTMLLIElement) {
+          const list = node.parentElement;
+          const place = list ? [...list.children].indexOf(node) : 0;
+          text += list instanceof HTMLOListElement ? `${list.start + place}. ` : '- ';
+        }
         const before = text;
         walk(node);
         // Un renglón vacío se escribe `<div><br></div>`.
@@ -99,15 +118,15 @@ export interface PastedCards {
   skipped: number;
 }
 
-function cardsIn(rows: string[][]): PastedCards {
+function cardsIn(rows: string[][]): PastedCards & { titled: boolean } {
   const [first] = rows;
-  const titled = first && FRONT.test(first[0]) && BACK.test(first[1] ?? '');
+  const titled = !!first && FRONT.test(first[0]) && BACK.test(first[1] ?? '');
   const notes: ImportNoteBody[] = [];
   let skipped = 0;
   for (const cells of titled ? rows.slice(1) : rows) {
     const [front = '', back = '', tags = '', kind = ''] = cells.map(unguarded);
     const type = titled && Object.keys(TYPES).find((id) => TYPES[id] === kind.trim());
-    const cloze = type === 'cloze' && HOLE.test(front);
+    const cloze = type === 'cloze' && hasHole(front);
     if (!front.trim() || (!back.trim() && !cloze)) {
       skipped++;
       continue;
@@ -125,7 +144,7 @@ function cardsIn(rows: string[][]): PastedCards {
         .join(','),
     });
   }
-  return { notes, skipped };
+  return { notes, skipped, titled };
 }
 
 /**
@@ -137,7 +156,13 @@ export function pastedCards(text: string, fromFile = false): PastedCards | null 
   let best: PastedCards | null = null;
   for (const separator of fromFile ? ['\t', ';', ','] : ['\t', ';']) {
     if (!clean.includes(separator)) continue;
-    const found = cardsIn(rowsOf(clean, separator, true) ?? rowsOf(clean, separator, false) ?? []);
+    const rows = rowsOf(clean, separator, true) ?? rowsOf(clean, separator, false) ?? [];
+    const found = cardsIn(
+      separator === '\t'
+        ? rows.map((cells) => (MARK.test(cells[0]) ? cells.slice(1) : cells))
+        : rows,
+    );
+    if (found.titled && found.notes.length) return found;
     if (found.notes.length > (best?.notes.length ?? 0)) best = found;
   }
   return best && best.notes.length >= best.skipped ? best : null;

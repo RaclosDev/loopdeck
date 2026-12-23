@@ -4,13 +4,14 @@
  */
 @media (max-width: 17em) {
   .canvas-heading,
-  .row-item:has(h3, .settings-theme),
+  .templates-page .row-item,
+  .settings-theme-row,
   .add-card-tools,
   .paper-tabs {
     flex-wrap: wrap;
   }
-  .row-item:has(h3) > div,
-  .row-item:has(.settings-theme) > span {
+  .templates-page .row-item > div,
+  .settings-theme-row > span {
     flex-basis: 70%;
   }
   .row-item > .settings-theme.paper-tabs {

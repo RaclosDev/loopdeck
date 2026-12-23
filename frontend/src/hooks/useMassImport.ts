@@ -20,6 +20,8 @@ interface MassImport {
   finishedDeck: string | null;
   /** Los conceptos de la última que la IA no ha definido. */
   missing: string[];
+  /** Lo que queda en el cuadro al terminar. */
+  left: string;
 }
 
 // Fuera del componente: salir de Añadir no detiene la importación, así que al volver hay que verla en
@@ -32,6 +34,7 @@ let state: MassImport = {
   finished: 0,
   finishedDeck: null,
   missing: [],
+  left: '',
 };
 /** La petición a la IA en curso, para poder cancelarla aunque se haya salido y vuelto a entrar. */
 let generating: AbortController | null = null;
@@ -58,10 +61,8 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
     if (state.running && state.account === account) return;
     state = { ...state, account, running: false, pending: resumed, progress: progressOf(resumed) };
   });
-  const { running, pending, progress, finished, finishedDeck, missing } = useSyncExternalStore(
-    subscribe,
-    () => state,
-  );
+  const { running, pending, progress, finished, finishedDeck, missing, left } =
+    useSyncExternalStore(subscribe, () => state);
 
   /** Continúa la pendiente o empieza la que devuelva `prepare`. */
   const run = async (prepare: (signal: AbortSignal) => Promise<ImportJob>): Promise<void> => {
@@ -87,8 +88,9 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
           ? 'Tarjeta añadida'
           : `${cardsText(current.notes.length)} añadidas`,
       );
-      const left = current.missing ?? [];
-      updateMassDraft(account, { massInput: left.join('\n'), importJob: null });
+      const missing = current.missing ?? [];
+      const left = current.kept ?? missing.join('\n');
+      updateMassDraft(account, { massInput: left, importJob: null });
       if (mine())
         set({
           running: false,
@@ -96,7 +98,8 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
           progress: null,
           finished: state.finished + 1,
           finishedDeck: current.deckId,
-          missing: left,
+          missing,
+          left,
         });
     } catch (error) {
       if (isCancel(error)) {
@@ -114,5 +117,16 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
 
   const cancel = useCallback(() => generating?.abort(), []);
 
-  return { pending, running, progress, finished, finishedDeck, missing, run, cancel, discard };
+  return {
+    pending,
+    running,
+    progress,
+    finished,
+    finishedDeck,
+    missing,
+    left,
+    run,
+    cancel,
+    discard,
+  };
 }

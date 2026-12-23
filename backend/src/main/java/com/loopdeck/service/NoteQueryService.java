@@ -27,10 +27,13 @@ public class NoteQueryService {
     static final RowMapper<Sized> SIZED = (rs, row) -> new Sized(rs.getString("id"), rs.getInt("content_bytes"));
     /** Buscar «senalar» encuentra «Señalar» sin la tilde de las vocales. La ñ es otra letra y se respeta. */
     private static final String ACCENTED = "áàäâãéèëêíìïîóòöôõúùüûç", PLAIN = "aaaaaeeeeiiiiooooouuuuc";
-    private static String matches(String field) {
-        return "translate(LOWER(COALESCE(n.fields_json->>'" + field + "','')), '" + ACCENTED + "', '" + PLAIN + "') LIKE ? ESCAPE '!'";
+    private static String matches(String value) {
+        return "translate(LOWER(COALESCE(" + value + ",'')), '" + ACCENTED + "', '" + PLAIN + "') LIKE ? ESCAPE '!'";
     }
-    private static final String ANY_FIELD = matches("front") + " OR " + matches("back") + " OR " + matches("text");
+    /** El texto con sus huecos rellenos, como se lee en la lista. Solo lo tienen las notas de huecos. */
+    private static final String FILLED = "regexp_replace(n.fields_json->>'text', '[{][{]c[0-9]+::|(::[^}]*)?[}][}]', '', 'g')";
+    private static final String ANY_FIELD = String.join(" OR ",
+        matches("n.fields_json->>'front'"), matches("n.fields_json->>'back'"), matches(FILLED), matches("n.tags"));
     /** Las tarjetas se guardan como HTML, y ahí «R&D» es «R&amp;D». Quitar las etiquetas en la consulta tarda 14 veces más. */
     private static String asHtml(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
@@ -56,7 +59,7 @@ public class NoteQueryService {
         String filter = " FROM notes n WHERE n.user_id = ? AND (" + String.join(" OR ", java.util.Collections.nCopies(patterns.size(), ANY_FIELD)) + ") "
             + TAGGED + (deck == null ? "" : " AND n.deck_id = ?");
         List<Object> args = new java.util.ArrayList<>(List.of(user));
-        for (String pattern : patterns) args.addAll(java.util.Collections.nCopies(3, pattern));
+        for (String pattern : patterns) args.addAll(java.util.Collections.nCopies(4, pattern));
         args.addAll(List.of(tag, tag));
         if (deck != null) args.add(deck);
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + filter, Long.class, args.toArray());

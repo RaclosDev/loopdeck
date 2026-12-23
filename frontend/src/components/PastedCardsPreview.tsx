@@ -22,7 +22,9 @@ export default function PastedCardsPreview({ notes, skipped }: PastedCards) {
           );
         })}
       </ul>
-      {notes.length > SHOWN && <p>Y {(notes.length - SHOWN).toLocaleString('es')} más</p>}
+      {notes.length > SHOWN && notes.length <= MAX_PASTED && (
+        <p>Y {(notes.length - SHOWN).toLocaleString('es')} más</p>
+      )}
       {skipped > 0 && (
         <p role="status">
           {skipped === 1

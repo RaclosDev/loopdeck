@@ -1,8 +1,24 @@
 import { Marked } from 'marked';
 import { sanitizeHtml } from './utils';
 
-/** Asteriscos pegados por los dos lados, que son una multiplicación, y nombres como `__init__`. «des**ha**cer» no. */
-const SIGNS = /\p{N}\*+(?=[\p{L}\p{N}])|\p{L}\*(?=[\p{L}\p{N}])|__\w+__(?!\w)/u;
+/**
+ * Asteriscos pegados por los dos lados, que son una multiplicación o una potencia, y nombres como `__init__`.
+ * «des**ha**cer», «5**x**» y «__Nota__» sí son énfasis.
+ */
+const SIGNS =
+  /[\p{L}\p{N}]\*(?=[\p{L}\p{N}])|\p{N}\*\*(?=[\p{L}\p{N}])(?![^*\s]+\*\*(?![\p{L}\p{N}]))|__(?:[a-z][a-z0-9_]*|[A-Z][A-Z0-9_]*)__(?!\w)/u;
+
+const ITEM = /^\s*(?:[-+*]|\d+[.)]) /;
+/** Si tras la primera línea de una lista hay otro punto, suyo o de dentro. */
+function hasMoreItems(src: string): boolean {
+  let blank = false;
+  for (const line of src.split('\n').slice(1)) {
+    if (ITEM.test(line)) return true;
+    if (blank && /^\S/.test(line)) return false;
+    blank = !line.trim();
+  }
+  return false;
+}
 
 /**
  * Markdown que no cambia el dato de una tarjeta: «1999. Año…» no es el punto 1 de una lista, ni «- 5 grados» pierde
@@ -11,10 +27,10 @@ const SIGNS = /\p{N}\*+(?=[\p{L}\p{N}])|\p{L}\*(?=[\p{L}\p{N}])|__\w+__(?!\w)/u;
 const markdown = new Marked({
   tokenizer: {
     list(src) {
-      const [first, next = ''] = src.split(/\n(?=\s*\S)/, 2);
-      const number = /^ {0,3}(\d+)[.)] /.exec(first)?.[1];
-      if (number) return Number(number) === 1 || /^\s*\d+[.)] /.test(next) ? false : undefined;
-      return /^ {0,3}[-+] \d/.test(first) && !/^\s*[-+*] /.test(next) ? undefined : false;
+      const first = /^ {0,3}(?:(\d+)[.)] |[-+] \d)/.exec(src);
+      // Dentro de otra lista, un solo punto también es una lista.
+      if (!first || Number(first[1]) === 1 || !this.lexer.state.top) return false;
+      return hasMoreItems(src) ? false : undefined;
     },
     del: (src) => (src.startsWith('~~') ? false : undefined),
   },
@@ -56,6 +72,16 @@ const escaped = (text: string) => {
   return holder.innerHTML;
 };
 
+/**
+ * Lo ha escrito el editor: es HTML que el navegador escribiría igual. «¿Qué hace `<div>`?» no: le faltaría el cierre,
+ * y el editor habría escapado la etiqueta.
+ */
+function isFromEditor(source: string): boolean {
+  if (source.includes('\n') || !/<(div|br)\b|&(nbsp|lt|gt|amp);/i.test(source)) return false;
+  if (/`<\/?\w[^`<>]*>`/.test(source)) return false;
+  return new DOMParser().parseFromString(source, 'text/html').body.innerHTML === source;
+}
+
 /** Lo escrito en el editor, en renglones: un `<div>` por línea y `<br>` pasan a ser saltos. */
 function linesOf(parent: Node): string {
   let text = '';
@@ -90,8 +116,7 @@ const asCode = (code: string) =>
 export function cardHtml(source: string): string {
   if (!source) return '';
   if (/^\s*</.test(source) && isWholeHtml(source)) return sanitizeHtml(source);
-  const fromEditor = !source.includes('\n') && /<(div|br)\b|&(nbsp|lt|gt|amp);/i.test(source);
-  if (fromEditor) {
+  if (isFromEditor(source)) {
     const { body } = new DOMParser().parseFromString(source, 'text/html');
     if (!body.querySelector(LAID_OUT)) {
       const text = linesOf(body)
@@ -120,19 +145,25 @@ function outline(html: string): string {
  * así no se viera igual, se edita ya maquetado.
  */
 export function editableHtml(source: string): string {
-  const whole = /^\s*</.test(source) && isWholeHtml(source);
-  if (whole || (!source.includes('\n') && !source.includes('`'))) return sanitizeHtml(source);
-  if (!source.includes('\n') && /<(div|br)\b|&(nbsp|lt|gt|amp);/i.test(source))
+  if (isFromEditor(source) || (/^\s*</.test(source) && isWholeHtml(source)))
     return sanitizeHtml(source);
-  const lines = source
-    .replace(/\r\n?/g, '\n')
-    .replace(CODE, escaped)
-    .split('\n')
-    .map((line) => line.replace(/^ +| {2,}/g, (spaces) => '&nbsp;'.repeat(spaces.length)));
-  const [first, ...rest] = lines;
-  const written = sanitizeHtml(first + rest.map((line) => `<div>${line || '<br>'}</div>`).join(''));
+  const written = (text: string) => {
+    const [first, ...rest] = text
+      .split('\n')
+      .map((line) => line.replace(/^ +| {2,}/g, (spaces) => '&nbsp;'.repeat(spaces.length)));
+    const html = sanitizeHtml(first + rest.map((line) => `<div>${line || '<br>'}</div>`).join(''));
+    // Como saldrá del editor: con los signos escapados.
+    return new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  };
+  const lines = source.replace(/\r\n?/g, '\n');
   const shown = cardHtml(source);
-  return outline(cardHtml(written)) === outline(shown) ? written : shown;
+  const same = outline(shown);
+  // Con sus etiquetas o, si un «<» suelto se tomaría por una («i<n»), todo como texto.
+  return (
+    [lines.replace(CODE, escaped), escaped(lines)]
+      .map(written)
+      .find((html) => outline(cardHtml(html)) === same) ?? shown
+  );
 }
 
 /** Entre dos celdas o dos párrafos hay un espacio que el HTML no lleva escrito. */
