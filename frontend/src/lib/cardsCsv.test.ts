@@ -52,7 +52,7 @@ describe('what is pasted', () => {
   });
 
   it('stops reading a file with far more rows than it can add', () => {
-    expect(pastedCards('a;b\n'.repeat(20_000))!.notes).toHaveLength(5000);
+    expect(pastedCards('a;b\n'.repeat(30_000))!.notes).toHaveLength(20_000);
   });
 
   it('reads files that Excel does not save in UTF-8', async () => {
@@ -115,4 +115,15 @@ describe('what is downloaded', () => {
     expect(markdown.front).toBe('**uno**<div><br></div><div>`List&lt;String&gt;`</div>');
     expect(laidOut).toEqual({ front: 'Así:<div>- uno</div><div>- dos</div>', back: 'x' });
   });
+});
+
+it('reads back a deck of thousands of cards in one go', () => {
+  const notes = Array.from({ length: 5000 }, (_, index) => ({
+    noteType: 'basic' as const,
+    fieldsJson: JSON.stringify({ front: `a &lt; ${index}`, back: 'b &amp; c' }),
+    tags: 'bio',
+  }));
+  const again = pastedCards(cardsToCsv(notes), true);
+  expect(again?.notes).toHaveLength(5000);
+  expect(again?.notes[4999]).toEqual(notes[4999]);
 });

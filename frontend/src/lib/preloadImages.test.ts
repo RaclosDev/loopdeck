@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { preloadNoteImages } from './preloadImages';
+import { keepPhotos, preloadNoteImages } from './preloadImages';
 
 const asked: string[] = [];
 class FakeImage {
@@ -37,4 +37,35 @@ it('downloads nothing ahead with data saver on', () => {
   saveData(true);
   preloadNoteImages(note({ front: '<img src="https://fotos.example/a.jpg">' }));
   expect(asked).toEqual([]);
+});
+
+it('keeps the photos of a whole batch for later, once each and only the ones it lacks', async () => {
+  class LoadedImage {
+    onload?: () => void;
+    onerror?: () => void;
+    set src(value: string) {
+      asked.push(value);
+      // Una que falla no detiene a las demás.
+      queueMicrotask(() => (value.endsWith('rota.jpg') ? this.onerror?.() : this.onload?.()));
+    }
+  }
+  vi.stubGlobal('Image', LoadedImage);
+  vi.stubGlobal('caches', {
+    match: async (url: string) => (url.endsWith('ya.jpg') ? new Response() : undefined),
+  });
+  const photo = (name: string) => note({ front: `<img src="https://fotos.example/${name}.jpg">` });
+  const batch = ['rota', 'a', 'ya', 'a', 'b'].map(photo);
+  await keepPhotos(batch);
+  expect(asked).toEqual([]); // Sin service worker no hay dónde guardarlas.
+  Object.defineProperty(navigator, 'serviceWorker', {
+    value: { controller: {} },
+    configurable: true,
+  });
+  await keepPhotos(batch);
+  expect(asked.map((url) => url.split('/').pop())).toEqual(['rota.jpg', 'a.jpg', 'b.jpg']);
+  asked.length = 0;
+  saveData(true);
+  await keepPhotos(batch);
+  expect(asked).toEqual([]);
+  Reflect.deleteProperty(navigator, 'serviceWorker');
 });

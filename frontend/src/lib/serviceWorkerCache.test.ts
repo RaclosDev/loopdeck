@@ -294,3 +294,32 @@ describe('a new version waits for the page', () => {
     expect([...stores.keys()]).toEqual([`loopdeck-previous-${old + 1}`]);
   });
 });
+
+describe('photos of other webs', () => {
+  type PhotoPlugin = {
+    requestWillFetch: (p: { request: object }) => Promise<{ url: string; mode?: string }>;
+    fetchDidSucceed: (p: { request: object; response: Response }) => Promise<Response>;
+    fetchDidFail: (p: { request: object; error: Error }) => Promise<void>;
+  };
+  const photos = () =>
+    route('/foto.jpg', 'GET', 'image')!.handler.plugins![0] as unknown as PhotoPlugin;
+  const asked = (url: string) => ({ url, destination: 'image', mode: 'no-cors' });
+
+  it('are asked for in a way that lets them be kept, unless their web refuses', async () => {
+    const plugin = photos();
+    const mode = async (url: string) =>
+      (await plugin.requestWillFetch({ request: asked(url) })).mode;
+    expect(await mode('https://fotos.example/a.jpg')).toBe('cors');
+    expect(await mode(`${ORIGIN}/propia.png`)).toBe('no-cors');
+    const request = { url: 'https://fotos.example/a.jpg', mode: 'cors' };
+    // Un 429 es pasajero; que no deje leerla, no.
+    await expect(
+      plugin.fetchDidSucceed({ request, response: new Response('', { status: 429 }) }),
+    ).rejects.toThrow('429');
+    await plugin.fetchDidFail({ request, error: new Error('Foto: 429') });
+    expect(await mode('https://fotos.example/b.jpg')).toBe('cors');
+    await plugin.fetchDidFail({ request, error: new TypeError('Failed to fetch') });
+    expect(await mode('https://fotos.example/b.jpg')).toBe('no-cors');
+    expect(await mode('https://otra.example/b.jpg')).toBe('cors');
+  });
+});

@@ -18,42 +18,61 @@ type Written = Pick<NoteDraft, 'front' | 'back' | 'tags'>;
 const SAVE_AFTER_MS = 500;
 /** Con varias fotos ocuparía el sitio de los repasos sin enviar y del borrador de Añadir. */
 const MAX_LENGTH = 1_000_000;
+/** De cuántas tarjetas se recuerda lo que quedó a medias; al pasar, se olvida la más antigua. */
+const MAX_DRAFTS = 20;
 const keyOf = (note: Note) => NOTE_DRAFT_PREFIX + note.userId;
 
-function read(note: Note): NoteDraft | null {
+/** Los de la cuenta, el último primero. Las versiones anteriores guardaban uno solo, sin lista. */
+function readAll(note: Note): NoteDraft[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(keyOf(note)) ?? 'null') as NoteDraft | null;
-    return saved?.noteId === note.id &&
-      [saved.front, saved.back, saved.tags].every((text) => typeof text === 'string')
-      ? saved
-      : null;
+    const saved = JSON.parse(localStorage.getItem(keyOf(note)) ?? '[]') as unknown;
+    return ([saved].flat() as (NoteDraft | null)[]).filter(
+      (draft): draft is NoteDraft =>
+        !!draft &&
+        [draft.noteId, draft.front, draft.back, draft.tags].every(
+          (text) => typeof text === 'string',
+        ),
+    );
   } catch {
-    return null;
+    return [];
   }
+}
+
+const read = (note: Note) => readAll(note).find((draft) => draft.noteId === note.id) ?? null;
+
+/** Guarda los que quepan, dejando fuera los más antiguos. */
+function writeAll(note: Note, drafts: NoteDraft[]): void {
+  for (let count = Math.min(drafts.length, MAX_DRAFTS); count > 0; count--) {
+    const text = JSON.stringify(drafts.slice(0, count));
+    if (text.length > MAX_LENGTH) continue;
+    try {
+      return localStorage.setItem(keyOf(note), text);
+    } catch {
+      // No queda sitio: se prueba con uno menos.
+    }
+  }
+  localStorage.removeItem(keyOf(note));
 }
 
 /** Olvida lo que quedara de esta tarjeta: se ha guardado, descartado o borrado. */
 export function forgetNoteDraft(note: Note): void {
-  if (read(note)) localStorage.removeItem(keyOf(note));
+  const drafts = readAll(note);
+  const others = drafts.filter((draft) => draft.noteId !== note.id);
+  if (others.length < drafts.length) writeAll(note, others);
 }
 
 function save(note: Note, version: number | undefined, written: Written): void {
   // Sin sesión no se guarda: «Cerrar sesión» ya lo ha borrado y quedaría para quien entre después.
   if (!localStorage.getItem(TOKEN_KEY)) return;
   const draft: NoteDraft = { noteId: note.id, version, ...written };
-  const text = JSON.stringify(draft);
-  try {
-    if (text.length > MAX_LENGTH) throw new Error('No cabe');
-    localStorage.setItem(keyOf(note), text);
-  } catch {
-    // Mejor sin borrador que con uno antiguo que se tomaría por el último.
-    forgetNoteDraft(note);
-  }
+  // Si no cabe, mejor sin borrador que con uno antiguo que se tomaría por el último; los de otras tarjetas se quedan.
+  if (JSON.stringify([draft]).length > MAX_LENGTH) return forgetNoteDraft(note);
+  writeAll(note, [draft, ...readAll(note).filter(({ noteId }) => noteId !== note.id)]);
 }
 
 /**
- * Guarda en el dispositivo lo que se va cambiando en una tarjeta, una sola a la vez, y devuelve lo que quedara de la
- * última vez para ofrecerlo. Nunca se aplica solo, y mientras no se elija no se guarda nada encima. Las tarjetas nuevas
+ * Guarda en el dispositivo lo que se va cambiando en una tarjeta y devuelve lo que quedara de la última vez para
+ * ofrecerlo. Nunca se aplica solo, y mientras no se elija no se guarda nada encima. Las tarjetas nuevas
  * y la demo no guardan nada.
  */
 export function useNoteDraft(

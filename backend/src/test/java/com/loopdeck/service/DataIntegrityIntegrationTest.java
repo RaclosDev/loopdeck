@@ -308,7 +308,7 @@ class DataIntegrityIntegrationTest {
         assertEquals(2L, jdbc.queryForObject("SELECT count(*) FROM decks WHERE user_id=?", Long.class, owner));
     }
     @Test void onlySomeExportsRunAtOnceAndEachAccountHasAnHourlyLimit() throws Exception {
-        var service = new AccountService(null, null, null, null, null, null, null, null, null, null, null, null, null, null) {
+        var service = new AccountService(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null) {
             final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
             final java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(MAX_SIMULTANEOUS_EXPORTS);
             @Override void exportTo(String user, java.io.OutputStream out, int pageSize) {
@@ -505,5 +505,21 @@ class DataIntegrityIntegrationTest {
         note(deck, "reverse", "{\"front\":\"f\",\"back\":\"b\"}"); note(deck, "basic", "{\"front\":\"f\",\"back\":\"b\"}");
         var stats = decks.getDeckStats(owner).get(deck.getId());
         assertEquals(3, stats.totalCount()); assertEquals(2, stats.noteCount()); assertEquals(3, stats.newCount());
+    }
+    @Test void theOldCapitalsAreTranslatedOnlyWhereNobodyChangedThem() throws Exception {
+        var mine = deck(owner);
+        String same = note(mine, "basic", "{\"front\":\"Reino Unido\",\"back\":\"London\"}").getId();
+        String edited = note(mine, "basic", "{\"front\":\"Francia\",\"back\":\"Paris (la del Sena)\"}").getId();
+        String own = note(mine, "basic", "{\"front\":\"Italia\",\"back\":\"Rome\"}").getId();
+        jdbc.update("UPDATE notes SET tags = 'geografía' WHERE id IN (?,?)", same, edited);
+        String card = jdbc.queryForObject("SELECT id FROM cards WHERE note_id = ?", String.class, same);
+        long version = notes.findById(same).orElseThrow().getVersion();
+        String sql = new String(getClass().getResourceAsStream("/db/migration/V39__capitales_en_espanol.sql").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.execute(sql.substring(sql.indexOf("UPDATE notes")));
+        assertEquals("Londres", jdbc.queryForObject("SELECT fields_json->>'back' FROM notes WHERE id = ?", String.class, same));
+        assertEquals(version + 1, notes.findById(same).orElseThrow().getVersion());
+        assertEquals(card, jdbc.queryForObject("SELECT id FROM cards WHERE note_id = ?", String.class, same));
+        assertEquals("Paris (la del Sena)", jdbc.queryForObject("SELECT fields_json->>'back' FROM notes WHERE id = ?", String.class, edited));
+        assertEquals("Rome", jdbc.queryForObject("SELECT fields_json->>'back' FROM notes WHERE id = ?", String.class, own));
     }
 }

@@ -4,6 +4,7 @@ import {
   crearMazo,
   entrarConCuentaNueva,
   repasosPorTarjeta,
+  sql,
   valorar,
 } from './servidor';
 
@@ -58,6 +59,49 @@ test('repasar sin conexión, recargar y volver a tener red guarda cada respuesta
   await expect(page.getByRole('heading', { name: 'Mazo de prueba' })).toBeVisible();
   await page.waitForTimeout(2_000);
   expect(repasosPorTarjeta(deckId)).toEqual([0, 1, 1, 1]);
+});
+
+test('sin conexión se ven también las fotos de las tarjetas que aún no se habían abierto', async ({
+  page,
+  context,
+}) => {
+  const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const pedidas = new Set<string>();
+  await context.route('https://fotos.example/**', (route) => {
+    pedidas.add(route.request().url());
+    return route.fulfill({
+      body: pixel,
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+    });
+  });
+  const deckId = await crearMazo(page, await entrarConCuentaNueva(page), 6);
+  sql(
+    `UPDATE notes SET fields_json = jsonb_set(fields_json, '{front}', to_jsonb('<img src="https://fotos.example/' || id || '.png">' || (fields_json->>'front'))) WHERE deck_id = '${deckId}'`,
+  );
+  await abrirConServiceWorker(page);
+  await page.goto(`/study/${deckId}`);
+  await expect.poll(() => pedidas.size).toBe(6);
+  await expect
+    .poll(() =>
+      page.evaluate(async () =>
+        (await (await caches.open('assets-cache')).keys()).map((r) => r.url),
+      ),
+    )
+    .toEqual(expect.arrayContaining([...pedidas]));
+
+  await context.unroute('https://fotos.example/**');
+  await context.setOffline(true);
+  for (let i = 0; i < 5; i++) {
+    await valorar(page, /Fácil/);
+    const foto = page.locator('img[src^="https://fotos.example/"]').first();
+    await expect
+      .poll(() => foto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+      .toBe(1);
+  }
 });
 
 test('si se pierde la respuesta de un repaso ya guardado, se reintenta solo y no se duplica', async ({

@@ -128,3 +128,43 @@ it('typing before choosing does not lose what was offered', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Recuperar' }));
   expect(front()).toHaveTextContent('Cambiado');
 });
+
+it('keeps what was left in several cards, and saving one does not lose the others', async () => {
+  const other = { ...note, id: 'otra' };
+  const leaveIn = (shown: Note, text: string) => {
+    const { unmount } = open(shown);
+    write(text);
+    window.dispatchEvent(new Event('pagehide'));
+    unmount();
+  };
+  leaveIn(note, 'Una');
+  leaveIn(other, 'Dos');
+  const { unmount } = open();
+  fireEvent.click(screen.getByRole('button', { name: 'Recuperar' }));
+  expect(front()).toHaveTextContent('Una');
+  vi.mocked(notesApi.update).mockResolvedValue({} as Note);
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(localStorage.getItem(KEY)).not.toContain('Una'));
+  unmount();
+  open(other);
+  fireEvent.click(screen.getByRole('button', { name: 'Recuperar' }));
+  expect(front()).toHaveTextContent('Dos');
+});
+
+it('drops the oldest ones when there are too many, and still reads the single one of before', () => {
+  const draft = (noteId: string) => ({ noteId, version: 3, front: 'x', back: 'Dorso', tags: '' });
+  localStorage.setItem(
+    KEY,
+    JSON.stringify(Array.from({ length: 20 }, (_, index) => draft(`t${index}`))),
+  );
+  leave();
+  const kept = (JSON.parse(localStorage.getItem(KEY)!) as { noteId: string }[]).map(
+    ({ noteId }) => noteId,
+  );
+  expect(kept).toHaveLength(20);
+  expect(kept[0]).toBe('n');
+  expect(kept).not.toContain('t19');
+  localStorage.setItem(KEY, JSON.stringify(draft('n')));
+  open();
+  expect(screen.getByRole('button', { name: 'Recuperar' })).toBeInTheDocument();
+});

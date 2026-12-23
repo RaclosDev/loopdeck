@@ -3,8 +3,8 @@ import { editableHtml } from './cardHtml';
 
 /** Tarjetas en texto: «pregunta;respuesta» por línea, lo que copia Excel o el archivo que descarga la app. */
 
-/** Tope de una importación (createImportJob). */
-export const MAX_PASTED = 1000;
+/** Tope de una importación: con más, lo que falta por guardar no cabría en el borrador y no se podría retomar. */
+export const MAX_PASTED = 10_000;
 
 const HEADERS = ['Frente', 'Dorso', 'Etiquetas', 'Tipo'];
 const FRONT = /^(frente|pregunta|anverso|t[ée]rmino|front|question|term)$/i;
@@ -13,7 +13,7 @@ const TYPES: Record<string, string> = { reverse: 'Con reversa', cloze: 'Huecos' 
 /** «1.» o «•» en la primera columna: así copia Word una lista. */
 const MARK = /^(?:\d+[.)]|[-*•·–—▪o§])$/;
 /** Con más no se añade ninguna: no hace falta leer el resto. */
-const MAX_ROWS = 5000;
+const MAX_ROWS = 2 * MAX_PASTED;
 
 /** Si hay un hueco con algo dentro, con las reglas del servidor: acaba en el primer `}}`. */
 function hasHole(text: string): boolean {
@@ -68,11 +68,14 @@ const unguarded = (text: string) => text.replace(/^'(?='*[=+\-@\t\r])/, '');
 
 /** Un texto como lo guarda el editor: un `<div>` por renglón y los signos escapados. */
 function textHtml(text: string): string {
-  const holder = document.createElement('i');
-  const [first, ...rest] = text.split('\n').map((line) => {
-    holder.textContent = line.replace(/^ +| {2,}/g, (spaces) => '\u00a0'.repeat(spaces.length));
-    return holder.innerHTML;
-  });
+  const [first, ...rest] = text.split('\n').map((line) =>
+    line
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/^ +| {2,}/g, (spaces) => '\u00a0'.repeat(spaces.length))
+      .replace(/\u00a0/g, '&nbsp;'),
+  );
   return first + rest.map((line) => `<div>${line || '<br>'}</div>`).join('');
 }
 
