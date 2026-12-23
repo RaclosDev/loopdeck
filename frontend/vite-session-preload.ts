@@ -42,6 +42,8 @@ export function sessionPreload(): Plugin {
         if (!bundle) return;
         if (!html.includes(BOOT)) throw new Error('index.html no carga boot-theme.js');
         const files = sessionChunks(bundle as Rolldown.OutputBundle).map((name) => `/${name}`);
+        if (!files.some((file) => file.includes('vendor-ui')))
+          throw new Error('La portada vuelve a cargar los diálogos y los menús (vendor-ui)');
         return html.replace(BOOT, `${BOOT} data-session="${files.join(' ')}"`);
       },
     },
