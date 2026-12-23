@@ -97,8 +97,12 @@ it('belongs to one card and one account, and is not written without a session', 
 });
 
 it('leaves no old copy behind when the new one does not fit', () => {
-  leave();
-  leave('x'.repeat(1_000_001));
+  open();
+  write('Cabe');
+  window.dispatchEvent(new Event('pagehide'));
+  expect(localStorage.getItem(KEY)).toContain('Cabe');
+  write('x'.repeat(1_000_001));
+  window.dispatchEvent(new Event('pagehide'));
   expect(localStorage.getItem(KEY)).toBeNull();
 });
 
