@@ -59,7 +59,8 @@ public class AiService {
 
     private static final String CHAT_SYSTEM =
         "Eres un tutor experto y paciente. Responde en español a la pregunta del estudiante apoyándote en el contexto "
-            + "que te da como base de conocimiento. Si el contexto no basta, dilo y responde con lo que sepas con seguridad.";
+            + "que te da como base de conocimiento. Si el contexto no basta, dilo y responde con lo que sepas con seguridad. "
+            + "Si el estudiante contesta a una pregunta tuya, corrígele antes de seguir.";
 
     private static final Map<String, Object> MASS_SCHEMA = Map.of(
         "type", "array",
@@ -136,9 +137,20 @@ public class AiService {
         return TermGuard.mask(definition, term);
     }
 
-    public String getChatResponse(String prompt, String context) {
-        String userText = "CONTEXTO:\n" + (context == null ? "" : context) + "\n\nPREGUNTA DEL ESTUDIANTE:\n" + prompt;
-        return generate(CHAT_SYSTEM, userText, 8192, null, true);
+    /** Un mensaje de la conversación con el tutor: del estudiante o, si {@code fromTutor}, del tutor. */
+    public record ChatTurn(boolean fromTutor, String text) {}
+
+    public String getChatResponse(String prompt, String context, List<ChatTurn> history) {
+        List<Map<String, Object>> contents = new ArrayList<>();
+        // El contexto va una vez, al principio: así el tutor lo tiene también para lo ya hablado.
+        contents.add(message("user", "CONTEXTO:\n" + (context == null ? "" : context)));
+        history.forEach(turn -> contents.add(message(turn.fromTutor() ? "model" : "user", turn.text())));
+        contents.add(message("user", "PREGUNTA DEL ESTUDIANTE:\n" + prompt));
+        return generate(model, CHAT_SYSTEM, contents, 8192, null, true);
+    }
+
+    private static Map<String, Object> message(String role, String text) {
+        return Map.of("role", role, "parts", List.of(Map.of("text", text)));
     }
 
     public String generateMassDefinitions(String words) {
@@ -172,7 +184,7 @@ public class AiService {
     }
 
     private List<Map<String, String>> requestCards(List<String> terms) {
-        String text = generate(MASS_SYSTEM, "Términos:\n" + String.join("\n", terms), 32768, MASS_SCHEMA, false);
+        String text = generate(model, MASS_SYSTEM, "Términos:\n" + String.join("\n", terms), 32768, MASS_SCHEMA, false);
         try {
             JsonNode array = JSON.readTree(stripFences(text));
             List<Map<String, String>> cards = new ArrayList<>();
@@ -195,13 +207,14 @@ public class AiService {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private String generate(String system, String userText, int maxOutputTokens, Map<String, Object> schema, boolean allowTruncated) {
-        return generate(model, system, userText, maxOutputTokens, schema, allowTruncated);
+    private String generate(String primary, String system, String userText, int maxOutputTokens,
+                            Map<String, Object> schema, boolean allowTruncated) {
+        return generate(primary, system, List.of(message("user", userText)), maxOutputTokens, schema, allowTruncated);
     }
 
     /** Prueba {@code primary} y, si está saturado, el modelo principal y los de reserva. */
-    private String generate(String primary, String system, String userText, int maxOutputTokens,
+    @SuppressWarnings("unchecked")
+    private String generate(String primary, String system, List<Map<String, Object>> contents, int maxOutputTokens,
                             Map<String, Object> schema, boolean allowTruncated) {
         if (apiKey == null || apiKey.isBlank() || "TU_CLAVE_AQUI".equals(apiKey) || "CHANGE_ME".equals(apiKey)) {
             throw new AiUnavailableException("Clave de Gemini no configurada", false);
@@ -219,7 +232,7 @@ public class AiService {
                 break;
             }
             // El nivel de razonamiento se ajusta al modelo principal; los de reserva usan el suyo por defecto.
-            Map<String, Object> body = requestBody(system, userText, maxOutputTokens, schema, current.equals(model));
+            Map<String, Object> body = requestBody(system, contents, maxOutputTokens, schema, current.equals(model));
             long start = System.nanoTime();
             try {
                 ResponseEntity<Map> entity = restClient.post()
@@ -267,7 +280,7 @@ public class AiService {
         return text.toString().trim();
     }
 
-    private Map<String, Object> requestBody(String system, String userText, int maxOutputTokens,
+    private Map<String, Object> requestBody(String system, List<Map<String, Object>> contents, int maxOutputTokens,
                                             Map<String, Object> schema, boolean withThinkingLevel) {
         Map<String, Object> generationConfig = new LinkedHashMap<>();
         generationConfig.put("maxOutputTokens", maxOutputTokens);
@@ -280,7 +293,7 @@ public class AiService {
         }
         return Map.of(
             "systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
-            "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userText)))),
+            "contents", contents,
             "generationConfig", generationConfig);
     }
 

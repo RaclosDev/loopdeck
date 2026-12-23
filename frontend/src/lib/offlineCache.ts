@@ -1,13 +1,30 @@
 import { purgeDraftsExcept } from './cardDraft';
 import { purgeReviewsExcept } from './reviewOutbox';
+import { studyDayStart } from './studyDay';
 
 /** Caché del service worker con respuestas de la API (ver public/sw.js). */
 export const API_CACHE_NAME = 'api-cache';
 /** Los tramos de notas que siguen al primero, aparte: un mazo enorme no echa a los demás mazos. */
 export const STUDY_CACHE_NAME = 'api-cache-tramos';
 
+/** La pone el service worker en lo que sirve de su caché porque la red no ha respondido a tiempo. */
+export const SAVED_COPY_HEADER = 'x-loopdeck-saved-copy';
+
+/** Los nombres de los mazos y las notas valen días; los recuentos y la actividad, solo el mismo día de estudio. */
+export const SAVED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const ONLY_TODAY = /^\/api\/decks\/(stats|activity)$/;
+
+/** Si una respuesta guardada aún se puede enseñar. Unos recuentos de otro día dirían «Al día» sin ser verdad. */
+export function stillUseful(pathname: string, response: Response, now = new Date()): boolean {
+  const savedAt = Date.parse(response.headers.get('date') ?? '');
+  return ONLY_TODAY.test(pathname)
+    ? savedAt >= studyDayStart(now).getTime()
+    : !(savedAt < now.getTime() - SAVED_MAX_AGE_MS);
+}
+
 /** Última cuenta que usó este navegador: si cambia, la caché sin conexión ya no es suya. */
 const LAST_ACCOUNT_KEY = 'loopdeck_last_sub';
+const lastAccount = () => localStorage.getItem(LAST_ACCOUNT_KEY);
 
 /**
  * Lista blanca de lo que se guarda para consultar sin conexión: los mazos, sus estadísticas y sus
@@ -80,7 +97,7 @@ export async function clearOfflineApiCache(): Promise<void> {
  * También vacía la cola de repasos pendientes y los borradores de cualquier otra cuenta.
  */
 export async function adoptAccount(subject: string | undefined): Promise<boolean> {
-  const previous = localStorage.getItem(LAST_ACCOUNT_KEY);
+  const previous = lastAccount();
   const changed = previous !== (subject ?? null);
   if (changed) await clearOfflineApiCache();
   // Los repasos pendientes de otra cuenta no se envían con esta sesión: se descartan.

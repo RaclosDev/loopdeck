@@ -4,6 +4,7 @@ import com.loopdeck.exception.AiUnavailableException;
 import com.loopdeck.service.AiBudget;
 import com.loopdeck.service.AiReports;
 import com.loopdeck.service.AiService;
+import com.loopdeck.service.AiService.ChatTurn;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -11,12 +12,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 
 @RestController
 @RequestMapping("/api/ai")
 public class AiController {
+
+    /** Los mismos topes que aplica la web (tutorContext.ts). */
+    private static final int MAX_HISTORY_TURNS = 12;
+    private static final int MAX_HISTORY_LENGTH = 16_000;
 
     private final AiService aiService;
     private final AiBudget budget;
@@ -30,7 +36,8 @@ public class AiController {
 
     public record DefinitionResponse(String definition) {}
 
-    public record ChatRequest(String prompt, String context) {}
+    /** {@code history}: lo ya hablado, de lo más antiguo a lo más nuevo; sin él, el tutor no recuerda su propia pregunta. */
+    public record ChatRequest(String prompt, String context, List<ChatTurn> history) {}
 
     public record ChatResponse(String response) {}
 
@@ -56,7 +63,13 @@ public class AiController {
             throw new IllegalArgumentException("El contexto excede el límite permitido");
         }
 
-        return ResponseEntity.ok(new ChatResponse(spending(auth, AiBudget.CHAT, () -> aiService.getChatResponse(prompt, context))));
+        List<ChatTurn> history = payload.history() == null ? List.of() : payload.history();
+        if (history.size() > MAX_HISTORY_TURNS || history.stream().anyMatch(turn -> turn == null || turn.text() == null || turn.text().isBlank())
+            || history.stream().mapToInt(turn -> turn.text().length()).sum() > MAX_HISTORY_LENGTH) {
+            throw new IllegalArgumentException("La conversación es inválida o demasiado larga");
+        }
+
+        return ResponseEntity.ok(new ChatResponse(spending(auth, AiBudget.CHAT, () -> aiService.getChatResponse(prompt, context, history))));
     }
 
     @PostMapping("/mass-define")

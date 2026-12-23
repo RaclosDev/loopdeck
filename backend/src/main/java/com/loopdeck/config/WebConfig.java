@@ -45,7 +45,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(rateLimitInterceptor)
-                .addPathPatterns("/api/auth/**", "/api/ai/**", "/api/vitals", "/api/client-errors");
+                .addPathPatterns("/api/auth/**", "/api/ai/**", "/api/vitals", "/api/vitals/batch", "/api/client-errors");
         registry.addInterceptor(studyDayInterceptor)
                 .addPathPatterns("/api/decks/**", "/api/study/**", "/api/cards/**");
         registry.addInterceptor(contentMemory).addPathPatterns("/api/decks/*/import");

@@ -114,8 +114,9 @@ class HttpContractIntegrationTest {
 
     @Test void theTimeZoneOfTheAccountIsSavedAndExported() throws Exception {
         json(put("/api/users/me/time-zone"), "{\"timeZone\":\"Marte/Olimpo\"}", 400);
-        mvc.perform(signed(put("/api/users/me/time-zone")).contentType(MediaType.APPLICATION_JSON).content("{\"timeZone\":\"America/Mexico_City\"}"))
-            .andExpect(status().isNoContent());
+        // Solo la primera vez cambia algo: la app la manda cada vez que se abre.
+        for (boolean changed : new boolean[] {true, false})
+            assertEquals(changed, json(put("/api/users/me/time-zone"), "{\"timeZone\":\"America/Mexico_City\"}", 200).get("changed").asBoolean());
         assertEquals("America/Mexico_City", json(get("/api/users/me/export"), "", 200).get("account").get("timeZone").asString());
     }
 

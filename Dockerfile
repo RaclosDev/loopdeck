@@ -33,13 +33,16 @@ COPY backend/src ./src
 COPY --from=frontend-build /app/frontend/dist ./src/main/resources/static
 
 # Compilamos el backend (el .jar ya incluirá el frontend)
-RUN mvn clean package -DskipTests -B
+# y se abre en librerías sueltas: Java solo puede precargar las clases que no van dentro de otro .jar.
+RUN mvn clean package -DskipTests -B && \
+    mv target/*.jar app.jar && \
+    java -Djarmode=tools -jar app.jar extract --destination abierto
 
 # ── Etapa 3: Imagen de producción (JRE mínimo Alpine) ───────────────────────
 FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 WORKDIR /app
 
-COPY --from=backend-build /app/target/*.jar app.jar
+COPY --from=backend-build /app/abierto ./
 
 EXPOSE 8080
 
@@ -52,14 +55,24 @@ RUN apk add --no-cache tzdata && \
 ENV SPRING_PROFILES_ACTIVE=prod
 
 # Sin privilegios de root en ejecución
-RUN addgroup -S app && adduser -S app -G app
+RUN addgroup -S app && adduser -S app -G app && chown app:app /app
 USER app
 
 # Memoria para un contenedor de 512 MB: la mitad para los datos de la aplicación y el resto acotado
 # (clases, código compilado, búferes e hilos). Si aun así se agota, el proceso termina en vez de
 # quedarse a medias, y la plataforma lo reinicia. Java lee esta variable al arrancar; se puede
-# cambiar desde el entorno sin reconstruir.
-ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=24m -Djdk.nio.maxCachedBufferSize=262144 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# cambiar desde el entorno sin reconstruir. Solo se usa el compilador rápido (C1): con una fracción de
+# CPU, el que optimiza a fondo compite con las peticiones y casi nunca llega a compensar.
+ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=24m -Djdk.nio.maxCachedBufferSize=262144 -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+
+# Clases precargadas (AppCDS): se arranca la aplicación una vez, sin base de datos y con valores de mentira
+# que no salen de esta orden, y se guarda lo que ha cargado. Con 0,1 CPU, el arranque baja de unos 120 a 40 s.
+# Si el archivo faltase o no encajara, Java arrancaría como siempre: `npm run e2e:imagen` comprueba que se usa.
+RUN SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:1/sin-base SPRING_DATASOURCE_USERNAME=x SPRING_DATASOURCE_PASSWORD=x \
+    JWT_SECRET=solo-para-precargar-clases-en-la-construccion \
+    java -XX:ArchiveClassesAtExit=app.jsa -Xlog:cds=error -Xlog:cds+dynamic=error -Dspring.context.exit=onRefresh \
+    -Dspring.flyway.enabled=false -Dspring.jpa.hibernate.ddl-auto=none \
+    -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false -jar app.jar && test -s app.jsa
 
 # Al parar (SIGTERM), Spring deja de aceptar peticiones y termina las que tenga en curso. Debe caber
 # en el margen de la plataforma antes del SIGKILL (30 s en Render).
@@ -73,4 +86,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=3s -
 # sitio, se pasa con APP_VERSION. No se definen aquí: un valor vacío taparía el del proveedor.
 
 # Forma exec: Java es el proceso 1 y recibe el SIGTERM directamente.
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:SharedArchiveFile=app.jsa", "-jar", "app.jar"]

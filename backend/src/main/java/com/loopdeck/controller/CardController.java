@@ -40,9 +40,11 @@ public class CardController {
         String tags
     ) {}
 
+    /** {@code version}: la que se estaba viendo. Sin ella (versiones anteriores de la app) se guarda sin comparar. */
     public record UpdateNoteBody(
         @NotBlank String fieldsJson,
-        String tags
+        String tags,
+        Long version
     ) {}
 
     public record ReviewBody(
@@ -125,7 +127,7 @@ public class CardController {
                                            @PathVariable String noteId,
                                            @Valid @RequestBody UpdateNoteBody body) {
         Note note = cardService.updateNote(auth.getName(), noteId,
-                new CardService.UpdateNoteRequest(body.fieldsJson(), body.tags()));
+                new CardService.UpdateNoteRequest(body.fieldsJson(), body.tags(), body.version()));
         return ResponseEntity.ok(note);
     }
 

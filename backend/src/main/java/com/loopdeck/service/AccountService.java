@@ -106,12 +106,19 @@ public class AccountService {
         userRepository.recordAndroidAppVersion(userId, version, Instant.now());
     }
 
-    /** Guarda la zona horaria (nombre IANA) en la que se cuentan los días de estudio de la cuenta. */
+    /**
+     * Guarda la zona horaria (nombre IANA) en la que se cuentan los días de estudio de la cuenta. La app la manda cada
+     * vez que se abre: si es la que ya tenía, no se escribe nada.
+     *
+     * @return si ha cambiado
+     */
     @Transactional
-    public void setTimeZone(String userId, String timeZone) {
+    public boolean setTimeZone(String userId, String timeZone) {
         if (!StudyCalendars.isZone(timeZone)) throw new InvalidInputException("Zona horaria desconocida");
+        if (userRepository.findTimeZone(userId).filter(timeZone::equals).isPresent()) return false;
         userRepository.updateTimeZone(userId, timeZone);
         siblings.zoneChanged(userId);
+        return true;
     }
 
     /** Falla con {@link IllegalArgumentException} si la cuenta no existe. Se llama antes de empezar a escribir. */

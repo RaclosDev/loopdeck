@@ -101,6 +101,10 @@ try {
     "-e", `RENDER_GIT_COMMIT=${commit}`, image);
   console.log(`Imagen sana en ${await waitUntilHealthy(app, 180)} s: ${url}`);
 
+  // Si el archivo de clases no encaja, Java lo ignora sin avisar y el arranque vuelve a ser tres veces más lento.
+  if (!docker("exec", app, "cat", "/proc/1/maps").includes("app.jsa"))
+    throw new Error("Java no está usando las clases precargadas (app.jsa)");
+
   const tests = spawnSync(
     process.execPath,
     [

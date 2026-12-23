@@ -199,7 +199,12 @@ class DataIntegrityIntegrationTest {
         assertEquals(2, found.total());
         assertTrue(found.items().stream().allMatch(item -> item.state().equals("new")));
         assertEquals(1, queries.page(owner, null, 0, 25, "año", "tiempo").total());
-        assertEquals(List.of("ingles", "tiempo"), queries.tags(owner, null));
+        // El editor guarda HTML; una importación, el texto tal cual. Las dos se encuentran por lo que se lee.
+        cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "basic", "{\"front\":\"R&amp;D &lt;b&gt;\",\"back\":\"x\"}", "html"));
+        cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "basic", "{\"front\":\"R&D\",\"back\":\"x\"}", "html"));
+        assertEquals(2, queries.page(owner, null, 0, 25, "r&d", "html").total());
+        assertEquals(1, queries.page(owner, null, 0, 25, "<b>", "html").total());
+        assertEquals(List.of("html", "ingles", "tiempo"), queries.tags(owner, null));
     }
     @Test void studyOrdersTheWholeDeckBeforeTakingABlock() {
         var deck = deck(owner);
@@ -358,6 +363,21 @@ class DataIntegrityIntegrationTest {
         assertEquals("review", restored.getState());
         assertEquals(30.0, restored.getIntervalDays());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM reviews WHERE card_id=?", Integer.class, restored.getId()));
+    }
+
+    @Test void anEditMadeFromAnOldCopyDoesNotOverwriteANewerOne() {
+        var note = note(deck(owner), "basic", "{\"front\":\"a\",\"back\":\"b\"}");
+        Long seen = note.getVersion();
+        String mine = "{\"front\":\"mía\",\"back\":\"b\"}", late = "{\"front\":\"tarde\",\"back\":\"b\"}";
+        var saved = cards.updateNote(owner, note.getId(), new CardService.UpdateNoteRequest(mine, null, seen));
+        assertNotEquals(seen, saved.getVersion());
+        // Se perdió la respuesta y se reintenta con la versión de antes: ya está hecho.
+        var again = cards.updateNote(owner, note.getId(), new CardService.UpdateNoteRequest(mine, null, seen));
+        assertEquals(saved.getVersion(), again.getVersion());
+        assertThrows(com.loopdeck.exception.ConflictException.class,
+            () -> cards.updateNote(owner, note.getId(), new CardService.UpdateNoteRequest(late, null, seen)));
+        assertTrue(notes.findById(note.getId()).orElseThrow().getFieldsJson().contains("mía"));
+        cards.updateNote(owner, note.getId(), new CardService.UpdateNoteRequest(late, null, saved.getVersion()));
     }
 
     @Test void aNoteCannotHaveTwoCardsWithTheSameOrdinal() {

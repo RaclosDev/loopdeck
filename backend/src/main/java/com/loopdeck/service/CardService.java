@@ -1,5 +1,6 @@
 package com.loopdeck.service;
 
+import com.loopdeck.exception.ConflictException;
 import com.loopdeck.exception.MissingContentException;
 import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.model.Card;
@@ -31,7 +32,9 @@ public class CardService {
 
 
     public record CreateNoteRequest(String deckId, String noteType, String fieldsJson, String tags) {}
-    public record UpdateNoteRequest(String fieldsJson, String tags) {}
+    public record UpdateNoteRequest(String fieldsJson, String tags, Long version) {
+        public UpdateNoteRequest(String fieldsJson, String tags) { this(fieldsJson, tags, null); }
+    }
 
 
     @Transactional
@@ -81,6 +84,12 @@ public class CardService {
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
                 .orElseThrow(() -> new MissingContentException("Esa tarjeta ya no existe"));
         NoteContent content = NoteContent.validate(note.getNoteType(), req.fieldsJson(), req.tags() == null ? note.getTags() : req.tags());
+        // El repaso y la lista pueden llevar un rato abiertos: no se pisa lo que se ha cambiado en otro sitio.
+        if (req.version() != null && !req.version().equals(note.getVersion())) {
+            // Si ya está guardado lo mismo, es el reintento de una petición cuya respuesta se perdió.
+            if (content.tags().equals(note.getTags()) && NoteContent.sameFields(content.fieldsJson(), note.getFieldsJson())) return note;
+            throw new ConflictException("Se ha cambiado en otro sitio: copia lo que has escrito, recarga y vuelve a editarla.");
+        }
         int size = UsageLimits.bytes(content.fieldsJson()), previousSize = UsageLimits.bytes(note.getFieldsJson());
         UsageLimits.checkNoteSize(size, previousSize);
         if (size > previousSize) UsageLimits.checkEditedBytes(noteRepository.sumContentBytesByUserId(userId), size - previousSize, size);

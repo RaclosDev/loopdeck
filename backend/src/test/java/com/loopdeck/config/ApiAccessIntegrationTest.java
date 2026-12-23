@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Import(TestcontainersConfiguration.class)
 class ApiAccessIntegrationTest {
     /** Lo único que responde sin sesión, además de {@code /api/auth/**}. */
-    private static final List<String> PUBLIC = List.of("GET /api/version", "POST /api/vitals", "POST /api/client-errors");
+    private static final List<String> PUBLIC = List.of("GET /api/version", "POST /api/vitals", "POST /api/vitals/batch", "POST /api/client-errors");
     private static final String FIELDS = "\"{\\\"front\\\":\\\"f\\\",\\\"back\\\":\\\"b\\\"}\"";
 
     /** Una petición válida para cada ruta que lleva un identificador. {@code REVIEW} es el último repaso de la tarjeta. */
