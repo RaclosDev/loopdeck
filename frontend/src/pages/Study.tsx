@@ -248,8 +248,8 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
           {online ? 'Faltan respuestas por enviar' : 'Hecho sin conexión'}
         </h1>
         <p>
-          Están guardadas en este dispositivo y se enviarán solas, sin duplicarse, en cuanto haya
-          conexión.
+          Tus respuestas están guardadas en este dispositivo y se enviarán solas, sin duplicarse, en
+          cuanto haya conexión.
         </p>
         {online && (
           <button className="sheet-action" disabled={saving} onClick={() => void retrySave()}>
@@ -417,7 +417,10 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
       />
 
       <div aria-live="polite" className="shrink-0 text-center text-xs text-muted-foreground">
-        {saveError && 'Respuestas sin enviar: están guardadas y se reintenta solo.'}
+        {/* Sin red va desde el principio: si saliera al responder, movería la tarjeta. */}
+        {online
+          ? saveError && 'Respuestas sin enviar: están guardadas y se reintenta solo.'
+          : 'Tus respuestas se guardan en el dispositivo.'}
       </div>
 
       {/* Card area */}
