@@ -75,6 +75,7 @@ class ApiAccessIntegrationTest {
     @Autowired WebApplicationContext context;
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtEncoder jwt;
+    @Autowired com.loopdeck.service.AccountService accounts;
     MockMvc mvc;
     final List<String> users = new ArrayList<>();
 
@@ -146,6 +147,14 @@ class ApiAccessIntegrationTest {
             }
             before = contents(owned.user());
         }
+    }
+
+    @Test void theOtherDevicesOfADeletedAccountAreLeftOutAtOnce() throws Exception {
+        String deleted = user(), other = user();
+        assertEquals(200, perform(request(HttpMethod.GET, "/api/decks"), deleted).getStatus());
+        accounts.delete(deleted);
+        assertEquals(401, perform(request(HttpMethod.GET, "/api/decks"), deleted).getStatus());
+        assertEquals(200, perform(request(HttpMethod.GET, "/api/decks"), other).getStatus());
     }
 
     private MockHttpServletResponse call(String route, Owned owned, String as) throws Exception {

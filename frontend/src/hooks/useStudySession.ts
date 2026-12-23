@@ -18,6 +18,7 @@ import type {
   StudyBatch,
   PreparedStudy,
 } from '../types';
+import { keepPhotos } from '../lib/preloadImages';
 import { studyBatchOptions } from '../lib/studyQuery';
 import { preparedStudy, previewKey } from '../lib/studyPreparation';
 import { STUDY_DAY_START_HOUR } from '../lib/studyDay';
@@ -59,6 +60,11 @@ function isDue(card: DueCardDto['card']): boolean {
     limit.setHours(STUDY_DAY_START_HOUR, 0, 0, -1);
   }
   return new Date(card.due).getTime() <= limit.getTime();
+}
+/** La tanda y sus fotos, para seguir si se va la conexión. */
+function keepOffline(account: string, deckId: string, batch: StudyBatch) {
+  void rememberBatch(account, deckId, batch);
+  void keepPhotos(batch.items.map((item) => item.note));
 }
 /** Cuántas veces se repite la petición de una tanda que ha cancelado otra parte de la app. */
 const MAX_CANCELLED = 5;
@@ -219,7 +225,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           staleTime: 0,
         });
         incomplete.current = false;
-        if (account) void rememberBatch(account, deckId, batch);
+        if (account) keepOffline(account, deckId, batch);
         if (version !== generation.current || epoch !== writeEpoch.current || busy.current) return;
         setQueue((items) => {
           const ids = new Set(items.map((item) => item.card.id));
@@ -312,7 +318,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         if (version !== generation.current) return;
         // Si hay más que las dos preparadas, la entera se guarda al completarla (fillRemaining).
         incomplete.current = !!preview && batch.hasMore;
-        if ((!preview || !batch.hasMore) && account) void rememberBatch(account, deckId, batch);
+        if ((!preview || !batch.hasMore) && account) keepOffline(account, deckId, batch);
         if (!batch.items.length && batch.hasMore)
           throw new Error('La cola ha cambiado; vuelve a cargarla');
         if (preview)

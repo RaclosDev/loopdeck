@@ -17,8 +17,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import com.loopdeck.model.RefreshToken;
+import com.loopdeck.security.ClosedAccounts;
 import com.loopdeck.exception.ConflictException;
 import com.loopdeck.exception.ReauthenticationException;
 import com.loopdeck.exception.TokenRefreshException;
@@ -80,7 +80,7 @@ public class AuthService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("loopdeck-backend")
                 .issuedAt(now)
-                .expiresAt(now.plus(15, ChronoUnit.MINUTES))
+                .expiresAt(now.plus(ClosedAccounts.TOKEN_LIFETIME))
                 .subject(user.getId())
                 .claim("email", user.getEmail())
                 .claim("name", user.getName())

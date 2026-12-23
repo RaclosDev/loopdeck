@@ -411,10 +411,10 @@ describe('pasting cards that are already made', () => {
     expect(screen.getByLabelText(/^Conceptos/)).toHaveValue('Mitosis\nMeiosis');
   });
 
-  it('does not add more than a thousand at once, and leaves the AI at hand', () => {
+  it('does not add more than ten thousand at once, and leaves the AI at hand', () => {
     open();
-    paste('a;b\n'.repeat(1001));
-    expect(screen.getByRole('alert')).toHaveTextContent('como máximo 1000');
+    paste('a;b\n'.repeat(10_001));
+    expect(screen.getByRole('alert')).toHaveTextContent('como máximo 10.000');
     expect(screen.getByRole('button', { name: /^Añadir tarjetas/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /crearlas con IA/ })).toBeInTheDocument();
   });

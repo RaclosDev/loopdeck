@@ -132,15 +132,31 @@ registerRoute(
     (await caches.match(request.url, { ignoreVary: true })) ?? (await fetch(request)),
 );
 
+/** Webs que no dejan leer sus fotos: no se les vuelve a preguntar mientras siga en marcha el service worker. */
+const unreadable = new Set();
+
 /**
- * Las fotos de Wikimedia se piden con CORS: sin él la respuesta es opaca, no se puede saber si es buena y no se
- * guardaría para verla sin conexión. Si no se deja, se pide como la pedía la página.
+ * Las fotos de otras webs se piden con CORS: sin él la respuesta es opaca, no se puede saber si es buena y no se
+ * guardaría para verla sin conexión. Si la web no se deja, se pide como la pedía la página.
  */
 const readablePhotos = {
-  requestWillFetch: async ({ request }) =>
-    new URL(request.url).hostname === 'upload.wikimedia.org'
+  requestWillFetch: async ({ request }) => {
+    const { origin } = new URL(request.url);
+    return request.destination === 'image' &&
+      origin !== self.location.origin &&
+      !unreadable.has(origin)
       ? new Request(request.url, { mode: 'cors', credentials: 'omit' })
-      : request,
+      : request;
+  },
+  fetchDidSucceed: async ({ request, response }) => {
+    // Hay webs que rechazan lo que se pide con CORS y sirven lo demás.
+    if (request.mode === 'cors' && !response.ok) throw new Error(`Foto: ${response.status}`);
+    return response;
+  },
+  fetchDidFail: async ({ request, error }) => {
+    if (request.mode === 'cors' && error instanceof TypeError && navigator.onLine)
+      unreadable.add(new URL(request.url).origin);
+  },
   handlerDidError: async ({ request }) => fetch(request).catch(() => undefined),
 };
 
@@ -159,7 +175,7 @@ registerRoute(
         statuses: [200],
       }),
       new ExpirationPlugin({
-        maxEntries: 200,
+        maxEntries: 600, // Con las fotos de los mazos guardados para repasar sin conexión.
         maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
       }),
     ],

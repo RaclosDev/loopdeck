@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { decksApi, notesApi } from '../services/api';
+import { keepPhotos } from '../lib/preloadImages';
 import { shuffleArray } from '../utils/quizOptions';
 import type { Deck, StudyNote, StudyNotesChunk } from '../types';
 
@@ -195,6 +196,12 @@ export function useStudyNotes(
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
   }, [more]);
+
+  // Lo cargado se puede seguir estudiando sin conexión: también sus fotos.
+  const loadedNotes = loaded?.notes;
+  useEffect(() => {
+    if (loadedNotes) void keepPhotos(loadedNotes);
+  }, [loadedNotes]);
 
   const hasMore = !!loaded && loaded.next !== null;
   return {

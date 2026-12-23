@@ -7,6 +7,7 @@ import com.loopdeck.model.Review;
 import com.loopdeck.model.User;
 import com.loopdeck.exception.InvalidInputException;
 import com.loopdeck.exception.TooManyRequestsException;
+import com.loopdeck.security.ClosedAccounts;
 import com.loopdeck.security.SlidingWindowLimiter;
 import com.loopdeck.repository.CardRepository;
 import com.loopdeck.repository.DeckDocumentRepository;
@@ -17,6 +18,7 @@ import com.loopdeck.repository.ReviewRepository;
 import com.loopdeck.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,12 +70,14 @@ public class AccountService {
     private final EntityManager entityManager;
     private final JdbcTemplate jdbc;
     private final SiblingBurying siblings;
+    private final ApplicationEventPublisher events;
 
     public AccountService(UserRepository userRepository, DeckRepository deckRepository, NoteRepository noteRepository,
                           CardRepository cardRepository, ReviewRepository reviewRepository,
                           DeckDocumentRepository deckDocumentRepository, PasskeyRepository passkeyRepository, AiReports aiReports, RefreshTokenService refreshTokenService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
-                          EntityManager entityManager, JdbcTemplate jdbc, SiblingBurying siblings) {
+                          EntityManager entityManager, JdbcTemplate jdbc, SiblingBurying siblings,
+                          ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.deckRepository = deckRepository;
         this.noteRepository = noteRepository;
@@ -88,6 +92,7 @@ public class AccountService {
         this.entityManager = entityManager;
         this.jdbc = jdbc;
         this.siblings = siblings;
+        this.events = events;
     }
 
     public record AccountInfo(String id, String email, String name, boolean googleLinked, boolean hasPassword, Instant createdAt,
@@ -263,6 +268,7 @@ public class AccountService {
     public void delete(String userId) {
         refreshTokenService.deleteByUserId(userId);
         userRepository.findById(userId).ifPresent(userRepository::delete);
+        events.publishEvent(new ClosedAccounts.AccountClosed(userId));
         log.info("Cuenta eliminada a petición del usuario");
     }
 }

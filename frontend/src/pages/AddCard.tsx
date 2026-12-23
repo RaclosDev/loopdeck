@@ -52,7 +52,7 @@ import {
 } from '../components/ui/dialog';
 
 /** Mil tarjetas con textos largos caben de sobra. */
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
 /** Lo que admite el servidor por tarjeta. */
 const MAX_TAGS_LENGTH = 1000;
 
@@ -380,7 +380,7 @@ export default function AddCard() {
     else
       toast.error(
         chosen.size > MAX_FILE_BYTES
-          ? 'El archivo es demasiado grande: como máximo 5 MB.'
+          ? 'El archivo es demasiado grande: como máximo 20 MB.'
           : 'No hay tarjetas en el archivo. Tiene que ser un CSV con la pregunta y la respuesta en dos columnas.',
       );
     setCreatedIn(null);
