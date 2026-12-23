@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 import { accountApi, type Reauth } from '../services/api';
 import { reauthMessage } from '../lib/reauth';
 import { clearReviewOutbox } from '../lib/reviewOutbox';
+import { downloadFile } from '../lib/downloadFile';
 import { flushPendingReviews } from '../services/reviewSync';
 import LogoutDialog from '../components/LogoutDialog';
 import ReauthDialog from '../components/ReauthDialog';
@@ -61,12 +62,7 @@ export default function Settings() {
     setExporting(true);
     try {
       const blob = await accountApi.exportData();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'loopdeck-datos.json';
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadFile(blob, 'loopdeck-datos.json');
     } catch {
       toast.error('No se han podido descargar tus datos. Inténtalo de nuevo.');
     } finally {

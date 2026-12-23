@@ -2,13 +2,14 @@ import { useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Loader2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { editableHtml } from '../lib/cardHtml';
 import { errorMessage } from '../lib/errorMessage';
 import { isGone } from '../lib/goneNote';
 import { parseNoteFields } from '../lib/noteFields';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { createRequestKey } from '../lib/requestKey';
 import { editedTags, tagList } from '../lib/tags';
-import { hasCardContent, sanitizeHtml } from '../lib/utils';
+import { hasCardContent } from '../lib/utils';
 import { notesApi } from '../services/api';
 import type { Note } from '../types';
 import { imageQuery, searchedImage } from '../utils/imageSearch';
@@ -187,7 +188,7 @@ export default function NoteEditor({
                 aria-describedby={missing === 'front' ? 'edit-front-missing' : undefined}
                 tabIndex={0}
                 dangerouslySetInnerHTML={{
-                  __html: sanitizeHtml(original.front),
+                  __html: editableHtml(original.front),
                 }}
                 onPaste={(e) => void handleCardPaste(e)}
                 onInput={(e) => {
@@ -215,7 +216,7 @@ export default function NoteEditor({
                   aria-describedby={missing === 'back' ? 'edit-back-missing' : undefined}
                   tabIndex={0}
                   dangerouslySetInnerHTML={{
-                    __html: sanitizeHtml(original.back),
+                    __html: editableHtml(original.back),
                   }}
                   onPaste={(e) => void handleCardPaste(e)}
                   onInput={(e) => {

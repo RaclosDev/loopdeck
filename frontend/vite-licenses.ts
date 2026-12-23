@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 
 /** Lo que se sirve sin pasar por el JavaScript de la app: las tipografías y las piezas del service worker. */
-const ALSO_SERVED = /^(@fontsource|tailwindcss$|workbox-)/;
+const ALSO_SERVED = /^(@fontsource|country-flag-emoji-polyfill$|tailwindcss$|workbox-)/;
 
 /** «…/node_modules/@scope/nombre/dist/x.js» → «…/node_modules/@scope/nombre». */
 const packageDir = (id: string) =>

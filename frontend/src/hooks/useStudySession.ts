@@ -424,6 +424,11 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     clearTimeout(retryTimer.current);
     setSaving(true);
     retryOnLeave.current = null;
+    // Los recuentos de los mazos solo se ven al acabar: pedirlos tras cada respuesta doblaba las peticiones.
+    const renewCounts = () =>
+      void invalidateStudyData(client, deckId, {
+        quiet: version === generation.current && queueRef.current.length > 0,
+      });
     try {
       await client.cancelQueries({ queryKey: ['studyBatch', deckId, account, order] });
       while (actions.length) {
@@ -433,13 +438,13 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           // Otra pestaña o dispositivo ya la repasó, o el servidor no la aceptará nunca:
           // reintentarla no sirve, se descarta.
           actions.shift();
-          void invalidateStudyData(client, deckId);
+          renewCounts();
           if (version === generation.current)
             toast(result === 'conflict' ? CONFLICT_MESSAGE : REJECTED_MESSAGE);
           continue;
         }
         actions.shift();
-        void invalidateStudyData(client, deckId);
+        renewCounts();
         if (version !== generation.current) continue;
         // Con los plazos que tendrá ahora, no los de antes del repaso. Si un servidor anterior no los
         // manda, los botones los dejan en blanco: mejor que anunciar uno que no se va a cumplir.

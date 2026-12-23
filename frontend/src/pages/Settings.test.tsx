@@ -56,12 +56,13 @@ describe('Settings logout', () => {
 
   const clearWithPending = async () => {
     globalThis.indexedDB = new IDBFactory();
+    const requestId = crypto.randomUUID();
     await queueReview({
-      requestId: 'pending',
+      requestId,
       account: 'a',
       deckId: 'deck',
       cardId: 'card',
-      body: { rating: 3, timeTakenMs: 1, requestId: 'pending' },
+      body: { rating: 3, timeTakenMs: 1, requestId },
     });
     logout.mockResolvedValue(undefined);
     render(<Settings />);
@@ -91,12 +92,13 @@ describe('Settings logout', () => {
 
   it('sends the pending reviews before closing the session, and warns if it cannot', async () => {
     globalThis.indexedDB = new IDBFactory();
+    const requestId = crypto.randomUUID();
     await queueReview({
-      requestId: 'pending',
+      requestId,
       account: 'a',
       deckId: 'deck',
       cardId: 'card',
-      body: { rating: 3, timeTakenMs: 1, requestId: 'pending' },
+      body: { rating: 3, timeTakenMs: 1, requestId },
     });
     reviewCard.mockReset().mockRejectedValue(new AxiosError('offline', 'ERR_NETWORK'));
     logout.mockResolvedValue(undefined);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardExcerpt, cardHtml } from './cardHtml';
+import { cardExcerpt, cardHtml, editableHtml } from './cardHtml';
 
 const dom = (source: string) => new DOMParser().parseFromString(cardHtml(source), 'text/html').body;
 
@@ -69,6 +69,57 @@ it('keeps a block of code with blank lines and comments when everything is alrea
   expect(body.querySelector('pre code')!.textContent!.trimEnd()).toBe(code);
   // Con texto suelto alrededor sigue siendo markdown.
   expect(dom('<p>uno</p>\n\n**dos**').querySelector('strong')!.textContent).toBe('dos');
+});
+
+describe('what is text and not a mark', () => {
+  it.each([
+    ['1999. Año de la crisis', '1999. Año de la crisis'],
+    ['5*3*2 = 30', '5*3*2 = 30'],
+    ['5**2**3', '5**2**3'],
+    ['- 5 grados', '- 5 grados'],
+    ['Mínima:<div>-&nbsp;5 grados</div>', 'Mínima:- 5 grados'],
+    ['__init__ y __main__', '__init__ y __main__'],
+    ['~10~', '~10~'],
+  ])('«%s» is read as it was written', (source, text) => {
+    expect(dom(source).textContent!.trim()).toBe(text);
+    expect(dom(source).querySelector('li, em, strong')).toBeNull();
+  });
+
+  it('keeps lists, emphasis and struck text', () => {
+    expect(dom('3. tres\n4. cuatro').querySelector('ol')!.getAttribute('start')).toBe('3');
+    expect(dom('- 5\n- 6').querySelectorAll('li')).toHaveLength(2);
+    expect(dom('des**ha**cer *ya* **eso**').querySelectorAll('strong, em')).toHaveLength(3);
+    expect(dom('~~no~~').querySelector('del')!.textContent).toBe('no');
+    expect(dom('- uno<div>&nbsp; - dos</div>').querySelector('li li')!.textContent).toBe('dos');
+  });
+});
+
+describe('the text given to the editor', () => {
+  const code = '```java\nList<String> x = new ArrayList<>();\n  if (a < b)\n\n  y();\n```';
+  it.each([
+    `Así:\n\n${code}\n\n- uno\n  - dos`,
+    'Usa `List<String>`',
+    '| a | b |\n| - | - |\n| x<br>y | z |',
+    '    List<String> z\n\nfin',
+    '# Título\n\n> cita\n\n1. a\n2. b',
+    '<p>uno</p>\n\n**dos**',
+  ])('shows the same card once saved: %j', (source) => {
+    const holder = document.createElement('div');
+    holder.innerHTML = editableHtml(source);
+    const shape = (html: string) => {
+      const { body } = new DOMParser().parseFromString(html, 'text/html');
+      return [
+        body.textContent!.replace(/\s+/g, ' ').trim(),
+        body.querySelectorAll('li, code, td, h1, blockquote, strong').length,
+      ];
+    };
+    expect(shape(cardHtml(holder.innerHTML))).toEqual(shape(cardHtml(source)));
+  });
+
+  it('is what it was when the editor wrote it', () => {
+    const own = 'Uno<div>`a &lt; b`</div>';
+    expect(editableHtml(own)).toBe(own);
+  });
 });
 
 describe('the excerpt of a list', () => {

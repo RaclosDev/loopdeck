@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignore": ["src/components/ui/**"],
-  "ignoreDependencies": ["prettier"],
+  "ignoreDependencies": ["prettier", "country-flag-emoji-polyfill"],
   "playwright": { "config": ["playwright.config.ts", "playwright.imagen.config.ts"] }
 }

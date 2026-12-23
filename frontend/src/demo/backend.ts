@@ -411,7 +411,7 @@ const TEMPLATES: (TemplateDeck & { cards: [string, string][] })[] = [
   {
     id: 'flags-world',
     name: 'Banderas del Mundo',
-    description: 'Memoriza las banderas de todos los países usando emojis nativos.',
+    description: 'Memoriza las banderas de todos los países.',
     category: 'Cultura',
     icon: 'flag',
     cards: [
@@ -629,7 +629,7 @@ function browse(own: Note[], what: string, query: Query) {
   const size = Number(query.size ?? 25) || 25;
   const page = Number(query.page ?? 0) || 0;
   const matches = own
-    .filter((note) => !search || fold(note.fieldsJson).includes(search))
+    .filter((note) => !search || fold(`${note.fieldsJson} ${note.tags ?? ''}`).includes(search))
     .filter((note) => !tag || tagsOf(note).includes(tag))
     .reverse();
   return {

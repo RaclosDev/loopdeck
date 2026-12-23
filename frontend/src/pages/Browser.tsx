@@ -39,6 +39,9 @@ const phaseOf = (state: string) => {
 const frontOf = (note: BrowserNote) =>
   note.parsedFields.front || filledCloze(note.parsedFields.text || '');
 
+/** Lo que admite el servidor. */
+const MAX_SEARCH = 500;
+
 export default function Browser() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -54,24 +57,29 @@ export default function Browser() {
   /** Vacío: todos los mazos. */
   const selectedDeckId = decks.find((deck) => deck.id === initialDeck)?.id || '';
   const selectedTag = searchParams.get('tag') || '';
-  const search = searchParams.get('q') || '';
+  const search = (searchParams.get('q') || '').trim().slice(0, MAX_SEARCH);
   const page = Math.min(100_000, Math.max(0, Math.floor(Number(searchParams.get('page')) || 0)));
   const [searchQuery, setSearchQuery] = useState(search);
   const [editingNote, setEditingNote] = useState<BrowserNote | null>(null);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const dialogOpen = editingNote !== null || deletingNoteId !== null;
-  useEffect(() => setSearchQuery(search), [search]);
+  const typed = searchQuery.trim();
+  // Si la dirección cambia por otra vía (atrás, un enlace). El espacio final, que ponen muchos teclados, se queda.
+  useEffect(
+    () => setSearchQuery((current) => (current.trim() === search ? current : search)),
+    [search],
+  );
   useEffect(() => {
     // Con un diálogo abierto la búsqueda espera: cambiaría la dirección de la entrada del diálogo.
-    if (searchQuery === search || dialogOpen) return;
+    if (typed === search || dialogOpen) return;
     const timer = setTimeout(() => {
       const params = new URLSearchParams(searchParams);
-      params.set('q', searchQuery);
+      params.set('q', typed);
       params.delete('page');
       setSearchParams(params, { replace: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchQuery, search, dialogOpen, searchParams, setSearchParams]);
+  }, [typed, search, dialogOpen, searchParams, setSearchParams]);
   const changeFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams);
     value ? params.set(key, value) : params.delete(key);
@@ -198,6 +206,7 @@ export default function Browser() {
             aria-label="Buscar tarjetas"
             className="form-input browser-search-input"
             placeholder="Buscar"
+            maxLength={MAX_SEARCH}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />

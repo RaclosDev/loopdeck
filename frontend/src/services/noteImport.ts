@@ -45,6 +45,13 @@ export function missingConcepts(asked: string[], job: ImportJob): string[] {
   return asked.filter((concept) => !made.has(loosely(concept)));
 }
 
+export const importJobOf = (deckId: string, notes: ImportNoteBody[]): ImportJob => ({
+  deckId,
+  notes,
+  saved: 0,
+  keys: Array.from({ length: Math.ceil(notes.length / BATCH_SIZE) }, () => crypto.randomUUID()),
+});
+
 export function createImportJob(deckId: string, response: unknown, tags = ''): ImportJob {
   let generated: unknown = response;
   if (typeof generated === 'string') {
@@ -73,12 +80,7 @@ export function createImportJob(deckId: string, response: unknown, tags = ''): I
       throw new UserError('Una de las tarjetas es demasiado grande.');
     return { noteType: 'basic', fieldsJson, tags };
   });
-  return {
-    deckId,
-    notes,
-    saved: 0,
-    keys: Array.from({ length: Math.ceil(notes.length / BATCH_SIZE) }, () => crypto.randomUUID()),
-  };
+  return importJobOf(deckId, notes);
 }
 
 export async function saveImportJob(

@@ -902,10 +902,10 @@ body.dark-mode .brand span:first-child {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   select,
   textarea {
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
   .form-input[contenteditable] {
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
   .main-content .sheet-action,
   .select-menu-btn,

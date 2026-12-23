@@ -677,3 +677,26 @@ it('goes on without network with the batch saved in the device, and only without
   expect(result.current.saveError).toBe(true);
   online.mockRestore();
 });
+
+it('asks for the counts of the decks when the queue ends, not after every answer', async () => {
+  const client = new QueryClient();
+  const refetched = vi.spyOn(client, 'invalidateQueries');
+  const second = { ...pair, card: { ...pair.card, id: 'two' } };
+  vi.mocked(studyApi.getBatch)
+    .mockResolvedValueOnce(batch([pair, second]))
+    .mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'ok' });
+  const { result } = session(client);
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  const counts = () =>
+    refetched.mock.calls
+      .map(([filters]) => filters!)
+      .filter(({ queryKey }) => queryKey?.[0] === 'deckStats')
+      .map(({ refetchType }) => refetchType);
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(4));
+  expect(counts()).toEqual(['none']);
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(4));
+  expect(counts()).toEqual(['none', 'active']);
+});

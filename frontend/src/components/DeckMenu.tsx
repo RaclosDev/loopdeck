@@ -1,10 +1,20 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { GraduationCap, MoreVertical, Pencil, Plus, Search, Trash2, Volume2 } from 'lucide-react';
+import {
+  Download,
+  GraduationCap,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import type { Deck } from '../types';
 import { useDeleteDeck, useUpdateDeck } from '../hooks/useDecks';
 import { useSpokenLanguages } from '../hooks/useSpokenLanguages';
+import { cardsText } from '../lib/countText';
 import { errorMessage } from '../lib/errorMessage';
 import BottomSheet from './BottomSheet';
 import DeckNameDialog from './DeckNameDialog';
@@ -70,6 +80,22 @@ export default function DeckMenu({
     }
   };
 
+  const download = async () => {
+    close();
+    if (working.current) return;
+    working.current = true;
+    const notice = toast.loading('Preparando el archivo…');
+    try {
+      const { exportDeck } = await import('../services/deckExport');
+      const count = await exportDeck(deck);
+      toast.success(`${cardsText(count)} en un CSV, sin fotos ni formato`, { id: notice });
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido descargar el mazo.'), { id: notice });
+    } finally {
+      working.current = false;
+    }
+  };
+
   return (
     <>
       <Button
@@ -108,6 +134,10 @@ export default function DeckMenu({
               <span>Escuchar las tarjetas</span>
             </button>
           )}
+          <button type="button" className="bottom-sheet-item" onClick={() => void download()}>
+            <Download className="bottom-sheet-item-icon" aria-hidden="true" />
+            <span>Descargar tarjetas</span>
+          </button>
           <button
             type="button"
             className="bottom-sheet-item is-danger"

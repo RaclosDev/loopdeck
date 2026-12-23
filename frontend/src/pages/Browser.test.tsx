@@ -127,3 +127,13 @@ it('takes the deleted card out at once', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.queryByRole('button', { name: /^Editar/ })).toBeNull();
 });
+
+it('ignores the space the keyboard adds after a word, and leaves it in the box', async () => {
+  fireEvent.keyDown(side('Frente'), { key: 'Escape' });
+  const box = await screen.findByRole('searchbox', { name: 'Buscar tarjetas' });
+  fireEvent.change(box, { target: { value: 'perro ' } });
+  await waitFor(() =>
+    expect(vi.mocked(notesApi.getPage).mock.lastCall?.slice(0, 3)).toEqual(['', 0, 'perro']),
+  );
+  expect(box).toHaveValue('perro ');
+});
