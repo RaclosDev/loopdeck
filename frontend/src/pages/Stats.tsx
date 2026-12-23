@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame } from 'lucide-react';
+import { ChevronRight, Flame } from 'lucide-react';
 import { useActivity, useDecks, useDeckStats } from '../hooks/useDecks';
 import { NoDecks } from '../components/NewDeck';
 import { Skeleton } from '../components/ui/skeleton';
@@ -159,6 +159,11 @@ export default function Stats() {
                 : undefined
             }
           />
+          {activity.failed && (
+            <Link className="card stats-failed" to="/browser?order=failed">
+              Las que más fallas <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          )}
         </>
       ) : loadingActivity ? (
         <div className="stats-loading" role="status" aria-label="Cargando tu actividad">

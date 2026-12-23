@@ -198,10 +198,12 @@ export const notesApi = {
     page: number,
     search: string,
     tag: string,
+    /** Solo las que se han fallado, de más a menos. */
+    failed: boolean,
     signal?: AbortSignal,
   ): Promise<NotePage> => {
     const res = await api.get<NotePage>(deckId ? `/decks/${deckId}/notes/page` : '/notes/page', {
-      params: { page, size: 25, search, tag },
+      params: { page, size: 25, search, tag, ...(failed && { order: 'failed' }) },
       signal,
     });
     return res.data;

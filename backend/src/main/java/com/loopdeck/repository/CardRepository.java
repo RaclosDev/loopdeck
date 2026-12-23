@@ -101,6 +101,10 @@ public interface CardRepository extends JpaRepository<Card, String> {
         "AND (c.state <> 'review' OR c.intervalDays < 1) GROUP BY c.deckId")
     List<NextDueProjection> findNextDue(@Param("deckIds") List<String> deckIds, @Param("now") Instant now, @Param("dayEnd") Instant dayEnd);
 
+    /** Si alguna tarjeta de la cuenta se ha fallado al repasarla. */
+    @Query("SELECT COUNT(c) > 0 FROM Card c WHERE c.lapses > 0 AND c.suspended = false AND c.deckId IN (SELECT d.id FROM Deck d WHERE d.userId = :userId)")
+    boolean anyFailed(@Param("userId") String userId);
+
     void deleteByDeckId(String deckId);
 
     interface CardStateProjection {

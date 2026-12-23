@@ -22,7 +22,9 @@ public class NoteQueryService {
     private final CardRepository cards;
     private final JdbcTemplate jdbc;
     private final NoteContents contents;
-    public record NoteItem(Note note, String state) {}
+    /** {@code lapses}: las veces que se ha fallado al repasar; solo va al pedir las que más se fallan. */
+    public record NoteItem(Note note, String state,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Integer lapses) {}
     public record NotePage(Collection<NoteItem> items, long total, int page, int size) {}
     static final RowMapper<Sized> SIZED = (rs, row) -> new Sized(rs.getString("id"), rs.getInt("content_bytes"));
     /** Buscar «senalar» encuentra «Señalar» sin la tilde de las vocales. La ñ es otra letra y se respeta. */
@@ -50,24 +52,34 @@ public class NoteQueryService {
         return out.toString();
     }
 
-    /** Con {@code deck} nulo busca en todos los mazos de la cuenta. */
-    public NotePage page(String user, String deck, int page, int size, String search, String tag) {
+    /** Los fallos de cada nota, sumando sus tarjetas. No cuentan las de los huecos que ya no tiene. */
+    private static final String FAILED = " JOIN (SELECT c.note_id, SUM(c.lapses) AS lapses FROM cards c JOIN decks d ON d.id = c.deck_id " +
+        "WHERE d.user_id = ? AND c.lapses > 0 AND c.suspended = false GROUP BY c.note_id) f ON f.note_id = n.id";
+
+    /** Con {@code deck} nulo busca en todos los mazos de la cuenta. {@code order}: vacío, lo último primero; `failed`, solo lo que se ha fallado, de más a menos. */
+    public NotePage page(String user, String deck, int page, int size, String search, String tag, String order) {
+        boolean failed = "failed".equals(order);
+        if (!failed && !"".equals(order)) throw new InvalidInputException("Orden no válido");
         if (deck != null) own(user, deck);
         if (page < 0 || page > 100000 || size < 1 || size > 50 || search == null || search.length() > 500 || tag == null || tag.length() > 1000)
             throw new InvalidInputException("Filtros o tamaño de página no válidos");
         List<String> patterns = java.util.stream.Stream.of(search, asHtml(search)).distinct().map(NoteQueryService::like).toList();
-        String filter = " FROM notes n WHERE n.user_id = ? AND (" + String.join(" OR ", java.util.Collections.nCopies(patterns.size(), ANY_FIELD)) + ") "
+        String filter = " FROM notes n" + (failed ? FAILED : "") + " WHERE n.user_id = ? AND (" + String.join(" OR ", java.util.Collections.nCopies(patterns.size(), ANY_FIELD)) + ") "
             + TAGGED + (deck == null ? "" : " AND n.deck_id = ?");
-        List<Object> args = new java.util.ArrayList<>(List.of(user));
+        List<Object> args = new java.util.ArrayList<>(failed ? List.of(user, user) : List.of(user));
         for (String pattern : patterns) args.addAll(java.util.Collections.nCopies(4, pattern));
         args.addAll(List.of(tag, tag));
         if (deck != null) args.add(deck);
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + filter, Long.class, args.toArray());
         args.addAll(List.of(size, page * size));
-        List<Sized> notes = jdbc.query("SELECT n.id, n.content_bytes" + filter + " ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?",
-            SIZED, args.toArray());
+        var lapses = new java.util.HashMap<String, Integer>();
+        List<Sized> notes = jdbc.query("SELECT n.id, n.content_bytes" + (failed ? ", f.lapses" : "") + filter
+            + " ORDER BY " + (failed ? "f.lapses DESC," : "") + "n.created_at DESC,n.id DESC LIMIT ? OFFSET ?", (rs, row) -> {
+                if (failed) lapses.put(rs.getString("id"), rs.getInt("lapses"));
+                return SIZED.mapRow(rs, row);
+            }, args.toArray());
         var states = notes.isEmpty() ? Map.<String,String>of() : NoteStates.aggregate(cards.findCardStatesByNoteIds(notes.stream().map(Sized::id).toList()));
-        return new NotePage(contents.all(user, notes, note -> new NoteItem(note, states.getOrDefault(note.getId(), "new"))), total == null ? 0 : total, page, size);
+        return new NotePage(contents.all(user, notes, note -> new NoteItem(note, states.getOrDefault(note.getId(), "new"), lapses.get(note.getId()))), total == null ? 0 : total, page, size);
     }
 
     /** El mazo entero, de la más nueva a la más antigua. Se lee por partes a medida que se escribe la respuesta. */

@@ -68,8 +68,9 @@ public class CardController {
     @GetMapping("/decks/{deckId}/notes/page")
     public ResponseEntity<com.loopdeck.service.NoteQueryService.NotePage> notePage(Authentication auth, @PathVariable String deckId,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size,
-            @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "") String tag) {
-        return ResponseEntity.ok(noteQueries.page(auth.getName(), deckId, page, size, search, tag));
+            @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "") String tag,
+            @RequestParam(defaultValue = "") String order) {
+        return ResponseEntity.ok(noteQueries.page(auth.getName(), deckId, page, size, search, tag, order));
     }
     @GetMapping("/decks/{deckId}/notes/tags")
     public ResponseEntity<List<String>> noteTags(Authentication auth, @PathVariable String deckId) {
@@ -80,8 +81,9 @@ public class CardController {
     @GetMapping("/notes/page")
     public ResponseEntity<com.loopdeck.service.NoteQueryService.NotePage> allNotesPage(Authentication auth,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size,
-            @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "") String tag) {
-        return ResponseEntity.ok(noteQueries.page(auth.getName(), null, page, size, search, tag));
+            @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "") String tag,
+            @RequestParam(defaultValue = "") String order) {
+        return ResponseEntity.ok(noteQueries.page(auth.getName(), null, page, size, search, tag, order));
     }
     @GetMapping("/notes/tags")
     public ResponseEntity<List<String>> allNoteTags(Authentication auth) {

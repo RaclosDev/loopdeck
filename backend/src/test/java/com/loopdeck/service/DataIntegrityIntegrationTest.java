@@ -103,7 +103,7 @@ class DataIntegrityIntegrationTest {
         var deck = templates.importTemplate(user.getId(), "capitals-europe");
         assertEquals(53, notes.findByDeckId(deck.getId()).size());
         assertEquals(53, cardRepository.findByDeckId(deck.getId()).size());
-        assertEquals(53, queries.page(owner, deck.getId(), 0, 25, "", "").total());
+        assertEquals(53, queries.page(owner, deck.getId(), 0, 25, "", "", "").total());
     }
     Note note(Deck deck, String type, String json) { return cards.createNote(owner, new CardService.CreateNoteRequest(deck.getId(), type, json, "bio")); }
 
@@ -167,22 +167,45 @@ class DataIntegrityIntegrationTest {
         assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> imports.importNotes(other, deck.getId(), List.of(valid), UUID.randomUUID().toString()));
         assertTrue(notes.findByDeckId(deck.getId()).isEmpty());
     }
+    @Test void theMostFailedCardsComeFirstAndOnlyThoseOfTheAccount() {
+        var deck = deck(owner); var second = deck(owner); var foreign = deck(other);
+        var once = note(deck, "basic", "{\"front\":\"una\",\"back\":\"b\"}");
+        var both = note(second, "reverse", "{\"front\":\"dos caras\",\"back\":\"b\"}");
+        note(deck, "basic", "{\"front\":\"ninguna\",\"back\":\"b\"}");
+        var removed = note(deck, "cloze", "{\"text\":\"{{c1::uno}} {{c2::dos}}\"}");
+        var ajena = cards.createNote(other, new CardService.CreateNoteRequest(foreign.getId(), "basic", "{\"front\":\"ajena\",\"back\":\"b\"}", ""));
+        fail(once, 0, 3); fail(both, 0, 2); fail(both, 1, 2); fail(ajena, 0, 9); fail(removed, 1, 5);
+        cards.updateNote(owner, removed.getId(), new CardService.UpdateNoteRequest("{\"text\":\"{{c1::uno}} dos\"}", null));
+
+        var found = queries.page(owner, null, 0, 25, "", "", "failed");
+        assertEquals(2, found.total());
+        assertEquals(List.of(both.getId(), once.getId()), found.items().stream().map(item -> item.note().getId()).toList());
+        assertEquals(List.of(4, 3), found.items().stream().map(NoteQueryService.NoteItem::lapses).toList());
+        assertEquals(1, queries.page(owner, deck.getId(), 0, 25, "una", "bio", "failed").total());
+        assertEquals(once.getId(), queries.page(owner, null, 1, 1, "", "", "failed").items().iterator().next().note().getId());
+        assertTrue(queries.page(owner, null, 0, 25, "", "", "").items().stream().allMatch(item -> item.lapses() == null));
+        assertThrows(com.loopdeck.exception.InvalidInputException.class, () -> queries.page(owner, null, 0, 25, "", "", "lapses; DROP TABLE notes"));
+    }
+    void fail(Note note, int position, int times) {
+        var card = cardRepository.findByNoteId(note.getId()).stream().sorted(Comparator.comparing(Card::getCardOrdinal)).toList().get(position);
+        card.setLapses(times); cardRepository.save(card);
+    }
     @Test void pagesHaveStableOrderingLiteralSearchAndExactTags() {
         var deck = deck(owner);
         var body = java.util.stream.IntStream.range(0,60).mapToObj(i -> new CardService.CreateNoteRequest(deck.getId(), "basic",
             "{\"front\":\"Concepto " + i + " 10%_!\",\"back\":\"Respuesta\"}", i == 0 ? "bio" : "biología")).toList();
         imports.importNotes(owner, deck.getId(), body, UUID.randomUUID().toString());
-        var a = queries.page(owner, deck.getId(), 0, 25, "", "");
-        var b = queries.page(owner, deck.getId(), 1, 25, "", "");
-        var c = queries.page(owner, deck.getId(), 2, 25, "", "");
+        var a = queries.page(owner, deck.getId(), 0, 25, "", "", "");
+        var b = queries.page(owner, deck.getId(), 1, 25, "", "", "");
+        var c = queries.page(owner, deck.getId(), 2, 25, "", "", "");
         assertEquals(60, a.total()); assertEquals(25, a.items().size()); assertEquals(10,c.items().size());
         var ids = new HashSet<String>();
         for (var page : List.of(a,b,c)) for (var item : page.items()) assertTrue(ids.add(item.note().getId()));
-        assertEquals(a.items().stream().map(item -> item.note().getId()).toList(), queries.page(owner,deck.getId(),0,25,"","").items().stream().map(item -> item.note().getId()).toList());
-        assertEquals(1, queries.page(owner,deck.getId(),0,25,"10%_!","bio").total());
-        assertEquals(0, queries.page(owner,deck.getId(),0,25,"100%_!","").total());
+        assertEquals(a.items().stream().map(item -> item.note().getId()).toList(), queries.page(owner,deck.getId(),0,25,"","", "").items().stream().map(item -> item.note().getId()).toList());
+        assertEquals(1, queries.page(owner,deck.getId(),0,25,"10%_!","bio", "").total());
+        assertEquals(0, queries.page(owner,deck.getId(),0,25,"100%_!","", "").total());
         assertEquals(List.of("bio","biología"),queries.tags(owner,deck.getId()));
-        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> queries.page(other,deck.getId(),0,25,"",""));
+        assertThrows(com.loopdeck.exception.RejectedInputException.class, () -> queries.page(other,deck.getId(),0,25,"","", ""));
     }
     @Test void searchIgnoresVowelAccentsAndCanCoverEveryDeckOfTheAccountOnly() {
         var first = deck(owner);
@@ -192,23 +215,23 @@ class DataIntegrityIntegrationTest {
         cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "basic", "{\"front\":\"El año\",\"back\":\"year\"}", "tiempo"));
         cards.createNote(other, new CardService.CreateNoteRequest(foreign.getId(), "basic", "{\"front\":\"El año\",\"back\":\"ajeno\"}", "ajena"));
 
-        assertEquals(1, queries.page(owner, first.getId(), 0, 25, "linguistica", "").total());
-        assertEquals(1, queries.page(owner, first.getId(), 0, 25, "SEÑÁLAR", "").total());
-        assertEquals(0, queries.page(owner, null, 0, 25, "ano", "").total(), "la ñ no es una n");
-        assertEquals(1, queries.page(owner, null, 0, 25, "Inglés", "").total(), "también busca en las etiquetas");
-        assertEquals(0, queries.page(owner, null, 0, 25, "ajena", "").total(), "nunca en las de otra cuenta");
+        assertEquals(1, queries.page(owner, first.getId(), 0, 25, "linguistica", "", "").total());
+        assertEquals(1, queries.page(owner, first.getId(), 0, 25, "SEÑÁLAR", "", "").total());
+        assertEquals(0, queries.page(owner, null, 0, 25, "ano", "", "").total(), "la ñ no es una n");
+        assertEquals(1, queries.page(owner, null, 0, 25, "Inglés", "", "").total(), "también busca en las etiquetas");
+        assertEquals(0, queries.page(owner, null, 0, 25, "ajena", "", "").total(), "nunca en las de otra cuenta");
         cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "cloze", "{\"text\":\"La {{c1::mitocondria::orgánulo}} produce {{c2::energía}} siempre\"}", ""));
-        assertEquals(1, queries.page(owner, null, 0, 25, "mitocondria produce energia siempre", "").total(), "la frase se busca con los huecos rellenos");
-        assertEquals(0, queries.page(owner, null, 0, 25, "c1::", "").total());
-        var found = queries.page(owner, null, 0, 25, "", "");
+        assertEquals(1, queries.page(owner, null, 0, 25, "mitocondria produce energia siempre", "", "").total(), "la frase se busca con los huecos rellenos");
+        assertEquals(0, queries.page(owner, null, 0, 25, "c1::", "", "").total());
+        var found = queries.page(owner, null, 0, 25, "", "", "");
         assertEquals(3, found.total());
         assertTrue(found.items().stream().allMatch(item -> item.state().equals("new")));
-        assertEquals(1, queries.page(owner, null, 0, 25, "año", "tiempo").total());
+        assertEquals(1, queries.page(owner, null, 0, 25, "año", "tiempo", "").total());
         // El editor guarda HTML; una importación, el texto tal cual. Las dos se encuentran por lo que se lee.
         cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "basic", "{\"front\":\"R&amp;D &lt;b&gt;\",\"back\":\"x\"}", "html"));
         cards.createNote(owner, new CardService.CreateNoteRequest(second.getId(), "basic", "{\"front\":\"R&D\",\"back\":\"x\"}", "html"));
-        assertEquals(2, queries.page(owner, null, 0, 25, "r&d", "html").total());
-        assertEquals(1, queries.page(owner, null, 0, 25, "<b>", "html").total());
+        assertEquals(2, queries.page(owner, null, 0, 25, "r&d", "html", "").total());
+        assertEquals(1, queries.page(owner, null, 0, 25, "<b>", "html", "").total());
         assertEquals(List.of("html", "ingles", "tiempo"), queries.tags(owner, null));
     }
     @Test void studyOrdersTheWholeDeckBeforeTakingABlock() {

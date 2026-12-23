@@ -121,7 +121,7 @@ class AccountLimitsIntegrationTest {
         compressible(12, MB);
         List<String> newest = IntStream.rangeClosed(1, 12).map(i -> 13 - i).mapToObj(this::id).toList();
 
-        var page = queries.page(owner, deck, 0, 25, "", "");
+        var page = queries.page(owner, deck, 0, 25, "", "", "");
         assertFalse(page.items() instanceof List, "con 12 MB no se puede cargar todo de una vez");
         assertEquals(12, page.items().size());
         assertEquals(newest, page.items().stream().map(item -> item.note().getId()).toList());

@@ -109,7 +109,7 @@ function age(card: Card, slot: number) {
     state: 'review',
     intervalDays: interval,
     repetitions: 2 + (slot % 5),
-    lapses: slot % 7 === 0 ? 1 : 0,
+    lapses: slot % 3 === 1 ? 1 + (slot % 4) : 0,
     easeFactor: 2.3 + (slot % 4) * 0.1,
     due: iso(overdue ? -((slot % 3) + 1) * DAY : ((slot % 9) + 1) * DAY),
   });
@@ -632,10 +632,22 @@ function browse(own: Note[], what: string, query: Query) {
     .filter((note) => !search || fold(`${note.fieldsJson} ${note.tags ?? ''}`).includes(search))
     .filter((note) => !tag || tagsOf(note).includes(tag))
     .reverse();
+  const failed = query.order === 'failed';
+  const lapses = new Map<string, number>();
+  if (failed) {
+    for (const card of cards)
+      if (card.lapses > 0 && !card.suspended)
+        lapses.set(card.noteId, (lapses.get(card.noteId) ?? 0) + card.lapses);
+    const kept = matches.filter((note) => lapses.has(note.id));
+    kept.sort((a, b) => lapses.get(b.id)! - lapses.get(a.id)!);
+    matches.splice(0, matches.length, ...kept);
+  }
   return {
-    items: matches
-      .slice(page * size, (page + 1) * size)
-      .map((note) => ({ note: { ...note }, state: noteState(note.id) })),
+    items: matches.slice(page * size, (page + 1) * size).map((note) => ({
+      note: { ...note },
+      state: noteState(note.id),
+      lapses: lapses.get(note.id),
+    })),
     total: matches.length,
     page,
     size,
@@ -647,6 +659,7 @@ function activity() {
   const week = [18, 26, 0, 31, 22, 27, snapshots.size];
   return {
     streak: snapshots.size > 0 ? 4 : 3,
+    failed: cards.some((card) => card.lapses > 0 && !card.suspended),
     accuracy: 88,
     days: week.map((reviews, i) => {
       const day = new Date();

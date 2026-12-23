@@ -34,6 +34,18 @@ describe('backend del modo demo', () => {
     expect(page.total).toBe(study.total);
   });
 
+  it('ordena por fallos solo lo que se ha fallado', async () => {
+    type Page = { items: { lapses?: number }[]; total: number };
+    const all = await call<Page>('get', '/notes/page');
+    const failed = await call<Page>('get', '/notes/page', undefined, { order: 'failed' });
+    expect(all.items[0].lapses).toBeUndefined();
+    expect(failed.total).toBeGreaterThan(0);
+    expect(failed.total).toBeLessThan(all.total);
+    const lapses = failed.items.map((item) => item.lapses ?? 0);
+    expect(lapses).toEqual([...lapses].sort((x, y) => y - x));
+    expect(Math.min(...lapses)).toBeGreaterThan(0);
+  });
+
   it('permite crear, editar y borrar mazos y notas en memoria', async () => {
     const deck = await call<Deck>('post', '/decks', JSON.stringify({ name: 'Prueba' }));
     expect(deck.name).toBe('Prueba');

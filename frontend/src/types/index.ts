@@ -23,6 +23,8 @@ export interface StudyActivity {
   accuracy: number | null;
   /** Los últimos siete días, el más antiguo primero. */
   days: { date: string; reviews: number }[];
+  /** Si alguna tarjeta se ha fallado al repasarla. Falta en lo guardado por versiones anteriores. */
+  failed?: boolean;
 }
 
 export interface Card {
@@ -134,7 +136,8 @@ export interface StudyNotesChunk {
 }
 
 export interface NotePage {
-  items: { note: Note; state: string }[];
+  /** `lapses`: cuántas veces se ha fallado; solo llega al pedir las que más se fallan. */
+  items: { note: Note; state: string; lapses?: number }[];
   total: number;
   page: number;
   size: number;

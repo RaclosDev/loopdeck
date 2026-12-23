@@ -29,7 +29,11 @@ import { Skeleton } from '../components/ui/skeleton';
 import { SelectMenu } from '@/components/ui/select-menu';
 import { Search, X } from 'lucide-react';
 
-type BrowserNote = Note & { parsedFields: Record<string, string>; state: string };
+type BrowserNote = Note & {
+  parsedFields: Record<string, string>;
+  state: string;
+  lapses?: number;
+};
 
 const phaseOf = (state: string) => {
   if (state === 'new') return { tone: 'new', label: 'Nueva' };
@@ -57,6 +61,8 @@ export default function Browser() {
   /** Vacío: todos los mazos. */
   const selectedDeckId = decks.find((deck) => deck.id === initialDeck)?.id || '';
   const selectedTag = searchParams.get('tag') || '';
+  /** Se llega desde Progreso: solo las falladas, de más a menos. */
+  const failed = searchParams.get('order') === 'failed';
   const search = (searchParams.get('q') || '').trim().slice(0, MAX_SEARCH);
   const page = Math.min(100_000, Math.max(0, Math.floor(Number(searchParams.get('page')) || 0)));
   const [searchQuery, setSearchQuery] = useState(search);
@@ -108,8 +114,9 @@ export default function Browser() {
     isPlaceholderData: updatingNotes,
     refetch: refetchNotes,
   } = useQuery({
-    queryKey: ['notePage', selectedDeckId, user?.id, page, search, selectedTag],
-    queryFn: ({ signal }) => notesApi.getPage(selectedDeckId, page, search, selectedTag, signal),
+    queryKey: ['notePage', selectedDeckId, user?.id, page, search, selectedTag, failed],
+    queryFn: ({ signal }) =>
+      notesApi.getPage(selectedDeckId, page, search, selectedTag, failed, signal),
     enabled: decks.length > 0,
     staleTime: 60_000,
     // Al buscar, filtrar o pasar de página se deja la lista anterior hasta que llega la nueva, en
@@ -123,11 +130,14 @@ export default function Browser() {
     enabled: decks.length > 0,
     staleTime: 300_000,
   });
-  const filteredNotes: BrowserNote[] = (browserData?.items || []).map(({ note, state }) => ({
-    ...note,
-    state,
-    parsedFields: parseNoteFields(note.fieldsJson),
-  }));
+  const filteredNotes: BrowserNote[] = (browserData?.items || []).map(
+    ({ note, state, lapses }) => ({
+      ...note,
+      state,
+      lapses,
+      parsedFields: parseNoteFields(note.fieldsJson),
+    }),
+  );
   // Escribir en el buscador o en el editor no vuelve a leer todas las tarjetas.
   const excerpts = useMemo(
     () =>
@@ -143,7 +153,7 @@ export default function Browser() {
   );
   const total = browserData?.total || 0;
   const loading = loadingDecks || loadingNotes;
-  const filtered = !!search || !!selectedTag;
+  const filtered = !!search || !!selectedTag || failed;
   useEffect(() => {
     if (browserData && !updatingNotes && !browserData.items.length && page > 0)
       changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1)));
@@ -249,6 +259,19 @@ export default function Browser() {
             ]}
           />
         )}
+        {failed && (
+          <button
+            type="button"
+            className="select-menu-btn select-menu-btn--pill is-active"
+            aria-label="Quitar «Las que más fallas»"
+            onClick={() => {
+              changeFilter('order', '');
+              listRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            Las que más fallas <X size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
       <p className={filtered && total > 0 ? 'browser-count' : 'sr-only'} role="status">
         {!loading && !isErrorNotes && `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
@@ -296,6 +319,8 @@ export default function Browser() {
           {filteredNotes.map((note, index) => {
             const phase = phaseOf(note.state);
             const where = [
+              // Lo primero, para que un mazo o unas etiquetas largas no lo corten.
+              note.lapses && `${note.lapses} ${note.lapses === 1 ? 'fallo' : 'fallos'}`,
               !selectedDeckId && decks.find((deck) => deck.id === note.deckId)?.name,
               ...tagList(note.tags),
             ].filter(Boolean);

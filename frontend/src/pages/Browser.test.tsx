@@ -82,7 +82,7 @@ it('says that the card was deleted elsewhere and refreshes the list', async () =
 });
 
 it('searches in every deck unless one is chosen', () => {
-  expect(notesApi.getPage).toHaveBeenCalledWith('', 0, '', '', expect.anything());
+  expect(notesApi.getPage).toHaveBeenCalledWith('', 0, '', '', false, expect.anything());
 });
 
 it('changes the tags and respects the ones it already had', async () => {
