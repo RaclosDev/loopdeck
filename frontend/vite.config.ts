@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { fontPreload } from './vite-font-preload.ts';
+import { sessionPreload } from './vite-session-preload.ts';
 import { licenses } from './vite-licenses.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +17,7 @@ export default defineConfig({
     tailwindcss(),
     licenses(__dirname),
     fontPreload(),
+    sessionPreload(),
     VitePWA({
       manifest: false,
       strategies: 'injectManifest',
@@ -40,6 +42,14 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            // Diálogos, menús y botones: la portada no los usa.
+            if (
+              /@radix-ui|react-remove-scroll|react-style-singleton|use-sidecar|use-callback-ref|aria-hidden|tailwind-merge|class-variance-authority|[\\/]clsx[\\/]|[\\/]tslib[\\/]/.test(
+                id,
+              )
+            ) {
+              return 'vendor-ui';
+            }
             // Entran también @tanstack/react-query, @radix-ui/react-* y lucide-react.
             if (id.includes('react')) {
               return 'vendor-react';
