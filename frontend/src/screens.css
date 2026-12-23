@@ -946,6 +946,7 @@ body.dark-mode .page-canvas :is(.paper-tabs button[aria-pressed='true']) {
 .browser-filters .select-menu-btn.is-active .select-menu-chevron {
   color: inherit;
 }
+.browser-filters:focus,
 .note-list:focus {
   outline: none;
 }

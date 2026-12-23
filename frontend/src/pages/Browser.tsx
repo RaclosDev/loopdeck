@@ -16,6 +16,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { notesApi } from '../services/api';
 import { Note } from '../types';
 import { useDecks } from '../hooks/useDecks';
+import { afterLayerCloses } from '../hooks/useBackToClose';
 import { NoDecks } from '../components/NewDeck';
 import { Button } from '../components/ui/button';
 import {
@@ -96,6 +97,9 @@ export default function Browser() {
   };
   /** La página nueva empieza por su primera tarjeta, también para el teclado. */
   const listRef = useRef<HTMLUListElement>(null);
+  const filtersRef = useRef<HTMLDivElement>(null);
+  /** Lo que se ha tocado ya no está: el foco sigue en la lista o, si no hay, en los filtros. */
+  const keepFocus = () => (listRef.current ?? filtersRef.current)?.focus({ preventScroll: true });
   const goToPage = (next: number) => {
     changeFilter('page', String(next));
     listRef.current?.focus({ preventScroll: true });
@@ -103,6 +107,7 @@ export default function Browser() {
   const clearFilters = () => {
     setSearchQuery('');
     setSearchParams({}, { replace: true });
+    keepFocus();
   };
 
   const [deleting, setDeleting] = useState(false);
@@ -157,7 +162,10 @@ export default function Browser() {
   const filtered = !!search || !!selectedTag || failed;
   useEffect(() => {
     if (browserData && !updatingNotes && !browserData.items.length && page > 0)
-      changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1)));
+      // Con el diálogo de borrar cerrándose cambiaría la dirección de su entrada, no la de la lista.
+      afterLayerCloses(() =>
+        changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1))),
+      );
   }, [browserData, updatingNotes, page]);
 
   const forgetGoneNote = () => {
@@ -209,7 +217,7 @@ export default function Browser() {
 
   return (
     <div className="fade-in browser-page">
-      <div className="browser-filters" role="search">
+      <div className="browser-filters" role="search" ref={filtersRef} tabIndex={-1}>
         <span className="browser-search">
           <Search size={18} aria-hidden="true" />
           <input
@@ -270,7 +278,7 @@ export default function Browser() {
             aria-label="Quitar «Las que más fallas»"
             onClick={() => {
               changeFilter('order', '');
-              listRef.current?.focus({ preventScroll: true });
+              keepFocus();
             }}
           >
             Las que más fallas <X size={16} aria-hidden="true" />
@@ -410,7 +418,13 @@ export default function Browser() {
       />
 
       <Dialog open={!!deletingNoteId} onOpenChange={(open) => !open && setDeletingNoteId(null)}>
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            if (editingNote) return;
+            event.preventDefault();
+            keepFocus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Eliminar tarjeta</DialogTitle>
           </DialogHeader>

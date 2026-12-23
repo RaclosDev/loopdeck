@@ -2,6 +2,8 @@ import { getTheme } from './utils/theme';
 import { loadStudy } from './lib/studyQuery';
 import { loadDashboard, loadLayout } from './lib/firstScreen';
 import { useEffect, useState, lazy, Suspense } from 'react';
+// Antes que el enrutador: tiene que enterarse primero de cada «atrás». Las pantallas que lo usan llegan después.
+import './hooks/useBackToClose';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppToaster from './components/AppToaster';
 import OfflineNotice from './components/OfflineNotice';
