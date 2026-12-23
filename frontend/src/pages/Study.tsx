@@ -256,6 +256,7 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
         title="Repaso"
         returnTo={returnTo}
         needsNetwork
+        account={user?.id}
         onRetry={() => {
           void retryDecks();
           void loadNext();

@@ -3,8 +3,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import StudyLoadError from './StudyLoadError';
 import { savedNoteCount } from '../lib/savedNotes';
+import { storedReviews } from '../lib/reviewOutbox';
 
 vi.mock('../lib/savedNotes', () => ({ savedNoteCount: vi.fn() }));
+vi.mock('../lib/reviewOutbox', () => ({ storedReviews: vi.fn(async () => []) }));
 
 const network = (online: boolean) =>
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online) &&
@@ -12,7 +14,7 @@ const network = (online: boolean) =>
 const open = (onRetry = vi.fn()) => {
   render(
     <MemoryRouter>
-      <StudyLoadError deckId="d" title="Repaso" needsNetwork onRetry={onRetry} />
+      <StudyLoadError deckId="d" title="Repaso" account="ana" needsNetwork onRetry={onRetry} />
     </MemoryRouter>,
   );
   return onRetry;
@@ -29,6 +31,13 @@ it('offers without connection the ways of studying that are saved, and retries w
   expect(screen.getByRole('heading', { name: 'El repaso necesita conexión' })).toBeInTheDocument();
   act(() => void network(true));
   expect(retry).toHaveBeenCalledOnce();
+});
+
+it('says that the answers given here are safe', async () => {
+  vi.mocked(savedNoteCount).mockResolvedValue(0);
+  vi.mocked(storedReviews).mockResolvedValueOnce([{ deckId: 'd' }] as never);
+  open();
+  expect(await screen.findByText(/Tus respuestas están guardadas/)).toBeInTheDocument();
 });
 
 it('does not send anyone to another error when the deck is not saved', async () => {

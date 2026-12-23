@@ -73,6 +73,15 @@ it('belongs to one account, one deck and one day, and needs somewhere to keep th
   expect(await left()).toEqual([]);
 });
 
+it('notes the answers after a forced reload, when no service worker controls the page', async () => {
+  await rememberBatch('ana', 'd', batch(pair('1'), pair('2')));
+  Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true });
+  await rememberAnswer('ana', 'd', pair('1').card);
+  expect(await left()).toEqual(['2']);
+  await rememberBatch('ana', 'otro', batch(pair('3')));
+  expect(await left('otro')).toEqual([]);
+});
+
 it('is not written once the session has ended', async () => {
   localStorage.removeItem('loopdeck_jwt_token');
   await rememberBatch('ana', 'd', batch(pair('1')));

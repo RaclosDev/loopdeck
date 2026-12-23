@@ -22,8 +22,7 @@ const answersKey = (account: string, deckId: string) =>
 type Answers = Record<string, number>;
 const repetitions = (card: Card) => card.repetitions ?? 0;
 
-const available = () =>
-  !DEMO && typeof caches !== 'undefined' && !!navigator.serviceWorker?.controller;
+const available = () => !DEMO && typeof caches !== 'undefined';
 
 const asResponse = (value: unknown) =>
   new Response(JSON.stringify(value), {
@@ -48,7 +47,9 @@ function inOrder<T>(action: (cache: Cache) => Promise<T>, fallback: T): Promise<
 export const rememberBatch = (account: string, deckId: string, batch: StudyBatch) =>
   inOrder(async (cache) => {
     const mine = () => localStorage.getItem(TOKEN_KEY) !== null && lastAccount() === account;
-    if (!mine()) return;
+    // Sin service worker la app no abre sin red: no hay para qué guardarla. Las respuestas sí se apuntan siempre:
+    // tras una recarga forzada no hay, pero la tanda de antes sigue ahí.
+    if (!mine() || !navigator.serviceWorker?.controller) return;
     const key = batchKey(account, deckId);
     await cache.put(key, asResponse(batch.items));
     // La sesión ha podido cerrarse mientras se escribía.

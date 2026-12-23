@@ -271,24 +271,48 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       try {
         const key = JSON.stringify(previewKey(deckId, account, order));
         if (initialPreview.current?.key !== key) initialPreview.current = null;
-        const candidate = allowPrepared
+        // Con respuestas de este mazo aún en la cola común, lo preparado puede ser de antes de responderlas: se
+        // pide la tanda y se le quitan. No se espera a la cola: con un servidor lento serían segundos.
+        const before = (account ? await storedReviews(account) : []).filter(
+          (review) => !review.deckId || review.deckId === deckId,
+        );
+        if (version !== generation.current) return;
+        const usePrepared = allowPrepared && !before.length;
+        const candidate = usePrepared
           ? initialPreview.current?.value || preparedStudy(client, deckId, account, order)
           : undefined;
         const preview =
           candidate?.batch.hasMore && !candidate.batch.items.length ? undefined : candidate;
         if (preview) initialPreview.current = { key, value: preview };
-        // La cola común puede estar enviando respuestas de otra sesión: una tanda pedida a la vez las traería
-        // como pendientes. Se espera un poco, y lo que siga sin enviar se descarta de lo que llegue.
-        const before = account ? await storedReviews(account) : [];
-        if (account && before.length && navigator.onLine !== false)
+        const answeredHere = async () =>
+          new Set((account ? await storedReviews(account) : []).map((review) => review.cardId));
+        // Las que se han enviado mientras tanto pueden venir como estaban antes; con más repeticiones ya es otra
+        // vuelta de la misma tarjeta, y toca.
+        const sent = new Map(before.map(({ cardId, body }) => [cardId, body.expectedReps]));
+        const isOld = ({ card }: DueCardDto) =>
+          sent.has(card.id) && (card.repetitions ?? 0) <= (sent.get(card.id) ?? Infinity);
+        let batch: StudyBatch =
+          preview?.batch ?? (await fetchBatch(version, usePrepared ? 10_000 : 0));
+        // Una tarjeta con un repaso apuntado y aún sin enviar ya está respondida: no se vuelve a ver.
+        let answered = await answeredHere();
+        if (
+          account &&
+          batch.hasMore &&
+          batch.items.length &&
+          batch.items.every((item) => answered.has(item.card.id) || isOld(item))
+        ) {
+          // Toda la tanda está respondida: las siguientes no llegan hasta que se envíe. Lo hace la cola común,
+          // que además avisa y renueva los recuentos.
+          window.dispatchEvent(new Event(OUTBOX_EVENT));
           await flushPendingReviews(account);
+          if (version !== generation.current) return;
+          batch = await fetchBatch(version, 0);
+          answered = await answeredHere();
+        }
         if (version !== generation.current) return;
-        const batch: StudyBatch =
-          preview?.batch ?? (await fetchBatch(version, allowPrepared ? 10_000 : 0));
-        if (version !== generation.current) return;
-        // La preparada trae dos tarjetas: la entera se guarda al completarla (fillRemaining).
+        // Si hay más que las dos preparadas, la entera se guarda al completarla (fillRemaining).
         incomplete.current = !!preview && batch.hasMore;
-        if (!preview && account) void rememberBatch(account, deckId, batch);
+        if ((!preview || !batch.hasMore) && account) void rememberBatch(account, deckId, batch);
         if (!batch.items.length && batch.hasMore)
           throw new Error('La cola ha cambiado; vuelve a cargarla');
         if (preview)
@@ -300,16 +324,6 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           queryKey: ['studyBatch', deckId, account, order],
           refetchType: 'none',
         });
-        // Una tarjeta con un repaso apuntado y aún sin enviar ya está respondida: no se vuelve a ver.
-        const answered = new Set(
-          (account ? await storedReviews(account) : []).map((review) => review.cardId),
-        );
-        // Las enviadas al empezar pueden venir como estaban antes en una tanda pedida con anterioridad; con más
-        // repeticiones ya es otra vuelta de la misma tarjeta, y toca.
-        const sent = new Map(before.map(({ cardId, body }) => [cardId, body.expectedReps]));
-        const isOld = ({ card }: DueCardDto) =>
-          sent.has(card.id) && (card.repetitions ?? 0) <= (sent.get(card.id) ?? Infinity);
-        if (version !== generation.current) return;
         const fresh = withEdits(batch.items, edited.current).filter(
           (item) => !answered.has(item.card.id) && !isOld(item),
         );
@@ -328,10 +342,15 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         setQueue(items);
         revealed.current = null;
         setIsFlipped(false);
+        const gone = batch.items.filter(
+          (item) => !fresh.some(({ card }) => card.id === item.card.id),
+        );
+        const left = (total: number, matches: (state: string) => boolean) =>
+          Math.max(0, total - gone.filter(({ card }) => matches(card.state)).length);
         setCounts({
-          new: batch.counts.newCount,
-          learning: batch.counts.learningCount,
-          review: batch.counts.reviewCount,
+          new: left(batch.counts.newCount, (state) => state === 'new'),
+          learning: left(batch.counts.learningCount, (state) => state.includes('learn')),
+          review: left(batch.counts.reviewCount, (state) => state === 'review'),
         });
         setIsComplete(items.length === 0);
         started.current = Date.now();
