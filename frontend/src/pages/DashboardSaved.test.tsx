@@ -14,6 +14,7 @@ const server = vi.hoisted(() => ({
   stats: { data: undefined, isLoading: true } as Record<string, unknown>,
 }));
 vi.mock('../hooks/useDecks', () => ({
+  useLimitNewCards: () => ({}),
   useDecks: () => ({
     data: [
       { id: 'a', name: 'Historia' },

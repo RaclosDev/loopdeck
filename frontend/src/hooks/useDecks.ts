@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { decksApi } from '../services/api';
 import { retrySaved } from '../lib/savedDecks';
+import { invalidateStudyData } from '../lib/queryInvalidation';
 import { createRequestKey } from '../lib/requestKey';
 import { Deck } from '../types';
 
@@ -156,6 +157,32 @@ export function useUpdateDeck() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: decksKey });
+    },
+  });
+}
+
+/** Cuántas nuevas salen al día en un mazo. Se ve al momento; los recuentos los da el servidor. */
+export function useLimitNewCards() {
+  const { user } = useAuth();
+  const decksKey = ['decks', user?.id];
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, limit }: { id: string; limit: number | null }) =>
+      decksApi.limitNewCards(id, limit),
+    onMutate: async ({ id, limit }) => {
+      await queryClient.cancelQueries({ queryKey: decksKey });
+      const previousDecks = queryClient.getQueryData<Deck[]>(decksKey);
+      queryClient.setQueryData<Deck[]>(decksKey, (decks) =>
+        decks?.map((deck) => (deck.id === id ? { ...deck, newPerDay: limit } : deck)),
+      );
+      return { previousDecks };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previousDecks) queryClient.setQueryData(decksKey, context.previousDecks);
+    },
+    onSettled: (_deck, _error, { id }) => {
+      queryClient.invalidateQueries({ queryKey: decksKey });
+      void invalidateStudyData(queryClient, id);
     },
   });
 }

@@ -18,6 +18,8 @@ interface MassImport {
   finished: number;
   /** Mazo de la última que ha terminado. */
   finishedDeck: string | null;
+  /** Cuántas tarjetas ha creado. */
+  created: number;
   /** Los conceptos de la última que la IA no ha definido. */
   missing: string[];
   /** Lo que queda en el cuadro al terminar. */
@@ -33,6 +35,7 @@ let state: MassImport = {
   progress: null,
   finished: 0,
   finishedDeck: null,
+  created: 0,
   missing: [],
   left: '',
 };
@@ -61,7 +64,7 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
     if (state.running && state.account === account) return;
     state = { ...state, account, running: false, pending: resumed, progress: progressOf(resumed) };
   });
-  const { running, pending, progress, finished, finishedDeck, missing, left } =
+  const { running, pending, progress, finished, finishedDeck, created, missing, left } =
     useSyncExternalStore(subscribe, () => state);
 
   /** Continúa la pendiente o empieza la que devuelva `prepare`. */
@@ -98,6 +101,7 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
           progress: null,
           finished: state.finished + 1,
           finishedDeck: current.deckId,
+          created: current.notes.length,
           missing,
           left,
         });
@@ -123,6 +127,7 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
     progress,
     finished,
     finishedDeck,
+    created,
     missing,
     left,
     run,

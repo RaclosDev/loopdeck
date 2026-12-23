@@ -6,6 +6,7 @@ import { returningText, setReturningCard } from '../lib/returningCards';
 import { useCreateDeck, useDeleteDeck, useUpdateDeck } from '../hooks/useDecks';
 
 vi.mock('../hooks/useDecks', () => ({
+  useLimitNewCards: () => ({}),
   useDecks: () => ({
     data: [{ id: 'deck', name: 'Historia' }],
     isLoading: false,

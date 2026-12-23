@@ -6,6 +6,8 @@ export interface Deck {
   presetId: string | null;
   description: string;
   createdAt: string;
+  /** Tarjetas nuevas que salen al día; falta si no hay límite. */
+  newPerDay?: number | null;
 }
 
 export interface DeckStats {

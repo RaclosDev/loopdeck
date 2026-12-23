@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
+  CalendarPlus,
   Download,
   GraduationCap,
   MoreVertical,
@@ -19,6 +20,7 @@ import { errorMessage } from '../lib/errorMessage';
 import BottomSheet from './BottomSheet';
 import DeckNameDialog from './DeckNameDialog';
 import DeckVoicesDialog from './DeckVoicesDialog';
+import NewPerDayDialog, { limitText } from './NewPerDayDialog';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 
@@ -36,7 +38,7 @@ export default function DeckMenu({
 }) {
   const deleteDeck = useDeleteDeck();
   const updateDeck = useUpdateDeck();
-  const [open, setOpen] = useState<'menu' | 'rename' | 'voices' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rename' | 'limit' | 'voices' | 'delete' | null>(null);
   const languages = useSpokenLanguages();
   const close = () => setOpen(null);
   /** Un doble clic llega antes de que el diálogo se cierre. */
@@ -128,6 +130,11 @@ export default function DeckMenu({
             <Pencil className="bottom-sheet-item-icon" aria-hidden="true" />
             <span>Cambiar nombre</span>
           </button>
+          <button type="button" className="bottom-sheet-item" onClick={() => setOpen('limit')}>
+            <CalendarPlus className="bottom-sheet-item-icon" aria-hidden="true" />
+            <span>Nuevas por día</span>
+            <span className="bottom-sheet-item-value">{limitText(deck.newPerDay)}</span>
+          </button>
           {languages.length > 0 && (
             <button type="button" className="bottom-sheet-item" onClick={() => setOpen('voices')}>
               <Volume2 className="bottom-sheet-item-icon" aria-hidden="true" />
@@ -156,6 +163,13 @@ export default function DeckMenu({
         initialName={deck.name}
         onClose={close}
         onConfirm={(name) => void rename(name)}
+        onCloseAutoFocus={focusButton}
+      />
+
+      <NewPerDayDialog
+        deck={deck}
+        open={open === 'limit'}
+        onClose={close}
         onCloseAutoFocus={focusButton}
       />
 

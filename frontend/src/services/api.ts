@@ -45,6 +45,11 @@ export const decksApi = {
     const res = await api.put(`/decks/${id}`, data);
     return res.data;
   },
+  /** `limit` nulo: sin límite. */
+  limitNewCards: async (id: string, limit: number | null): Promise<Deck> => {
+    const res = await api.put<Deck>(`/decks/${id}/new-per-day`, { limit });
+    return res.data;
+  },
   delete: async (id: string): Promise<void> => {
     await api.delete(`/decks/${id}`);
   },

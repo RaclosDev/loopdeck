@@ -16,6 +16,7 @@ vi.mock('../utils/definitionService', () => ({ lookupDefinition: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ana' } }) }));
 const decksState = vi.hoisted(() => ({ dataUpdatedAt: 1, ids: ['deck'] }));
 vi.mock('../hooks/useDecks', () => ({
+  useLimitNewCards: () => ({}),
   useDecks: () => ({
     data: decksState.ids.map((id) => ({ id, name: id === 'deck' ? 'Historia' : 'Otro' })),
     dataUpdatedAt: decksState.dataUpdatedAt,
@@ -361,6 +362,25 @@ describe('pasting cards that are already made', () => {
       fieldsJson: JSON.stringify({ front: 'List&lt;String&gt;', back: 'una lista' }),
       tags: 'java',
     });
+  });
+
+  it('offers to spread the new cards over several days only when there are many', async () => {
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    const add = async (count: number) => {
+      paste(Array.from({ length: count }, (_, i) => `p${i};r${i}`).join('\n'));
+      fireEvent.click(
+        screen.getByRole('button', { name: new RegExp(`^Añadir ${count} tarjetas`) }),
+      );
+      await screen.findByRole('link', { name: 'Ver tarjetas creadas' });
+    };
+    const offer = () => screen.queryByRole('button', { name: 'Repartirlas en varios días' });
+    await add(50);
+    expect(offer()).toBeNull();
+    await add(51);
+    await waitFor(() => expect(offer()).toBeInTheDocument());
+    fireEvent.click(offer()!);
+    expect(await screen.findByRole('dialog', { name: 'Nuevas por día' })).toBeInTheDocument();
   });
 
   it('opens a file, and says it when there are no cards in it', async () => {

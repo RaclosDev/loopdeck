@@ -441,9 +441,24 @@ const cardsOfDeck = (deckId: string) => {
 const isDue = (card: Card) =>
   !card.suspended && !card.buried && (card.state === 'new' || Date.parse(card.due) <= Date.now());
 
+/** Lo que toca hoy, con las nuevas que deja el límite del mazo. */
+function dueOf(deckId: string): Card[] {
+  const due = cardsOfDeck(deckId).filter(isDue);
+  const limit = decks.find((deck) => deck.id === deckId)?.newPerDay;
+  if (!limit) return due;
+  const own = new Set(cardsOfDeck(deckId).map((card) => card.id));
+  const started = new Set(
+    [...snapshots.values()]
+      .filter((card) => card.state === 'new' && own.has(card.id))
+      .map((card) => card.id),
+  );
+  let left = limit - started.size;
+  return due.filter((card) => card.state !== 'new' || left-- > 0);
+}
+
 function statsOf(deckId: string): DeckStats {
   const all = cardsOfDeck(deckId);
-  const due = all.filter(isDue);
+  const due = dueOf(deckId);
   return {
     newCount: due.filter((card) => card.state === 'new').length,
     learningCount: due.filter((card) => card.state === 'learning' || card.state === 'relearning')
@@ -507,9 +522,9 @@ function batchOf(deckId: string, limit: number, order: string): StudyBatch {
     if (order === 'mixed') return 0;
     return isNew ? 0 : 1;
   };
-  const due = cardsOfDeck(deckId)
-    .filter(isDue)
-    .sort((a, b) => priority(a) - priority(b) || Date.parse(a.due) - Date.parse(b.due));
+  const due = dueOf(deckId).sort(
+    (a, b) => priority(a) - priority(b) || Date.parse(a.due) - Date.parse(b.due),
+  );
   return {
     items: due.slice(0, limit).map(toDto),
     counts: statsOf(deckId),
@@ -703,6 +718,10 @@ function route(method: string, path: string, body: unknown, query: Query): unkno
         decks.splice(decks.indexOf(deck), 1);
         return null;
       }
+    }
+    if (sub === 'new-per-day') {
+      deck.newPerDay = data.limit as number | null;
+      return { ...deck };
     }
     if (sub === 'document') {
       if (extra === 'info') return { hasDocument: false };

@@ -34,6 +34,31 @@ describe('backend del modo demo', () => {
     expect(page.total).toBe(study.total);
   });
 
+  it('con límite de nuevas, el recuento y la tanda dicen lo mismo al repasar y al deshacer', async () => {
+    type Batch = { items: { card: { id: string; state: string } }[]; counts: { newCount: number } };
+    const deck = await call<Deck>('post', '/decks', { name: 'Cupo' });
+    const fieldsJson = JSON.stringify({ front: 'a', back: 'b' });
+    await call('post', `/decks/${deck.id}/import`, Array(5).fill({ fieldsJson }));
+    const news = async () => {
+      const batch = await call<Batch>('get', `/decks/${deck.id}/study/batch`);
+      expect(batch.items).toHaveLength(batch.counts.newCount);
+      return batch;
+    };
+    await call('put', `/decks/${deck.id}/new-per-day`, { limit: 2 });
+    const { items } = await news();
+    expect(items).toHaveLength(2);
+    const card = items[0].card.id;
+    const { reviewId } = await call<{ reviewId: string }>('post', `/cards/${card}/review`, {
+      rating: 4,
+    });
+    expect((await news()).items).toHaveLength(1);
+    await call('post', `/cards/${card}/restore`, { reviewId });
+    expect((await news()).items).toHaveLength(2);
+    await call('put', `/decks/${deck.id}/new-per-day`, { limit: null });
+    expect((await news()).items).toHaveLength(5);
+    await call('delete', `/decks/${deck.id}`);
+  });
+
   it('ordena por fallos solo lo que se ha fallado', async () => {
     type Page = { items: { lapses?: number }[]; total: number };
     const all = await call<Page>('get', '/notes/page');
