@@ -101,3 +101,26 @@ it('leaves no old copy behind when the new one does not fit', () => {
   leave('x'.repeat(1_000_001));
   expect(localStorage.getItem(KEY)).toBeNull();
 });
+
+it('still warns the next time if what was recovered is older than the card', () => {
+  leave();
+  const { unmount } = open({ ...note, version: 4 });
+  fireEvent.click(screen.getByRole('button', { name: 'Recuperar' }));
+  window.dispatchEvent(new Event('pagehide'));
+  unmount();
+  open({ ...note, version: 4 });
+  expect(screen.getByRole('status')).toHaveTextContent('la tarjeta se ha cambiado después');
+});
+
+it('typing before choosing does not lose what was offered', () => {
+  leave();
+  const { unmount } = open();
+  write('Frente y una letra');
+  expect(screen.getByRole('button', { name: 'Recuperar' })).toBeInTheDocument();
+  write('Frente');
+  window.dispatchEvent(new Event('pagehide'));
+  unmount();
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Recuperar' }));
+  expect(front()).toHaveTextContent('Cambiado');
+});

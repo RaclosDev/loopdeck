@@ -84,8 +84,9 @@ export default function NoteEditor({
     !!note &&
     (editFront !== original.front || editBack !== original.back || editTags !== original.tags);
   useUnsavedWork(editChanged);
-  const { draft, dismiss } = useNoteDraft(
+  const { draft, adopt, dismiss } = useNoteDraft(
     note,
+    original,
     { front: editFront, back: editBack, tags: editTags },
     editChanged,
   );
@@ -96,7 +97,7 @@ export default function NoteEditor({
     setEditFront(draft.front);
     setEditBack(draft.back);
     setEditTags(draft.tags);
-    dismiss();
+    adopt();
     editFrontRef.current?.focus();
   };
   /** Cierra la edición; si hay cambios, antes pregunta (tocar fuera o «atrás» es fácil sin querer). */

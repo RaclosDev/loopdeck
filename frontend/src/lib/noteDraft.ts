@@ -37,10 +37,10 @@ export function forgetNoteDraft(note: Note): void {
   if (read(note)) localStorage.removeItem(keyOf(note));
 }
 
-function save(note: Note, written: Written): void {
+function save(note: Note, version: number | undefined, written: Written): void {
   // Sin sesión no se guarda: «Cerrar sesión» ya lo ha borrado y quedaría para quien entre después.
   if (!localStorage.getItem(TOKEN_KEY)) return;
-  const draft: NoteDraft = { noteId: note.id, version: note.version, ...written };
+  const draft: NoteDraft = { noteId: note.id, version, ...written };
   const text = JSON.stringify(draft);
   try {
     if (text.length > MAX_LENGTH) throw new Error('No cabe');
@@ -53,41 +53,58 @@ function save(note: Note, written: Written): void {
 
 /**
  * Guarda en el dispositivo lo que se va cambiando en una tarjeta, una sola a la vez, y devuelve lo que quedara de la
- * última vez para ofrecerlo. Nunca se aplica solo. Las tarjetas nuevas y la demo no guardan nada.
+ * última vez para ofrecerlo. Nunca se aplica solo, y mientras no se elija no se guarda nada encima. Las tarjetas nuevas
+ * y la demo no guardan nada.
  */
-export function useNoteDraft(note: Note | null, written: Written, changed: boolean) {
+export function useNoteDraft(
+  note: Note | null,
+  original: Written,
+  written: Written,
+  changed: boolean,
+) {
   const kept = note?.id && note.userId && !DEMO ? note : null;
-  const [found, setFound] = useState<{ note: Note | null; draft: NoteDraft | null }>({
-    note: null,
-    draft: null,
-  });
-  if (kept !== found.note) setFound({ note: kept, draft: kept && read(kept) });
-  const same = (draft: NoteDraft) =>
-    draft.front === written.front && draft.back === written.back && draft.tags === written.tags;
+  const [found, setFound] = useState<{
+    note: Note | null;
+    draft: NoteDraft | null;
+    /** De qué versión parte lo escrito. */
+    version?: number;
+  }>({ note: null, draft: null });
+  if (kept !== found.note)
+    setFound({ note: kept, draft: kept && read(kept), version: kept?.version });
+  const { draft: left } = found;
+  const offered =
+    found.note === kept &&
+    left &&
+    (left.front !== original.front || left.back !== original.back || left.tags !== original.tags)
+      ? left
+      : null;
+  const waiting = !!offered;
 
   const latest = useRef(written);
   latest.current = written;
+  const { version } = found;
   const { front, back, tags } = written;
   useEffect(() => {
-    if (!kept || !changed) return;
-    const write = () => save(kept, latest.current);
+    if (!kept || !changed || waiting) return;
+    const write = () => save(kept, version, latest.current);
     const timer = setTimeout(write, SAVE_AFTER_MS);
     window.addEventListener('pagehide', write);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('pagehide', write);
     };
-  }, [kept, changed, front, back, tags]);
+  }, [kept, changed, waiting, version, front, back, tags]);
   // Se ha vuelto a dejar como estaba: no queda nada que recuperar.
   const wasChanged = useRef(false);
   useEffect(() => {
-    if (kept && wasChanged.current && !changed) forgetNoteDraft(kept);
+    if (kept && !waiting && wasChanged.current && !changed) forgetNoteDraft(kept);
     wasChanged.current = !!kept && changed;
-  }, [kept, changed]);
+  }, [kept, changed, waiting]);
 
   return {
-    draft:
-      found.note === kept && found.draft && !changed && !same(found.draft) ? found.draft : null,
+    draft: offered,
+    /** Se sigue con él: parte de la versión de entonces, así que si la tarjeta cambió se volverá a avisar. */
+    adopt: () => setFound((current) => ({ ...current, draft: null, version: offered?.version })),
     dismiss: () => setFound((current) => ({ ...current, draft: null })),
   };
 }

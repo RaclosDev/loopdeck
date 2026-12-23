@@ -3,7 +3,9 @@ package com.loopdeck.model;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/** Solo escribe lo que cambia: renombrar un mazo y ponerle límite a la vez no se pisan. */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "decks", indexes = {
     @Index(name = "idx_deck_user_id", columnList = "user_id"),
     @Index(name = "idx_deck_parent_id", columnList = "parent_id")
