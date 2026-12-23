@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { StudyLoading } from '../components/StudyLoading';
@@ -10,7 +10,7 @@ import QuizQuestion from '../components/QuizQuestion';
 import { SelectMenu } from '@/components/ui/select-menu';
 import { useQuizQuestion } from '../hooks/useQuizQuestion';
 import { useStudyNotes } from '../hooks/useStudyNotes';
-import { hasQuizNotes, type QuizOption } from '../utils/quizOptions';
+import { hasDifferentAnswers, hasQuizNotes, type QuizOption } from '../utils/quizOptions';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { missedText } from '../lib/countText';
 import { useReturnToDeck } from '../utils/returnToDeck';
@@ -36,12 +36,20 @@ function StudyChunkedQuiz() {
   const [retry, setRetry] = useState<number[] | null>(null);
   const [step, setStep] = useState(0);
 
-  const tooShort = !!deck && total < 2;
+  const sameAnswer = useMemo(
+    () => !hasMore && notes.length > 1 && !hasDifferentAnswers(notes),
+    [hasMore, notes],
+  );
+  const tooShort = !!deck && (total < 2 || sameAnswer);
   useEffect(() => {
     if (!tooShort) return;
-    toast('Necesitas al menos 2 tarjetas para hacer un test');
+    toast(
+      sameAnswer
+        ? 'Las tarjetas repiten la pregunta o la respuesta: no hay opciones para un test'
+        : 'Necesitas al menos 2 tarjetas para hacer un test',
+    );
     void navigate(`/hub/${deckId}`, { replace: true });
-  }, [tooShort, deckId, navigate]);
+  }, [tooShort, sameAnswer, deckId, navigate]);
 
   const chunkEnd = Math.min(currentChunkStart + chunkSize, total);
   const currentChunkLength = chunkEnd - currentChunkStart;

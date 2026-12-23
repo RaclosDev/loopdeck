@@ -52,6 +52,8 @@ export interface Note {
   tags: string;
   createdAt: string;
   updatedAt: string;
+  /** Sube con cada cambio. */
+  version?: number;
 }
 
 export interface DeckCreateBody {
@@ -75,6 +77,8 @@ export interface NoteCreateBody {
 export interface NoteUpdateBody {
   fieldsJson: string;
   tags?: string;
+  /** La que se estaba viendo: si el servidor tiene otra, responde 409 y no la pisa. */
+  version?: number;
 }
 
 export interface ImportNoteBody {
@@ -156,6 +160,13 @@ export interface AiChatResponse {
 export interface AiChatPayload {
   prompt: string;
   context?: string;
+  /** Lo ya hablado, de lo más antiguo a lo más nuevo. */
+  history?: TutorTurn[];
+}
+
+export interface TutorTurn {
+  fromTutor: boolean;
+  text: string;
 }
 
 export interface AiMassDefinePayload {

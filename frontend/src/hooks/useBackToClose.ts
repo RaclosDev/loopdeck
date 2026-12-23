@@ -26,8 +26,11 @@ let scheduled = false;
 let afterwards: { depth: number; action: () => void }[] = [];
 /** Se ha pedido retroceder para quitar entradas sobrantes y aún no ha ocurrido. */
 let removing: ReturnType<typeof setTimeout> | null = null;
-/** Si en este tiempo no ha ocurrido, el navegador lo ha descartado (se navegó a otro sitio). */
-const REMOVE_TIMEOUT_MS = 500;
+/**
+ * Si en este tiempo no ha ocurrido, el navegador lo ha descartado (se navegó a otro sitio). Con margen: en un
+ * móvil lento puede tardar, y si llegara después se tomaría por un «atrás» y cerraría el diálogo siguiente.
+ */
+const REMOVE_TIMEOUT_MS = 4000;
 /** Último sitio al que se llegó con atrás o adelante, si después no se ha abierto nada. */
 let landed: { idx?: number; layer: number } | null = null;
 

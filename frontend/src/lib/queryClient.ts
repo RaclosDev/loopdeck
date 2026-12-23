@@ -1,4 +1,6 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryCache, QueryClient } from '@tanstack/react-query';
+import { cameFromDevice } from '../api/client';
+import { SAVED_AT, SAVED_KEYS } from './savedDecks';
 
 /** Sin red no se reintenta (ya lo hace al volver); un 4xx dará lo mismo la segunda vez. */
 function shouldRetry(failures: number, error: unknown): boolean {
@@ -14,6 +16,13 @@ function shouldRetry(failures: number, error: unknown): boolean {
  */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
+    queryCache: new QueryCache({
+      // Con el servidor parado o sin red, el service worker responde con su copia: sigue siendo antigua.
+      onSuccess: (data, query) => {
+        if (SAVED_KEYS.includes(String(query.queryKey[0])) && cameFromDevice(data))
+          query.setState({ dataUpdatedAt: SAVED_AT });
+      },
+    }),
     defaultOptions: {
       queries: {
         networkMode: 'always',

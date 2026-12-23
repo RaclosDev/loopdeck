@@ -40,7 +40,7 @@
 /* Alto mínimo y no fijo: con la letra ampliada los botones ocupan más y la página se desplaza en
    vez de recortarlos. */
 .study-session {
-  min-height: max(650px, calc(100dvh - 66px));
+  min-height: max(650px, calc(100dvh - 66px - var(--safe-top)));
 }
 .study-session:not(.study-session--reading) {
   overflow: visible;
@@ -54,7 +54,7 @@
 }
 /* Tarjetas largas: en modo lectura la tarjeta se queda con casi toda la pantalla. */
 .study-session.study-session--reading {
-  height: calc(100dvh - 66px);
+  height: calc(100dvh - 66px - var(--safe-top));
   min-height: 420px;
 }
 @media (max-width: 768px) {
@@ -185,7 +185,7 @@
 }
 .tutor-session {
   /* Sigue al alto visible: con el teclado abierto o en horizontal, el campo de escribir no se sale. */
-  height: calc(100dvh - 66px);
+  height: calc(100dvh - 66px - var(--safe-top));
   min-height: 260px;
   overflow: hidden;
 }
@@ -233,7 +233,7 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.tutor-report:disabled {
+.tutor-report:is(:disabled, [aria-disabled='true']) {
   text-decoration: none;
   cursor: default;
 }
@@ -247,6 +247,7 @@
 .tutor-typing .btn {
   margin-left: 12px;
   padding: 2px 10px;
+  font-style: normal;
   font-size: 0.8rem;
 }
 .tutor-form {

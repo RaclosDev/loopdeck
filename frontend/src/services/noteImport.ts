@@ -7,8 +7,43 @@ export interface ImportJob {
   notes: ImportNoteBody[];
   saved: number;
   keys: string[];
+  /** Conceptos pedidos que la IA no ha devuelto: no se pierden, vuelven a la lista. */
+  missing?: string[];
 }
 const BATCH_SIZE = 100;
+
+/** Tope de la lista que acepta el servidor (AiController). */
+export const MAX_MASS_LENGTH = 5000;
+
+const sameConcept = (text: string) =>
+  text.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('es');
+
+/** Los conceptos de la lista, uno por línea y sin repetir: «Mitosis» y «mitosis» son el mismo. */
+export function listedConcepts(list: string): string[] {
+  const concepts = new Map<string, string>();
+  for (const line of list.split('\n')) {
+    const key = sameConcept(line);
+    if (key && !concepts.has(key)) concepts.set(key, line.trim());
+  }
+  return [...concepts.values()];
+}
+
+/** Lo que la IA cambia al devolver un concepto sin dejar de ser el mismo: tildes, viñetas, números, puntos. */
+const loosely = (text: string) =>
+  sameConcept(text)
+    .replace(/^(?:[-*•·–—]\s*|\d+[.)-]\s+)/, '')
+    .replace(/[.,;:]+$/, '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+
+/** Los pedidos que no están entre las tarjetas. Si han llegado tantas distintas como conceptos, no falta ninguno. */
+export function missingConcepts(asked: string[], job: ImportJob): string[] {
+  const made = new Set(
+    job.notes.map((note) => loosely((JSON.parse(note.fieldsJson) as { front: string }).front)),
+  );
+  if (made.size >= asked.length) return [];
+  return asked.filter((concept) => !made.has(loosely(concept)));
+}
 
 export function createImportJob(deckId: string, response: unknown, tags = ''): ImportJob {
   let generated: unknown = response;

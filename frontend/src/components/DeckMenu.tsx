@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { GraduationCap, MoreVertical, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { GraduationCap, MoreVertical, Pencil, Plus, Search, Trash2, Volume2 } from 'lucide-react';
 import type { Deck } from '../types';
 import { useDeleteDeck, useUpdateDeck } from '../hooks/useDecks';
+import { useSpokenLanguages } from '../hooks/useSpokenLanguages';
 import { errorMessage } from '../lib/errorMessage';
 import BottomSheet from './BottomSheet';
 import DeckNameDialog from './DeckNameDialog';
+import DeckVoicesDialog from './DeckVoicesDialog';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 
@@ -24,7 +26,8 @@ export default function DeckMenu({
 }) {
   const deleteDeck = useDeleteDeck();
   const updateDeck = useUpdateDeck();
-  const [open, setOpen] = useState<'menu' | 'rename' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rename' | 'voices' | 'delete' | null>(null);
+  const languages = useSpokenLanguages();
   const close = () => setOpen(null);
   /** Un doble clic llega antes de que el diálogo se cierre. */
   const working = useRef(false);
@@ -99,6 +102,12 @@ export default function DeckMenu({
             <Pencil className="bottom-sheet-item-icon" aria-hidden="true" />
             <span>Cambiar nombre</span>
           </button>
+          {languages.length > 0 && (
+            <button type="button" className="bottom-sheet-item" onClick={() => setOpen('voices')}>
+              <Volume2 className="bottom-sheet-item-icon" aria-hidden="true" />
+              <span>Escuchar las tarjetas</span>
+            </button>
+          )}
           <button
             type="button"
             className="bottom-sheet-item is-danger"
@@ -117,6 +126,14 @@ export default function DeckMenu({
         initialName={deck.name}
         onClose={close}
         onConfirm={(name) => void rename(name)}
+        onCloseAutoFocus={focusButton}
+      />
+
+      <DeckVoicesDialog
+        deck={deck}
+        languages={languages}
+        open={open === 'voices'}
+        onClose={close}
         onCloseAutoFocus={focusButton}
       />
 

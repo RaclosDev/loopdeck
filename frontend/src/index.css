@@ -133,6 +133,10 @@ body {
   --mobile-nav-height: 56px;
   --mobile-nav-gap: 24px;
 }
+/* El aviso de «Sin conexión» va arriba del todo: la página baja lo que ocupa para que no tape el título. */
+body:has(.offline-pill) {
+  --safe-top: calc(env(safe-area-inset-top, 0px) + 22px);
+}
 
 html {
   scroll-padding-bottom: calc(
@@ -354,7 +358,19 @@ body.light-mode .theme-toggle-btn {
   cursor: pointer;
 }
 
-.mobile-avatar-btn img {
+/* La inicial y, encima, la foto cuando llega. */
+.avatar {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+
+.avatar > * {
+  grid-area: 1 / 1;
+}
+
+.avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;

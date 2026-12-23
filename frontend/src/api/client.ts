@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { DEMO } from '../demo/mode';
 import { TOKEN_KEY, endLocalSession } from '../lib/session';
+import { SAVED_COPY_HEADER } from '../lib/offlineCache';
 import { refreshAcrossTabs, refreshSettled } from '../lib/refreshLock';
 
 /** Tiempo máximo de una petición normal: sin él, una conexión colgada deja la pantalla esperando. */
@@ -40,6 +41,11 @@ api.interceptors.request.use(
   },
 );
 
+/** Respuestas que ha servido el service worker de su copia, no el servidor. */
+const savedCopies = new WeakSet<object>();
+export const cameFromDevice = (data: unknown) =>
+  typeof data === 'object' && data !== null && savedCopies.has(data);
+
 let isRefreshing = false;
 let failedQueue: { resolve: (value?: unknown) => void; reject: (reason?: unknown) => void }[] = [];
 
@@ -55,7 +61,11 @@ const processQueue = (error: unknown, token: string | null = null) => {
 };
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const { data, headers } = response;
+    if (headers?.[SAVED_COPY_HEADER] && typeof data === 'object' && data) savedCopies.add(data);
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
 

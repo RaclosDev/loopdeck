@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -50,4 +50,38 @@ it('does not invent an accuracy, and keeps the decks if the activity cannot be l
   vi.mocked(decksApi.getActivity).mockResolvedValue({ streak: 0, accuracy: null, days: week });
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   expect((await screen.findByText('Aciertos, 30 días')).nextElementSibling).toHaveTextContent('—');
+});
+
+const never = () => new Promise<never>(() => undefined);
+
+it('shows each part as soon as it arrives', async () => {
+  vi.mocked(decksApi.getStats).mockImplementation(never);
+  vi.mocked(decksApi.getActivity).mockResolvedValue({ streak: 1, accuracy: 91, days: week });
+  const { unmount } = open();
+  expect(await screen.findByText('Racha')).toBeInTheDocument();
+  expect(screen.getByLabelText('Cargando los mazos')).toBeInTheDocument();
+  unmount();
+
+  vi.mocked(decksApi.getStats).mockResolvedValue({
+    d: { newCount: 2, learningCount: 1, reviewCount: 4, totalCount: 30 },
+  });
+  vi.mocked(decksApi.getActivity).mockImplementation(never);
+  open();
+  expect(await screen.findByRole('link', { name: 'Historia' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Cargando tu actividad')).toBeInTheDocument();
+});
+
+it('waits to know whether there is anything before showing zeros or an empty page', async () => {
+  const empty = { streak: 0, accuracy: null, days: week.map((day) => ({ ...day, reviews: 0 })) };
+  vi.mocked(decksApi.getActivity).mockResolvedValue(empty);
+  let arrive: (stats: object) => void = () => undefined;
+  vi.mocked(decksApi.getStats).mockReturnValue(
+    new Promise((resolve) => (arrive = resolve as never)),
+  );
+  open();
+  await waitFor(() => expect(decksApi.getStats).toHaveBeenCalled());
+  expect(screen.getByLabelText('Cargando estadísticas')).toBeInTheDocument();
+  expect(screen.queryByText('Racha')).toBeNull();
+  arrive({ d: { newCount: 0, learningCount: 0, reviewCount: 0, totalCount: 0 } });
+  expect(await screen.findByText('Sin datos aún')).toBeInTheDocument();
 });

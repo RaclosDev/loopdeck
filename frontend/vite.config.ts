@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { fontPreload } from './vite-font-preload.ts';
 import { licenses } from './vite-licenses.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -14,6 +15,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     licenses(__dirname),
+    fontPreload(),
     VitePWA({
       manifest: false,
       strategies: 'injectManifest',

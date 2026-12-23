@@ -4,6 +4,21 @@ import { sanitizeHtml } from './utils';
 /** Con estas etiquetas la tarjeta ya trae su propia maquetación: no la ha escrito el editor. */
 const LAID_OUT = 'p, ul, ol, pre, table, blockquote, h1, h2, h3, h4, h5, h6, hr';
 
+/**
+ * Todo es HTML ya maquetado, como lo que se guarda del tutor. Pasarlo por markdown partiría el código en su
+ * primera línea en blanco y leería el resto como títulos y listas.
+ */
+function isWholeHtml(source: string): boolean {
+  const { body } = new DOMParser().parseFromString(source, 'text/html');
+  const nodes = [...body.childNodes].filter(
+    (node) => node.textContent?.trim() || node instanceof Element,
+  );
+  return (
+    nodes.some((node) => node instanceof Element && node.matches(LAID_OUT)) &&
+    nodes.every((node) => node instanceof Element && node.matches(`${LAID_OUT}, div`))
+  );
+}
+
 const escaped = (text: string) => {
   const holder = document.createElement('i');
   holder.textContent = text;
@@ -41,6 +56,7 @@ const asCode = (code: string) =>
  */
 export function cardHtml(source: string): string {
   if (!source) return '';
+  if (/^\s*</.test(source) && isWholeHtml(source)) return sanitizeHtml(source);
   const fromEditor = !source.includes('\n') && /<(div|br)\b|&(nbsp|lt|gt|amp);/i.test(source);
   if (fromEditor) {
     const { body } = new DOMParser().parseFromString(source, 'text/html');

@@ -256,7 +256,7 @@ export default function AuthForm({
             className="fam-access__offer"
           >
             <p id="auth-offer">
-              No hay ninguna cuenta con estos datos. ¿Creamos una?{' '}
+              No se ha podido entrar con estos datos. Si aún no tienes cuenta, créala con{' '}
               <strong className="break-all">{form.email.trim()}</strong>
             </p>
             <button

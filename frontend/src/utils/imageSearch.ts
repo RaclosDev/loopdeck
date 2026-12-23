@@ -284,6 +284,9 @@ export async function findImages(term: string, signal?: AbortSignal): Promise<Im
     chosen.push(candidate);
     if (chosen.length === MAX_RESULTS) break;
   }
+  // Si una fuente ha fallado, no se sabe si hay imágenes: decir que no las hay sería mentira.
+  if (chosen.length === 0 && sources.some((s) => s?.status === 'rejected'))
+    throw new Error('No se pudo buscar en todas las fuentes');
   const credits = await findCredits(
     chosen.map(({ file }) => file),
     signal,

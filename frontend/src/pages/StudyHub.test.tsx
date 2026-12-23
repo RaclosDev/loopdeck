@@ -15,12 +15,17 @@ vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 
-const open = (newCount: number, totalCount: number, noteCount?: number) => {
+const open = (
+  newCount: number,
+  totalCount: number,
+  noteCount?: number,
+  client = new QueryClient(),
+) => {
   vi.mocked(decksApi.getStats).mockResolvedValue({
     deck: { newCount, learningCount: 0, reviewCount: 0, totalCount, noteCount },
   } as never);
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/hub/deck']}>
         <Routes>
           <Route path="/hub/:deckId" element={<StudyHub />} />
@@ -97,5 +102,24 @@ it('counts the cards as they are written: one with reverse is one, reviewed twic
     'href',
     '/browser?deck=deck',
   );
-  expect(screen.getByRole('link', { name: 'Repasar 24 tarjetas' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Hacer 24 repasos' })).toBeInTheDocument();
+});
+
+it('a deck missing from the copy of the device is not called deleted: it could not be checked', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['decks', 'u'], [{ id: 'otro', name: 'Otro' }], { updatedAt: 0 });
+  vi.mocked(decksApi.getAll).mockRejectedValue(new Error('sin red'));
+  open(1, 1, undefined, client);
+  expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+  expect(screen.queryByText(/no encontrado/i)).toBeNull();
+});
+
+it('does not offer adding notes when it could not check whether the deck already has some', async () => {
+  vi.mocked(decksApi.hasDocument).mockRejectedValueOnce(new Error('500'));
+  vi.mocked(decksApi.hasDocument).mockResolvedValue({ hasDocument: true });
+  open(1, 1, undefined, new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  const unknown = await screen.findByRole('button', { name: /Apuntes No cargan/ });
+  expect(screen.queryByRole('button', { name: /Añadir apuntes/ })).toBeNull();
+  fireEvent.click(unknown);
+  expect(await screen.findByRole('button', { name: 'Apuntes' })).toBeEnabled();
 });

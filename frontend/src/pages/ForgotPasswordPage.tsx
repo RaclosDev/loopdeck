@@ -69,7 +69,12 @@ export default function ForgotPasswordPage() {
             name="email"
             autoComplete="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (!wrong) return;
+              setWrong(false);
+              setError('');
+            }}
             required
             maxLength={255}
             aria-invalid={wrong}

@@ -37,7 +37,7 @@ export const test = base.extend<{ unexpectedApiCalls: string[] }>({
             return route.fulfill({ json: { version: 'fixture' } });
           // Cada sesión que se abre cuenta su zona horaria.
           case 'PUT /users/me/time-zone':
-          case 'POST /vitals':
+          case 'POST /vitals/batch':
           case 'POST /client-errors':
             return route.fulfill({ status: 204 });
           // El acceso prepara las llaves al abrirse; aquí el navegador no tiene ninguna.

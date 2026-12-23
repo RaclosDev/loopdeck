@@ -1,3 +1,4 @@
+import { CanceledError } from 'axios';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -13,13 +14,19 @@ vi.mock('../services/api', () => ({
 }));
 vi.mock('../utils/definitionService', () => ({ lookupDefinition: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ana' } }) }));
+const decksState = vi.hoisted(() => ({ dataUpdatedAt: 1, ids: ['deck'] }));
 vi.mock('../hooks/useDecks', () => ({
   useDecks: () => ({
-    data: [{ id: 'deck', name: 'Historia' }],
+    data: decksState.ids.map((id) => ({ id, name: id === 'deck' ? 'Historia' : 'Otro' })),
+    dataUpdatedAt: decksState.dataUpdatedAt,
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
   }),
+}));
+vi.mock('../utils/imageSearch', async (original) => ({
+  ...(await original<typeof import('../utils/imageSearch')>()),
+  findImages: vi.fn(async () => [{ url: 'https://fotos.test/gato.jpg', title: 'Gato' }]),
 }));
 vi.mock('../lib/queryInvalidation', () => ({ invalidateStudyData: vi.fn() }));
 vi.mock('react-hot-toast', () => ({
@@ -281,6 +288,20 @@ describe('repeating a save whose answer was lost', () => {
   });
 });
 
+it('a photo also asks before replacing a back that already has content', async () => {
+  open();
+  type('Frente', 'gato');
+  type('Dorso', 'Mi propia respuesta');
+  fireEvent.click(screen.getByRole('button', { name: 'Foto' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Seleccionar imagen: Gato' }));
+  expect(await screen.findByText('¿Sustituir el dorso?')).toBeTruthy();
+  expect(side('Frente').innerHTML).toBe('gato');
+  expect(side('Dorso').innerHTML).toBe('Mi propia respuesta');
+  fireEvent.click(screen.getByRole('button', { name: 'Sustituir' }));
+  await waitFor(() => expect(side('Frente').querySelector('img')).not.toBeNull());
+  expect(side('Dorso').textContent).toBe('GATO');
+});
+
 describe('a definition that arrives late', () => {
   it('does not overwrite what has been written meanwhile', async () => {
     let answer: (value: unknown) => void = () => undefined;
@@ -332,8 +353,64 @@ describe('importing in bulk', () => {
       'href',
       '/browser?deck=deck',
     );
-    expect(aiApi.massDefine).toHaveBeenCalledWith('Revolución rusa, 1917\nPrimera Guerra Mundial');
+    expect(aiApi.massDefine).toHaveBeenCalledWith(
+      'Revolución rusa, 1917\nPrimera Guerra Mundial',
+      expect.any(AbortSignal),
+    );
     expect(JSON.stringify(vi.mocked(notesApi.importBulk).mock.calls[0])).toContain('historia');
+  });
+
+  it('sends each concept once and keeps in the list the ones the AI left out', async () => {
+    vi.mocked(aiApi.massDefine).mockResolvedValue([{ front: 'mitosis', back: 'A' }] as never);
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    const list = screen.getByLabelText(/^Conceptos/);
+    fireEvent.change(list, { target: { value: 'Mitosis\nMeiosis\nmitosis ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Crear tarjetas con IA/ }));
+    expect(await screen.findByText(/Falta 1 concepto/)).toBeInTheDocument();
+    expect(vi.mocked(aiApi.massDefine).mock.calls[0][0]).toBe('Mitosis\nMeiosis');
+    expect(list).toHaveValue('Meiosis');
+  });
+
+  it('does not call missing what came back written in another way', async () => {
+    vi.mocked(aiApi.massDefine).mockResolvedValue([
+      { front: 'Fotosíntesis', back: 'A' },
+      { front: 'Herencia.', back: 'B' },
+    ] as never);
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    const list = screen.getByLabelText(/^Conceptos/);
+    fireEvent.change(list, { target: { value: 'fotosintesis\n- herencia\nATP' } });
+    fireEvent.click(screen.getByRole('button', { name: /Crear tarjetas con IA/ }));
+    expect(await screen.findByText(/Falta 1 concepto/)).toBeInTheDocument();
+    expect(list).toHaveValue('ATP');
+  });
+
+  it('says the limit of the list instead of sending it', async () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    fireEvent.change(screen.getByLabelText(/^Conceptos/), { target: { value: 'x'.repeat(5001) } });
+    expect(screen.getByRole('alert')).toHaveTextContent('como máximo 5.000 caracteres');
+    expect(screen.getByRole('button', { name: /Crear tarjetas con IA/ })).toBeDisabled();
+  });
+
+  it('can be cancelled while the AI is writing, and the list stays', async () => {
+    vi.mocked(aiApi.massDefine).mockImplementation(
+      (_words, signal) =>
+        new Promise((_resolve, reject) =>
+          signal?.addEventListener('abort', () => reject(new CanceledError())),
+        ),
+    );
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    fireEvent.change(screen.getByLabelText(/^Conceptos/), { target: { value: 'Uno' } });
+    fireEvent.click(screen.getByRole('button', { name: /Crear tarjetas con IA/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(await screen.findByRole('button', { name: /Crear tarjetas con IA/ })).toBeEnabled();
+    expect(screen.getByLabelText(/^Conceptos/)).toHaveValue('Uno');
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('continues a half saved import after coming back instead of generating it again', async () => {
@@ -377,4 +454,23 @@ describe('importing in bulk', () => {
     expect(notesApi.importBulk).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: /Crear tarjetas con IA/ })).toBeInTheDocument();
   });
+});
+
+it('does not move the card to another deck because the copy of the device lacks the chosen one', async () => {
+  vi.mocked(notesApi.create).mockResolvedValue({} as never);
+  Object.assign(decksState, { dataUpdatedAt: 0, ids: ['otro'] });
+  try {
+    open();
+    type('Frente', 'Término');
+    type('Dorso', 'Significado');
+    save();
+    await waitFor(() =>
+      expect(notesApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({ deckId: 'deck' }),
+        expect.anything(),
+      ),
+    );
+  } finally {
+    Object.assign(decksState, { dataUpdatedAt: 1, ids: ['deck'] });
+  }
 });

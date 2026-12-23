@@ -14,7 +14,7 @@ import type { Note } from '../types';
 
 vi.mock('../services/api', () => ({
   decksApi: { getAll: vi.fn() },
-  notesApi: { getStudyChunk: vi.fn() },
+  notesApi: { getStudyChunk: vi.fn(), create: vi.fn() },
   aiApi: { chat: vi.fn(), report: vi.fn() },
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
@@ -111,7 +111,7 @@ describe('cloze notes outside the classic study screen', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
     await waitFor(() => expect(aiApi.chat).toHaveBeenCalled());
-    const context = vi.mocked(aiApi.chat).mock.calls[0][1];
+    const context = vi.mocked(aiApi.chat).mock.calls[0][0].context;
     expect(context).toContain('Pregunta: La capital de [país] es París.');
     expect(context).toContain('Respuesta: Francia');
   });
@@ -122,7 +122,7 @@ describe('tutor cancellation', () => {
     inDeck([basic]);
     let signal: AbortSignal | undefined;
     vi.mocked(aiApi.chat).mockImplementation(
-      (_prompt, _context, received) =>
+      (_payload, received) =>
         new Promise((_resolve, reject) => {
           signal = received;
           received?.addEventListener('abort', () => reject(new CanceledError()));
@@ -190,6 +190,66 @@ describe('explore mode', () => {
 });
 
 describe('tutor conversation', () => {
+  it('sends what was already said, without the attempts that failed', async () => {
+    inDeck([basic]);
+    vi.mocked(aiApi.chat).mockResolvedValueOnce({ response: '¿Capital de Francia?' });
+    open(<StudyTutor />);
+    await ask('Hazme una pregunta');
+    await screen.findByText('¿Capital de Francia?');
+
+    vi.mocked(aiApi.chat).mockRejectedValueOnce(
+      new AxiosError('429', undefined, undefined, undefined, {
+        status: 429,
+        data: { error: 'Has llegado al límite de hoy.' },
+      } as never),
+    );
+    await ask('París');
+    // La causa se dice, y la pregunta se puede repetir sin volver a escribirla.
+    await screen.findByText('No he podido responder. Has llegado al límite de hoy.');
+    vi.mocked(aiApi.chat).mockResolvedValueOnce({ response: 'Correcto' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await screen.findByText('Correcto');
+    expect(screen.queryByText(/No he podido responder/)).toBeNull();
+    expect(screen.getAllByText('París')).toHaveLength(1);
+    expect(vi.mocked(aiApi.chat).mock.calls[2][0]).toMatchObject({
+      prompt: 'París',
+      history: [
+        { fromTutor: false, text: 'Hazme una pregunta' },
+        { fromTutor: true, text: '¿Capital de Francia?' },
+      ],
+    });
+  });
+
+  it('turns a reply into a card without leaving the conversation', async () => {
+    inDeck([basic]);
+    vi.mocked(aiApi.chat).mockResolvedValue({ response: 'La **mitocondria** produce ATP' });
+    vi.mocked(notesApi.create).mockResolvedValue({ id: 'nueva' } as never);
+    open(<StudyTutor />);
+    await ask('¿Qué produce <ATP>?');
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar como tarjeta' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByRole('button', { name: 'Tarjeta guardada' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    const [created] = vi.mocked(notesApi.create).mock.calls[0];
+    expect(created).toMatchObject({ deckId: 'deck', noteType: 'basic', tags: '' });
+    expect(JSON.parse(created.fieldsJson)).toEqual({
+      front: '¿Qué produce &lt;ATP&gt;?',
+      back: '<p>La <strong>mitocondria</strong> produce ATP</p>',
+    });
+    expect(screen.getByRole('log')).toHaveTextContent('¿Qué produce <ATP>?');
+  });
+
+  it('keeps a question that is too long and says the limit', async () => {
+    inDeck([basic]);
+    open(<StudyTutor />);
+    await ask('x'.repeat(2001));
+    expect(screen.getByRole('alert')).toHaveTextContent('como máximo 2.000 caracteres');
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    expect(aiApi.chat).not.toHaveBeenCalled();
+  });
+
   it('is a live log that says who speaks and lets the user keep writing', async () => {
     inDeck([basic]);
     let reply: (value: { response: string }) => void = () => {};
@@ -230,7 +290,7 @@ describe('a deck that comes in chunks', () => {
     await screen.findByText('Vale');
     // El primero, común a todos los modos, y tres en su orden: 30 tarjetas de unos 2.000 caracteres.
     expect(notesApi.getStudyChunk).toHaveBeenCalledTimes(4);
-    const context = vi.mocked(aiApi.chat).mock.calls[0][1];
+    const context = vi.mocked(aiApi.chat).mock.calls[0][0].context;
     expect(context.length).toBeLessThanOrEqual(50_000);
     expect(context).toContain('Frente 1.');
     expect(context).toMatch(/truncado\)$/);
@@ -294,11 +354,12 @@ describe('what comes from a card or from the AI is sanitized', () => {
 
   it('tutor', async () => {
     inDeck([basic]);
-    vi.mocked(aiApi.chat).mockResolvedValue({ response: hostile });
+    vi.mocked(aiApi.chat).mockResolvedValue({ response: `${hostile} Listo` });
     const { container } = open(<StudyTutor />);
     await ask('Hola');
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
-    expect(container.querySelector('script, [onerror]')).toBeNull();
+    await screen.findByText('Listo');
+    // Tampoco imágenes: el navegador las pediría al pintarlas.
+    expect(container.querySelector('script, [onerror], img')).toBeNull();
   });
 });
 

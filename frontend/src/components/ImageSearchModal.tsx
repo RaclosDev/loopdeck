@@ -26,6 +26,9 @@ export default function ImageSearchModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<AbortController | null>(null);
 
+  /** Pueden fallar varias antes de que se repinte la lista. */
+  const broken = useRef(new Set<string>());
+
   const handleSearch = useCallback(async (searchQuery: string) => {
     if (!searchQuery.trim()) return;
 
@@ -36,6 +39,7 @@ export default function ImageSearchModal({
     setError(null);
     setNotFound(false);
     setResults([]);
+    broken.current.clear();
     try {
       const images = await findImages(searchQuery, controller.signal);
       if (controller.signal.aborted) return;
@@ -45,11 +49,18 @@ export default function ImageSearchModal({
       }
     } catch {
       if (controller.signal.aborted) return;
-      setError('No se han podido buscar imágenes. Comprueba tu conexión.');
+      setError('No se han podido buscar imágenes. Comprueba tu conexión y vuelve a intentarlo.');
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
+
+  const dropBroken = (url: string) => {
+    broken.current.add(url);
+    setResults((now) => now.filter((image) => image.url !== url));
+    if (results.every((image) => broken.current.has(image.url)))
+      setError('Las imágenes no se han podido cargar. Vuelve a buscar.');
+  };
 
   useEffect(() => () => searchRef.current?.abort(), []);
 
@@ -112,7 +123,7 @@ export default function ImageSearchModal({
             flexDirection: 'column',
           }}
         >
-          <div className="modal-header" style={{ padding: '16px 20px', flexShrink: 0 }}>
+          <div className="modal-header" style={{ padding: '16px 56px 16px 20px', flexShrink: 0 }}>
             <DialogTitle className="modal-title">{title}</DialogTitle>
           </div>
 
@@ -205,7 +216,14 @@ export default function ImageSearchModal({
                         title={img.title}
                         onClick={() => onSelect(img)}
                       >
-                        <img src={img.url} alt="" loading="lazy" decoding="async" />
+                        <img
+                          src={img.url}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          // Una que no carga aquí tampoco se vería en la tarjeta.
+                          onError={() => dropBroken(img.url)}
+                        />
                         <span className="image-candidate-title">{img.title}</span>
                       </button>
                       {img.credit && <p className="image-credit">{img.credit}</p>}

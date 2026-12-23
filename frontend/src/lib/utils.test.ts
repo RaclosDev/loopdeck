@@ -45,6 +45,12 @@ describe('sanitizeHtml', () => {
     expect(clean).toBe('<b>Hola</b><img src="/a.png"><a>enlace</a>');
   });
 
+  it('solo deja las clases de las tarjetas, no las de la app', () => {
+    expect(
+      sanitizeHtml('<div class="fixed inset-0 z-50"><span class="cloze x">a</span></div>'),
+    ).toBe('<div><span class="cloze">a</span></div>');
+  });
+
   it('no deja que el contenido se salga de la tarjeta, pero respeta su formato', () => {
     const div = document.createElement('div');
     div.innerHTML = sanitizeHtml(

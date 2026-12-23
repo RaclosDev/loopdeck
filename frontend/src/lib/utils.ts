@@ -40,8 +40,17 @@ function followTheme(style: CSSStyleDeclaration) {
   }
 }
 
+const CARD_CLASSES = /^(?:cloze|cloze-revealed|language-[\w+#-]+)$/;
+
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (!(node instanceof HTMLElement) || !node.hasAttribute('style')) return;
+  if (!(node instanceof HTMLElement)) return;
+  // Una clase de la propia app («fixed inset-0») también taparía la pantalla: solo las de las tarjetas.
+  if (node.hasAttribute('class')) {
+    const kept = [...node.classList].filter((name) => CARD_CLASSES.test(name));
+    if (kept.length) node.className = kept.join(' ');
+    else node.removeAttribute('class');
+  }
+  if (!node.hasAttribute('style')) return;
   for (const name of LAYER_STYLES) node.style.removeProperty(name);
   followTheme(node.style);
 });

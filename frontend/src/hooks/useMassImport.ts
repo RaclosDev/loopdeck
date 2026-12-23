@@ -1,4 +1,5 @@
 import { cardsText } from '../lib/countText';
+import { isCancel } from 'axios';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -17,6 +18,8 @@ interface MassImport {
   finished: number;
   /** Mazo de la última que ha terminado. */
   finishedDeck: string | null;
+  /** Los conceptos de la última que la IA no ha definido. */
+  missing: string[];
 }
 
 // Fuera del componente: salir de Añadir no detiene la importación, así que al volver hay que verla en
@@ -28,7 +31,10 @@ let state: MassImport = {
   progress: null,
   finished: 0,
   finishedDeck: null,
+  missing: [],
 };
+/** La petición a la IA en curso, para poder cancelarla aunque se haya salido y vuelto a entrar. */
+let generating: AbortController | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -52,20 +58,24 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
     if (state.running && state.account === account) return;
     state = { ...state, account, running: false, pending: resumed, progress: progressOf(resumed) };
   });
-  const { running, pending, progress, finished, finishedDeck } = useSyncExternalStore(
+  const { running, pending, progress, finished, finishedDeck, missing } = useSyncExternalStore(
     subscribe,
     () => state,
   );
 
   /** Continúa la pendiente o empieza la que devuelva `prepare`. */
-  const run = async (prepare: () => Promise<ImportJob>): Promise<void> => {
+  const run = async (prepare: (signal: AbortSignal) => Promise<ImportJob>): Promise<void> => {
     if (state.running) return;
     // Si entra otra cuenta mientras tanto, lo que termine aquí ya no es suyo.
     const mine = () => state.account === account;
     let job = state.pending;
     set({ running: true });
     try {
-      job ??= await prepare();
+      if (!job) {
+        generating = new AbortController();
+        job = await prepare(generating.signal);
+        generating = null;
+      }
       const current = job;
       if (mine()) set({ pending: current });
       await saveImportJob(current, () => {
@@ -77,7 +87,8 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
           ? 'Tarjeta añadida'
           : `${cardsText(current.notes.length)} añadidas`,
       );
-      updateMassDraft(account, { massInput: '', importJob: null });
+      const left = current.missing ?? [];
+      updateMassDraft(account, { massInput: left.join('\n'), importJob: null });
       if (mine())
         set({
           running: false,
@@ -85,8 +96,13 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
           progress: null,
           finished: state.finished + 1,
           finishedDeck: current.deckId,
+          missing: left,
         });
     } catch (error) {
+      if (isCancel(error)) {
+        if (mine()) set({ running: false });
+        return;
+      }
       if (job?.saved) await invalidateStudyData(client, job.deckId);
       if (job) updateMassDraft(account, { importJob: job });
       toast.error(errorMessage(error, 'No se han podido guardar todas las tarjetas.'));
@@ -96,5 +112,7 @@ export function useMassImport(account: string | undefined, resumed: ImportJob | 
 
   const discard = useCallback(() => set({ pending: null, progress: null }), []);
 
-  return { pending, running, progress, finished, finishedDeck, run, discard };
+  const cancel = useCallback(() => generating?.abort(), []);
+
+  return { pending, running, progress, finished, finishedDeck, missing, run, cancel, discard };
 }

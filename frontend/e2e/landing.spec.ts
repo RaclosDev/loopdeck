@@ -7,6 +7,8 @@ for (const width of [320, 390, 1440]) {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Deja de empollar.');
     await productionFonts(page);
+    // La demo no se carga hasta que se está cerca: no compite con el titular.
+    await page.locator('.ld-live').scrollIntoViewIfNeeded();
     // En el ordenador el móvil lleva la demo de verdad; en móviles y tabletas, la captura que la abre.
     await expect(
       page.locator(width >= 1024 ? '.ld-live__frame' : '.ld-live__poster'),

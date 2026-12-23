@@ -50,7 +50,7 @@ Las obligatorias no tienen valor por defecto en producción: sin ellas el servid
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CAPACITY`, `RATE_LIMIT_TOKENS` | Límite de peticiones por IP. | Activo, 100 y 10 |
 | `DB_POOL_MIN_IDLE` | Conexiones que se mantienen abiertas sin uso. Más de 0 impide que Neon se duerma. | 0 |
 | `PORT` | Puerto del servidor. Render lo define. | 8080 |
-| `JDK_JAVA_OPTIONS` | Memoria de Java; la imagen la ajusta a 512 MB. Si contratas más, súbela aquí sin reconstruir. | Ver [`Dockerfile`](../Dockerfile) |
+| `JDK_JAVA_OPTIONS` | Memoria y compilador de Java; la imagen los ajusta a 512 MB y poca CPU. Si contratas más memoria, súbela aquí sin reconstruir; con una CPU entera o más, quita `-XX:TieredStopAtLevel=1`. | Ver [`Dockerfile`](../Dockerfile) |
 
 ## Denuncias de respuestas de la IA
 
@@ -58,7 +58,7 @@ El tutor permite denunciar una respuesta. Se guarda en la tabla `ai_reports` 180
 
 ## Memoria y apagado
 
-La imagen está ajustada a un contenedor de 512 MB: la mitad para los datos de la aplicación y el resto acotado. Recién arrancada ocupa unos 300 MB y se queda entre 400 y 460 bajo carga. El contenido de las notas se lee por partes y con un tope común (24 MB a la vez, 8 por cuenta; `ContentMemory`): quien no cabe espera unos segundos y, si sigue sin haber sitio, recibe un 429. Las descargas de datos se preparan de una en una. Probado con una cuenta de 92 MB en fotos y con notas de 1,4 MB. Si contratas más memoria, esos topes se pueden subir a la par. Si aun así se agota la memoria, el proceso termina (código 3) y la plataforma lo reinicia, en vez de quedarse a medias.
+La imagen está ajustada a un contenedor de 512 MB: la mitad para los datos de la aplicación y el resto acotado. Recién arrancada ocupa unos 250 MB y se queda entre 400 y 460 bajo carga. El contenido de las notas se lee por partes y con un tope común (24 MB a la vez, 8 por cuenta; `ContentMemory`): quien no cabe espera unos segundos y, si sigue sin haber sitio, recibe un 429. Las descargas de datos se preparan de una en una. Probado con una cuenta de 92 MB en fotos y con notas de 1,4 MB. Si contratas más memoria, esos topes se pueden subir a la par. Si aun así se agota la memoria, el proceso termina (código 3) y la plataforma lo reinicia, en vez de quedarse a medias.
 
 Al parar, el servidor deja de aceptar peticiones y termina las que tenga en curso, hasta 20 segundos.
 

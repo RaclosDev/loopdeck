@@ -76,6 +76,14 @@ describe('ResetPasswordPage', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('without connection keeps the same link: it does not send the user for another', async () => {
+    post.mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'));
+    renderAt('/reset-password?token=abc');
+    choose('clave-nueva-1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido conectar');
+    expect(screen.queryByRole('link', { name: 'Pedir un enlace nuevo' })).toBeNull();
+  });
+
   it('shows the server message for an expired or used link and offers a new one', async () => {
     post.mockRejectedValue(
       badRequest({ error: 'El enlace ha caducado o ya se ha usado. Pide uno nuevo' }),

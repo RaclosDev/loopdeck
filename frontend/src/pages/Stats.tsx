@@ -6,6 +6,7 @@ import { NoDecks } from '../components/NewDeck';
 import { Skeleton } from '../components/ui/skeleton';
 import StudyCounts, { CountsNotice } from '../components/StudyCounts';
 import { cardsText, deckSize } from '../lib/countText';
+import { isSavedCopy } from '../lib/savedDecks';
 import type { StudyActivity } from '../types';
 
 const WEEKDAY = new Intl.DateTimeFormat('es-ES', { weekday: 'narrow' });
@@ -14,7 +15,7 @@ const FULL_DAY = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numer
 const localDate = (date: string) => new Date(`${date}T12:00:00`);
 const number = (value: number) => value.toLocaleString('es-ES');
 
-function Week({ days }: { days: StudyActivity['days'] }) {
+function Week({ days, note }: { days: StudyActivity['days']; note?: string }) {
   const today = days.length - 1;
   const [chosen, setChosen] = useState(today);
   const day = days[chosen] ?? days[today];
@@ -22,7 +23,10 @@ function Week({ days }: { days: StudyActivity['days'] }) {
   return (
     <section className="card week" aria-labelledby="week-title">
       <div className="week-head">
-        <h2 id="week-title">Repasos</h2>
+        <h2 id="week-title">
+          Repasos
+          {note && <span className="sheet-eyebrow__note"> · {note}</span>}
+        </h2>
         <p role="status">
           <strong>{number(day.reviews)}</strong>{' '}
           {chosen === today ? 'hoy' : `el ${FULL_DAY.format(localDate(day.date))}`}
@@ -49,6 +53,17 @@ function Week({ days }: { days: StudyActivity['days'] }) {
   );
 }
 
+/** Del mismo alto que lo que llega. */
+const ActivityLoading = () => (
+  <>
+    <div className="kpi-grid">
+      <Skeleton className="kpi-loading" />
+      <Skeleton className="kpi-loading" />
+    </div>
+    <Skeleton className="week-loading" />
+  </>
+);
+
 export default function Stats() {
   const {
     data: decks = [],
@@ -62,7 +77,13 @@ export default function Stats() {
     isError: errorStats,
     refetch: retryStats,
   } = useDeckStats();
-  const { data: activity, isLoading: loadingActivity, refetch: retryActivity } = useActivity();
+  const {
+    data: activity,
+    isLoading: loadingActivity,
+    isFetching: fetchingActivity,
+    dataUpdatedAt: activityAt,
+    refetch: retryActivity,
+  } = useActivity();
 
   if (errorDecks)
     return (
@@ -73,23 +94,24 @@ export default function Stats() {
         </button>
       </div>
     );
-  if (loadingDecks || loadingStats || loadingActivity)
-    return (
-      <div className="stats-page" role="status" aria-label="Cargando estadísticas">
-        <div className="kpi-grid">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-        </div>
-        <Skeleton className="h-56 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  if (decks.length === 0) return <NoDecks />;
   const total = decks.reduce(
     (sum, deck) => sum + (deckStats[deck.id] ? deckSize(deckStats[deck.id]) : 0),
     0,
   );
-  if (total === 0 && !errorStats)
+  const hasReviews =
+    !!activity && (activity.accuracy !== null || activity.days.some(({ reviews }) => reviews > 0));
+  // Cada bloque sale en cuanto llega lo suyo, salvo si aún puede que no haya nada que enseñar.
+  const undecided =
+    (loadingStats && !hasReviews) || (loadingActivity && !loadingStats && !errorStats && !total);
+  if (loadingDecks || (decks.length > 0 && undecided))
+    return (
+      <div className="stats-page" role="status" aria-label="Cargando estadísticas">
+        <ActivityLoading />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  if (decks.length === 0) return <NoDecks />;
+  if (!loadingStats && !errorStats && !total && !hasReviews)
     return (
       <div className="card page-state">
         <h2>Sin datos aún</h2>
@@ -127,8 +149,21 @@ export default function Stats() {
               </dd>
             </div>
           </dl>
-          <Week days={activity.days} />
+          <Week
+            days={activity.days}
+            note={
+              isSavedCopy(activityAt)
+                ? fetchingActivity
+                  ? 'Actualizando…'
+                  : 'Sin actualizar'
+                : undefined
+            }
+          />
         </>
+      ) : loadingActivity ? (
+        <div className="stats-loading" role="status" aria-label="Cargando tu actividad">
+          <ActivityLoading />
+        </div>
       ) : (
         <div className="counts-notice" role="alert">
           <span>No se ha podido cargar tu actividad.</span>
@@ -139,6 +174,10 @@ export default function Stats() {
       )}
       {errorStats ? (
         <CountsNotice loading={false} error onRetry={() => void retryStats()} />
+      ) : loadingStats ? (
+        <div role="status" aria-label="Cargando los mazos">
+          <Skeleton className="h-64 w-full" />
+        </div>
       ) : (
         <section className="card stats-decks" aria-labelledby="stats-decks">
           <div className="week-head">
