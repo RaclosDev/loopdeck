@@ -225,21 +225,6 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     handleUndo,
   ]);
 
-  // Con tarjetas en pantalla se puede seguir aunque la lista de mazos no haya llegado.
-  if (loadError || (deckError && queue.length === 0))
-    return (
-      <StudyLoadError
-        deckId={deckId}
-        title="Repaso"
-        returnTo={returnTo}
-        needsNetwork
-        onRetry={() => {
-          void retryDecks();
-          void loadNext();
-        }}
-      />
-    );
-
   // Ya no quedan tarjetas cargadas y las últimas respuestas siguen sin enviarse.
   if (saveError && queue.length === 0 && !undoing) {
     return (
@@ -262,6 +247,21 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
       </div>
     );
   }
+
+  // Con tarjetas en pantalla se puede seguir aunque la lista de mazos no haya llegado.
+  if (loadError || (deckError && queue.length === 0))
+    return (
+      <StudyLoadError
+        deckId={deckId}
+        title="Repaso"
+        returnTo={returnTo}
+        needsNetwork
+        onRetry={() => {
+          void retryDecks();
+          void loadNext();
+        }}
+      />
+    );
 
   if (!undoing && (loading || (queue.length === 0 && saving))) {
     // La misma forma que la sesión: barra, tarjeta que ocupa el alto y botón a todo el ancho.

@@ -1,3 +1,4 @@
+import { updateSavedNote } from '../lib/savedBatch';
 import {
   Deck,
   DeckStats,
@@ -216,11 +217,13 @@ export const notesApi = {
     return res.data;
   },
   update: async (id: string, data: NoteUpdateBody): Promise<Note> => {
-    const res = await api.put(`/notes/${id}`, data);
+    const res = await api.put<Note>(`/notes/${id}`, data);
+    await updateSavedNote(id, res.data);
     return res.data;
   },
   delete: async (id: string): Promise<void> => {
     await api.delete(`/notes/${id}`);
+    await updateSavedNote(id, null);
   },
   importBulk: async (
     deckId: string,

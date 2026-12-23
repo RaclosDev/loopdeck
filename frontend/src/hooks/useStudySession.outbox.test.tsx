@@ -98,9 +98,33 @@ it('does not show again a card whose review is still waiting in the outbox', asy
     cardId: 'one',
     body: { rating: 3, timeTakenMs: 1, requestId: 'pending' },
   });
+  vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
   vi.mocked(studyApi.getBatch).mockResolvedValue(batch([pair, second]));
   const { result } = session();
   await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.queue.map((item) => item.card.id)).toEqual(['two']);
+  expect(await storedReviews('account-a')).toHaveLength(1);
+});
+
+it('drops the old copy of a card sent on entering, but keeps its next round', async () => {
+  const at = (id: string, repetitions: number) => ({
+    ...pair,
+    card: { ...pair.card, id, repetitions },
+  });
+  for (const cardId of ['one', 'two'])
+    await queueReview({
+      requestId: `pending-${cardId}`,
+      account: 'account-a',
+      deckId: 'deck',
+      cardId,
+      body: { rating: 1, timeTakenMs: 1, requestId: `pending-${cardId}`, expectedReps: 4 },
+    });
+  vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'ok' });
+  vi.mocked(studyApi.getBatch).mockResolvedValue(batch([at('one', 4), at('two', 5)]));
+  const { result } = session();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(studyApi.reviewCard).toHaveBeenCalledTimes(2);
+  expect(await storedReviews('account-a')).toEqual([]);
   expect(result.current.queue.map((item) => item.card.id)).toEqual(['two']);
 });
 

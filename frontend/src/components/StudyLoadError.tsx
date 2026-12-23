@@ -44,8 +44,13 @@ export default function StudyLoadError({
   useEffect(() => {
     const back = () => retry.current();
     window.addEventListener('online', back);
-    return () => window.removeEventListener('online', back);
-  }, []);
+    // El fallo puede llegar antes que el aviso de que no hay red: entonces sí se usa lo guardado.
+    if (needsNetwork) window.addEventListener('offline', back);
+    return () => {
+      window.removeEventListener('online', back);
+      window.removeEventListener('offline', back);
+    };
+  }, [needsNetwork]);
 
   return (
     <div className="study-container">

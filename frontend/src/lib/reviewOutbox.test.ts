@@ -9,7 +9,7 @@ import {
   queueReview,
   replayReviews,
   storedReviews,
-  whileSending,
+  sendOnce,
 } from './reviewOutbox';
 import { adoptAccount } from './offlineCache';
 
@@ -125,11 +125,34 @@ describe('replayReviews', () => {
     await queueReview(review('live'));
     await queueReview(review('idle'));
     const send = vi.fn().mockResolvedValue(undefined);
-    await whileSending('live', async () => {
+    await sendOnce('live', async () => {
       await replayReviews('a', send);
     });
     expect(send.mock.calls.map(([item]) => item.requestId)).toEqual(['idle']);
     expect((await storedReviews('a')).map((item) => item.requestId)).toEqual(['live']);
+  });
+
+  it('does not send again what the other list has already confirmed', async () => {
+    await queueReview(review('both'));
+    const [stored] = await storedReviews('a');
+    const send = vi.fn().mockResolvedValue('answer');
+    // La reposición lo confirma y lo borra; la sesión, que lo tenía en su lista, recibe la misma respuesta.
+    await replayReviews('a', send);
+    expect(await sendOnce(stored.requestId, send)).toBe('answer');
+    // Y al revés: si sigue apuntado, la reposición lo borra sin enviarlo.
+    await queueReview(review('both'));
+    await replayReviews('a', send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await storedReviews('a')).toEqual([]);
+  });
+
+  it('joins a review that is already on its way', async () => {
+    let finish!: (value: string) => void;
+    const send = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+    const both = [sendOnce('joined', send), sendOnce('joined', send)];
+    finish('answer');
+    expect(await Promise.all(both)).toEqual(['answer', 'answer']);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('shares one replay when two start at the same time', async () => {

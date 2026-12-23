@@ -41,8 +41,13 @@ const NOTE_PAGES = /^\/api\/(?:decks\/[^/]+\/)?notes\/page$/;
 const NOTE_TAGS = /^\/api\/(?:decks\/[^/]+\/)?notes\/tags$/;
 const CARD_STATES = /^\/api\/decks\/[^/]+\/card-states$/;
 const STUDY_NOTES = /^\/api\/decks\/[^/]+\/study-notes$/;
-/** Tandas de repaso guardadas por la app; no es una ruta del servidor. */
-const SAVED_BATCHES = /^\/api\/decks\/[^/]+\/study\/saved-(?:batch|answers)$/;
+/**
+ * La tanda de repaso que guarda la app de un mazo; no es una ruta del servidor. Se tira al cambiar o borrar el
+ * mazo; al editar una tarjeta la corrige la propia app, sin dejar sin repaso a los demás mazos.
+ */
+const savedBatchOf = (deckPath: string) =>
+  new RegExp(`^${deckPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/study/saved-(?:batch|answers)$`);
+const ONE_DECK = /^\/api\/decks\/[^/]+$/;
 const OFFLINE_API_PATHS = [
   DECKS,
   STATS,
@@ -77,7 +82,10 @@ export function offlineCacheFor({
 /** Rutas guardadas que dejan de valer cuando se escribe en `pathname`; vacío si no afecta a ninguna. */
 export function outdatedByWrite(pathname: string): RegExp[] {
   if (REVIEW_WRITE.test(pathname)) return [STATS, ACTIVITY, NOTE_PAGES, CARD_STATES];
-  return CONTENT_WRITE.test(pathname) ? [...OFFLINE_API_PATHS, SAVED_BATCHES] : [];
+  if (!CONTENT_WRITE.test(pathname)) return [];
+  return ONE_DECK.test(pathname)
+    ? [...OFFLINE_API_PATHS, savedBatchOf(pathname)]
+    : OFFLINE_API_PATHS;
 }
 
 /** Mensaje al service worker: lo que aún esté en camino es de la sesión que se cierra y no se guarda. */

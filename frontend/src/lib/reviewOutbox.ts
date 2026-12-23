@@ -33,7 +33,10 @@ export const retryDelay = (failures: number) =>
 
 let lastSeq = 0;
 /** Repasos que se están enviando ahora mismo: la reposición no los envía una segunda vez. */
-const inFlight = new Set<string>();
+const inFlight = new Map<string, Promise<unknown>>();
+/** Lo que contestó el servidor a los últimos enviados: la sesión y la reposición recorren la misma lista. */
+const confirmed = new Map<string, unknown>();
+const MAX_CONFIRMED = 200;
 let replaying: Promise<ReplayResult> | null = null;
 
 function open(): Promise<IDBDatabase | null> {
@@ -153,11 +156,18 @@ export function classifyReviewError(error: unknown): ReviewFailure {
   return 'retry';
 }
 
-/** Marca un repaso como «enviándose» mientras dura `task`. */
-export async function whileSending<T>(requestId: string, task: () => Promise<T>): Promise<T> {
-  inFlight.add(requestId);
+/** Envía un repaso. Si ya se está enviando, o ya se confirmó, da esa misma respuesta sin repetirlo. */
+export async function sendOnce<T>(requestId: string, send: () => Promise<T>): Promise<T> {
+  if (confirmed.has(requestId)) return confirmed.get(requestId) as T;
+  const current = inFlight.get(requestId);
+  if (current) return current as Promise<T>;
+  const sending = send();
+  inFlight.set(requestId, sending);
   try {
-    return await task();
+    const result = await sending;
+    confirmed.set(requestId, result);
+    if (confirmed.size > MAX_CONFIRMED) confirmed.delete([...confirmed.keys()][0]);
+    return result;
   } finally {
     inFlight.delete(requestId);
   }
@@ -186,7 +196,7 @@ export function replayReviews(
     for (const review of await storedReviews(account)) {
       if (inFlight.has(review.requestId)) continue;
       try {
-        await whileSending(review.requestId, () => send(review));
+        await sendOnce(review.requestId, () => send(review));
         result.sent++;
       } catch (error) {
         const kind = classifyReviewError(error);

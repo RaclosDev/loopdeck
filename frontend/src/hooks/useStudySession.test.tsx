@@ -436,7 +436,8 @@ it('a late background block cannot reinsert a card after rating it', async () =>
   act(() => result.current.handleFlip());
   await act(() => result.current.handleRate(4));
   expect(result.current.isComplete).toBe(true);
-  expect(studyApi.getBatch).toHaveBeenCalledTimes(2);
+  // La tanda entera que canceló la respuesta, su repetición y la de la cola vacía.
+  expect(studyApi.getBatch).toHaveBeenCalledTimes(3);
 });
 
 it('does not complete from an empty preview that still reports pending cards', async () => {
