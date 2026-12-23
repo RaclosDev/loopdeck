@@ -68,6 +68,14 @@ public class DeckController {
         return ResponseEntity.ok(deck);
     }
 
+    /** {@code limit} nulo: sin límite. Va aparte de {@code PUT /{id}}, que las versiones abiertas mandan sin este dato. */
+    public record NewPerDayBody(Integer limit) {}
+
+    @PutMapping("/{id}/new-per-day")
+    public ResponseEntity<Deck> limitNewCards(Authentication auth, @PathVariable String id, @RequestBody NewPerDayBody body) {
+        return ResponseEntity.ok(deckService.limitNewCards(auth.getName(), id, body.limit()));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(Authentication auth, @PathVariable String id) {
         deckService.deleteDeck(auth.getName(), id);

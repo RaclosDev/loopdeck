@@ -2,6 +2,7 @@ import axios from 'axios';
 import { DEMO } from '../demo/mode';
 import { TOKEN_KEY, endLocalSession } from '../lib/session';
 import { SAVED_COPY_HEADER } from '../lib/offlineCache';
+import { loginPathFor } from '../lib/authRedirect';
 import { refreshAcrossTabs, refreshSettled } from '../lib/refreshLock';
 
 /** Tiempo máximo de una petición normal: sin él, una conexión colgada deja la pantalla esperando. */
@@ -116,7 +117,9 @@ api.interceptors.response.use(
         if (status === 401 || status === 403) {
           // Expulsión: token y caché sin conexión fuera antes de salir, como en «Cerrar sesión».
           await endLocalSession();
-          window.location.href = '/';
+          // Al acceso y no a la portada: al entrar se vuelve a esta pantalla.
+          const { pathname, search } = window.location;
+          window.location.href = loginPathFor(pathname + search);
         }
         return Promise.reject(err);
       } finally {

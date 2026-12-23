@@ -4,6 +4,7 @@ import AuthForm from '../../components/AuthForm';
 import { useAuth } from '../../context/AuthContext';
 import { usePasskeyAutoSignIn } from '../../hooks/usePasskeySignIn';
 import { PASSKEY_TRIED_STATE } from '../../lib/passkeyDevice';
+import { safeNext } from '../../lib/authRedirect';
 import AuthDialog from './AuthDialog';
 import CardWall from './CardWall';
 import PublicFooter from './PublicFooter';
@@ -31,6 +32,8 @@ export default function AuthLayout({
   const location = useLocation();
   const { login } = useAuth();
   // Si ya se pidió al tocar «Entrar» y la cerraron, no se vuelve a abrir sola.
+  // Se iba a una pantalla de la app: sin sesión, o porque ha caducado.
+  const returning = safeNext(new URLSearchParams(location.search).get('next')) !== '/';
   const passkeyTried = Boolean(
     (location.state as Record<string, unknown> | null)?.[PASSKEY_TRIED_STATE],
   );
@@ -45,7 +48,11 @@ export default function AuthLayout({
       <TitleTag id="auth-title" className="fam-access__title">
         Entra en LoopDeck
       </TitleTag>
-      <p className="fam-access__sub">Entra o crea tu cuenta con los mismos datos.</p>
+      <p className="fam-access__sub">
+        {returning
+          ? 'Entra para seguir donde estabas.'
+          : 'Entra o crea tu cuenta con los mismos datos.'}
+      </p>
       <AuthForm googleEnabled={googleEnabled} />
     </>
   );

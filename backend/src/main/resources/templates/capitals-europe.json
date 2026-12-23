@@ -14,15 +14,15 @@
     },
     {
       "front": "Alemania",
-      "back": "Berlin"
+      "back": "Berlín"
     },
     {
       "front": "Andorra",
-      "back": "Andorra la Vella"
+      "back": "Andorra la Vieja"
     },
     {
       "front": "Austria",
-      "back": "Vienna"
+      "back": "Viena"
     },
     {
       "front": "Bielorrusia",
@@ -34,15 +34,15 @@
     },
     {
       "front": "Bulgaria",
-      "back": "Sofia"
+      "back": "Sofía"
     },
     {
       "front": "Bélgica",
-      "back": "Brussels"
+      "back": "Bruselas"
     },
     {
       "front": "Chequia",
-      "back": "Prague"
+      "back": "Praga"
     },
     {
       "front": "Chipre",
@@ -50,7 +50,7 @@
     },
     {
       "front": "Ciudad del Vaticano",
-      "back": "Vatican City"
+      "back": "Ciudad del Vaticano"
     },
     {
       "front": "Croacia",
@@ -58,7 +58,7 @@
     },
     {
       "front": "Dinamarca",
-      "back": "Copenhagen"
+      "back": "Copenhague"
     },
     {
       "front": "Eslovaquia",
@@ -66,7 +66,7 @@
     },
     {
       "front": "Eslovenia",
-      "back": "Ljubljana"
+      "back": "Liubliana"
     },
     {
       "front": "España",
@@ -74,7 +74,7 @@
     },
     {
       "front": "Estonia",
-      "back": "Tallinn"
+      "back": "Tallin"
     },
     {
       "front": "Finlandia",
@@ -82,7 +82,7 @@
     },
     {
       "front": "Francia",
-      "back": "Paris"
+      "back": "París"
     },
     {
       "front": "Gibraltar",
@@ -90,11 +90,11 @@
     },
     {
       "front": "Grecia",
-      "back": "Athens"
+      "back": "Atenas"
     },
     {
       "front": "Guernsey",
-      "back": "St. Peter Port"
+      "back": "Saint Peter Port"
     },
     {
       "front": "Hungría",
@@ -102,7 +102,7 @@
     },
     {
       "front": "Irlanda",
-      "back": "Dublin"
+      "back": "Dublín"
     },
     {
       "front": "Isla de Man",
@@ -110,10 +110,10 @@
     },
     {
       "front": "Islandia",
-      "back": "Reykjavik"
+      "back": "Reikiavik"
     },
     {
-      "front": "Islas Faroe",
+      "front": "Islas Feroe",
       "back": "Tórshavn"
     },
     {
@@ -122,7 +122,7 @@
     },
     {
       "front": "Italia",
-      "back": "Rome"
+      "back": "Roma"
     },
     {
       "front": "Jersey",
@@ -142,23 +142,23 @@
     },
     {
       "front": "Lituania",
-      "back": "Vilnius"
+      "back": "Vilna"
     },
     {
       "front": "Luxemburgo",
-      "back": "Luxembourg"
+      "back": "Luxemburgo"
     },
     {
       "front": "Macedonia del Norte",
-      "back": "Skopje"
+      "back": "Skopie"
     },
     {
       "front": "Malta",
-      "back": "Valletta"
+      "back": "La Valeta"
     },
     {
       "front": "Moldavia",
-      "back": "Chișinău"
+      "back": "Chisináu"
     },
     {
       "front": "Montenegro",
@@ -166,7 +166,7 @@
     },
     {
       "front": "Mónaco",
-      "back": "Monaco"
+      "back": "Mónaco"
     },
     {
       "front": "Noruega",
@@ -174,47 +174,47 @@
     },
     {
       "front": "Países Bajos",
-      "back": "Amsterdam"
+      "back": "Ámsterdam"
     },
     {
       "front": "Polonia",
-      "back": "Warsaw"
+      "back": "Varsovia"
     },
     {
       "front": "Portugal",
-      "back": "Lisbon"
+      "back": "Lisboa"
     },
     {
       "front": "Reino Unido",
-      "back": "London"
+      "back": "Londres"
     },
     {
       "front": "Rumania",
-      "back": "Bucharest"
+      "back": "Bucarest"
     },
     {
       "front": "Rusia",
-      "back": "Moscow"
+      "back": "Moscú"
     },
     {
       "front": "San Marino",
-      "back": "City of San Marino"
+      "back": "San Marino"
     },
     {
       "front": "Serbia",
-      "back": "Belgrade"
+      "back": "Belgrado"
     },
     {
       "front": "Suecia",
-      "back": "Stockholm"
+      "back": "Estocolmo"
     },
     {
       "front": "Suiza",
-      "back": "Bern"
+      "back": "Berna"
     },
     {
       "front": "Ucrania",
-      "back": "Kyiv"
+      "back": "Kiev"
     }
   ]
 }

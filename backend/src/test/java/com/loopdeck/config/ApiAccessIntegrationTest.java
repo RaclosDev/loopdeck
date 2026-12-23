@@ -52,6 +52,7 @@ class ApiAccessIntegrationTest {
     /** Una petición válida para cada ruta que lleva un identificador. {@code REVIEW} es el último repaso de la tarjeta. */
     private static final Map<String, String> VALID_BODIES = new TreeMap<>(Map.ofEntries(
         Map.entry("PUT /api/decks/{id}", "{\"name\":\"Otro\"}"),
+        Map.entry("PUT /api/decks/{id}/new-per-day", "{\"limit\":10}"),
         Map.entry("DELETE /api/decks/{id}", ""),
         Map.entry("GET /api/decks/{id}/document", ""),
         Map.entry("GET /api/decks/{id}/document/info", ""),

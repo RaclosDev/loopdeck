@@ -1,7 +1,7 @@
 {
   "id": "flags-world",
   "name": "Banderas del Mundo",
-  "description": "Memoriza las banderas de todos los países usando emojis nativos.",
+  "description": "Memoriza las banderas de todos los países.",
   "category": "Cultura",
   "cards": [
     {
@@ -110,7 +110,7 @@
     },
     {
       "front": "🇧🇼",
-      "back": "Botswana"
+      "back": "Botsuana"
     },
     {
       "front": "🇧🇷",
@@ -234,7 +234,7 @@
     },
     {
       "front": "🇩🇯",
-      "back": "Djibouti"
+      "back": "Yibuti"
     },
     {
       "front": "🇩🇲",
@@ -330,7 +330,7 @@
     },
     {
       "front": "🇬🇩",
-      "back": "Grenada"
+      "back": "Granada"
     },
     {
       "front": "🇬🇱",
@@ -402,7 +402,7 @@
     },
     {
       "front": "🇮🇷",
-      "back": "Iran"
+      "back": "Irán"
     },
     {
       "front": "🇮🇪",
@@ -438,7 +438,7 @@
     },
     {
       "front": "🇫🇴",
-      "back": "Islas Faroe"
+      "back": "Islas Feroe"
     },
     {
       "front": "🇫🇰",
@@ -534,7 +534,7 @@
     },
     {
       "front": "🇱🇸",
-      "back": "Lesotho"
+      "back": "Lesoto"
     },
     {
       "front": "🇱🇻",
@@ -578,7 +578,7 @@
     },
     {
       "front": "🇲🇼",
-      "back": "Malawi"
+      "back": "Malaui"
     },
     {
       "front": "🇲🇻",
@@ -586,7 +586,7 @@
     },
     {
       "front": "🇲🇱",
-      "back": "Mali"
+      "back": "Malí"
     },
     {
       "front": "🇲🇹",
@@ -698,7 +698,7 @@
     },
     {
       "front": "🇵🇼",
-      "back": "Palau"
+      "back": "Palaos"
     },
     {
       "front": "🇵🇸",

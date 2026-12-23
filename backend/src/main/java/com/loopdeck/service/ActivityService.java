@@ -1,5 +1,6 @@
 package com.loopdeck.service;
 
+import com.loopdeck.repository.CardRepository;
 import com.loopdeck.repository.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class ActivityService {
     private static final int ACCURACY_DAYS = 30;
 
     private final ReviewRepository reviews;
+    private final CardRepository cards;
     private final StudyCalendars calendars;
 
     public record Day(LocalDate date, long reviews) {}
@@ -27,8 +29,9 @@ public class ActivityService {
      * @param streak   días seguidos repasando, hasta hoy o, si hoy aún no se ha empezado, hasta ayer
      * @param accuracy porcentaje de respuestas que no fueron «Olvidada» en 30 días; {@code null} si no hay ninguna
      * @param days     los últimos siete días, el más antiguo primero y también los que no tienen repasos
+     * @param failed   si alguna tarjeta se ha fallado al repasarla
      */
-    public record Activity(int streak, Integer accuracy, List<Day> days) {}
+    public record Activity(int streak, Integer accuracy, List<Day> days, boolean failed) {}
 
     @Transactional(readOnly = true)
     public Activity of(String userId, Instant now) {
@@ -55,6 +58,7 @@ public class ActivityService {
                 .mapToObj(i -> today.minusDays(CHART_DAYS - 1L - i))
                 .map(date -> new Day(date, perDay.getOrDefault(date, 0L)))
                 .toList();
-        return new Activity(streak, answered == 0 ? null : Math.round(100f * remembered / answered), days);
+        return new Activity(streak, answered == 0 ? null : Math.round(100f * remembered / answered), days,
+                cards.anyFailed(userId));
     }
 }
