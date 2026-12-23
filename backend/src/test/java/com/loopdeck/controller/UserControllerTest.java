@@ -76,8 +76,10 @@ class UserControllerTest {
 
     @Test
     void theTimeZoneIsSavedOnTheTokensAccount() throws Exception {
+        when(accountService.setTimeZone("u1", "America/Mexico_City")).thenReturn(true);
         mockMvc.perform(put("/api/users/me/time-zone").principal(user()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"timeZone\":\"America/Mexico_City\"}")).andExpect(status().isNoContent());
+                .content("{\"timeZone\":\"America/Mexico_City\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.changed").value(true));
         verify(accountService).setTimeZone("u1", "America/Mexico_City");
 
         for (String body : new String[]{"{}", "{\"timeZone\":\" \"}", "{\"timeZone\":\"" + "x".repeat(65) + "\"}"}) {

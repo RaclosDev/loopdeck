@@ -75,10 +75,12 @@ public class UserController {
     }
 
     /** Zona horaria del dispositivo (nombre IANA, como {@code America/Mexico_City}): el día de estudio empieza a sus 4:00. */
+    /** {@code changed}: la cuenta tenía otra zona, así que los recuentos ya pedidos pueden ser de otro día. */
+    public record TimeZoneResult(boolean changed) {}
+
     @PutMapping("/me/time-zone")
-    public ResponseEntity<Void> setTimeZone(Authentication auth, @Valid @RequestBody TimeZoneBody body) {
-        accountService.setTimeZone(auth.getName(), body.timeZone());
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<TimeZoneResult> setTimeZone(Authentication auth, @Valid @RequestBody TimeZoneBody body) {
+        return ResponseEntity.ok(new TimeZoneResult(accountService.setTimeZone(auth.getName(), body.timeZone())));
     }
 
     public record ChangePasswordBody(

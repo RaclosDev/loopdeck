@@ -27,6 +27,12 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(message, HttpStatus.BAD_REQUEST);
     }
 
+    /** Lo mismo para las reglas puestas en el propio parámetro, como el tamaño de una lista. */
+    @ExceptionHandler(org.springframework.web.method.annotation.HandlerMethodValidationException.class)
+    public ResponseEntity<?> handleParameterValidation(org.springframework.web.method.annotation.HandlerMethodValidationException ex) {
+        return buildErrorResponse("Revisa los campos de la solicitud", HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<?> handleSecurityException(SecurityException ex) {
         log.warn("Security exception: {}", ex.getMessage());

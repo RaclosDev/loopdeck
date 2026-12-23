@@ -110,10 +110,10 @@ public class SecurityConfig {
             .csrf(csrf -> csrf
                 .csrfTokenRepository(org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
                 // Las métricas y los errores del navegador se envían con sendBeacon, que no puede añadir la cabecera CSRF.
-                .ignoringRequestMatchers("/api/version", "/api/vitals", "/api/client-errors")
+                .ignoringRequestMatchers("/api/version", "/api/vitals", "/api/vitals/batch", "/api/client-errors")
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/version", "/api/vitals", "/api/client-errors").permitAll()
+                .requestMatchers("/api/version", "/api/vitals", "/api/vitals/batch", "/api/client-errors").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()
             )

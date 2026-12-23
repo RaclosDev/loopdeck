@@ -72,6 +72,12 @@ public record NoteContent(String type, String fieldsJson, String tags, List<Inte
         return indices;
     }
 
+    /** Los mismos campos con los mismos textos; la base de datos cambia el orden y los espacios. */
+    static boolean sameFields(String one, String other) {
+        try { return JSON.readTree(one).equals(JSON.readTree(other)); }
+        catch (JacksonException ex) { return false; }
+    }
+
     private static String required(JsonNode fields, String key) {
         JsonNode value = fields.get(key);
         if (value == null || !value.isTextual() || value.asText().isBlank()) throw invalid("Falta contenido en " + key);

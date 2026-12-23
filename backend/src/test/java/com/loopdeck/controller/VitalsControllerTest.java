@@ -67,4 +67,22 @@ class VitalsControllerTest {
         send("198.51.100.23", VALID).andExpect(status().isNoContent());
     }
 
+    private ResultActions sendAll(String ip, String body) throws Exception {
+        return mvc.perform(post("/api/vitals/batch").contentType(MediaType.APPLICATION_JSON)
+            .header("X-Forwarded-For", ip).content(body));
+    }
+
+    @Test
+    void acceptsAWholeVisitAtOnceWithTheSameRules() throws Exception {
+        sendAll("198.51.100.30", "[" + VALID + "," + VALID.replace("LCP", "CLS") + "]").andExpect(status().isNoContent());
+        org.mockito.Mockito.verify(metrics).record("LCP", 1834.5, "/hub/:id", "mobile");
+        org.mockito.Mockito.verify(metrics).record("CLS", 1834.5, "/hub/:id", "mobile");
+        org.mockito.Mockito.clearInvocations(metrics);
+
+        sendAll("198.51.100.30", "[" + VALID + "," + VALID.replace("LCP", "LCP\\nfalso=1") + "]").andExpect(status().isBadRequest());
+        sendAll("198.51.100.30", "[]").andExpect(status().isBadRequest());
+        sendAll("198.51.100.30", "[null]").andExpect(status().isBadRequest());
+        sendAll("198.51.100.30", "[" + (VALID + ",").repeat(20) + VALID + "]").andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(metrics);
+    }
 }

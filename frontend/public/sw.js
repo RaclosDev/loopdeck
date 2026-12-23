@@ -10,9 +10,12 @@ import { ExpirationPlugin } from 'workbox-expiration';
 import {
   API_CACHE_NAME,
   FORGET_API,
+  SAVED_COPY_HEADER,
+  SAVED_MAX_AGE_MS,
   STUDY_CACHE_NAME,
   offlineCacheFor,
   outdatedByWrite,
+  stillUseful,
 } from '../src/lib/offlineCache';
 
 /** Fragmentos de versiones anteriores, para las pestañas que siguen abiertas en ellas. */
@@ -48,6 +51,20 @@ const onlyIfNothingWasWritten = {
   cacheWillUpdate: async ({ response, state }) => (state.writes === writes ? response : null),
 };
 
+/**
+ * La app distingue lo guardado de lo recién llegado para no darlo por actual (ver src/lib/savedDecks.ts). Lo que
+ * ya no vale no se sirve: sin copia, se sigue esperando a la red.
+ */
+const sayItIsSaved = {
+  cachedResponseWillBeUsed: async ({ request, cachedResponse }) => {
+    if (!cachedResponse || !stillUseful(new URL(request.url).pathname, cachedResponse)) return null;
+    const { body, status, statusText } = cachedResponse;
+    const headers = new Headers(cachedResponse.headers);
+    headers.set(SAVED_COPY_HEADER, '1');
+    return new Response(body, { status, statusText, headers });
+  },
+};
+
 // API caching - Network First, solo para la lista blanca de offlineCache.ts (mazos y notas). La
 // sesión (/api/auth), la exportación, los documentos, las passkeys, la IA y la cola de estudio
 // nunca se guardan. La app borra esta caché al cerrar sesión, al ser expulsada o al cambiar de cuenta.
@@ -70,8 +87,9 @@ for (const [cacheName, maxEntries] of [
         }),
         new ExpirationPlugin({
           maxEntries,
-          maxAgeSeconds: 24 * 60 * 60, // 24 hours
+          maxAgeSeconds: SAVED_MAX_AGE_MS / 1000,
         }),
+        sayItIsSaved, // Después de mirar la caducidad.
       ],
     }),
   );

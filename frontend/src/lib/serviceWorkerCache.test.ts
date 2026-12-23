@@ -4,6 +4,10 @@ type Handler = (context: { request: Request; url: URL }) => Promise<Response>;
 type Plugin = {
   handlerWillStart: (p: { state: object }) => Promise<void>;
   cacheWillUpdate: (p: { response: Response; state: object }) => Promise<Response | null>;
+  cachedResponseWillBeUsed?: (p: {
+    request: Request;
+    cachedResponse?: Response;
+  }) => Promise<Response | null>;
 };
 type Entry = {
   matcher: (context: object) => boolean;
@@ -207,6 +211,24 @@ describe('nothing old is taken as good after writing', () => {
     const seconds = route('/api/decks')!.handler.networkTimeoutSeconds;
     expect(seconds).toBeGreaterThan(0);
     expect(seconds).toBeLessThanOrEqual(10);
+  });
+
+  it('marks what it serves from the copy, and does not serve counts of another day', async () => {
+    const serve = (path: string, age: number) =>
+      route(path)!.handler.plugins!.find((p) => p.cachedResponseWillBeUsed)!
+        .cachedResponseWillBeUsed!({
+        request: new Request(new URL(path, ORIGIN)),
+        cachedResponse: new Response('[1]', {
+          headers: { date: new Date(Date.now() - age * 3_600_000).toUTCString() },
+        }),
+      });
+    const served = await serve('/api/decks/stats', 0);
+    expect(served!.headers.get('x-loopdeck-saved-copy')).toBe('1');
+    expect(await served!.json()).toEqual([1]);
+    expect(await serve('/api/decks/stats', 24)).toBeNull();
+    expect(await serve('/api/decks/activity', 24)).toBeNull();
+    expect(await serve('/api/decks', 24)).not.toBeNull();
+    expect(await serve('/api/decks', 8 * 24)).toBeNull();
   });
 
   it('stays out of other writes: session, AI and documents', () => {

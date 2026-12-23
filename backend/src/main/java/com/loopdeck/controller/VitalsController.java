@@ -7,6 +7,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * Velocidad de carga medida en los dispositivos de quien usa la app (Core Web Vitals). Cada medida
@@ -26,6 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class VitalsController {
 
     private static final Logger log = LoggerFactory.getLogger(VitalsController.class);
+
+    /** Una visita larga puede medir varias pantallas; de sobra. */
+    private static final int MAX_BATCH = 20;
 
     private final VitalMetrics metrics;
 
@@ -44,13 +50,25 @@ public class VitalsController {
         boolean installed
     ) {}
 
+    /** Lo medido en una visita, de una vez: cinco peticiones sueltas competían con las de la propia app. */
+    @PostMapping("/batch")
+    public ResponseEntity<Void> recordAll(@RequestBody @Size(min = 1, max = MAX_BATCH) List<@NotNull @Valid VitalBody> bodies) {
+        bodies.forEach(this::save);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Una sola medida: las versiones anteriores de la app las mandan así. */
     @PostMapping
     public ResponseEntity<Void> record(@Valid @RequestBody VitalBody body) {
+        save(body);
+        return ResponseEntity.noContent().build();
+    }
+
+    private void save(VitalBody body) {
         log.info("web_vital name={} value={} rating={} route={} device={} connection={} installed={}",
             body.name(), Math.round(body.value() * 1000) / 1000.0, body.rating(), body.route(),
             body.device(), body.connection(), body.installed());
         // Solo pantallas conocidas: si no, cualquiera podría llenar la tabla de rutas inventadas.
         metrics.record(body.name(), body.value(), SpaRoutes.screenOf(body.route()).orElse(SpaRoutes.OTHER), body.device());
-        return ResponseEntity.noContent().build();
     }
 }

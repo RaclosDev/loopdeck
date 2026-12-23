@@ -168,4 +168,22 @@ class AiServiceTest {
         assertThat(withLite.getDefinition("saltamontes")).isEqualTo("Insecto saltador de patas traseras largas.");
         liteServer.verify();
     }
+
+    @Test
+    void theTutorSendsWhatWasAlreadySaidInOrder() {
+        server.expect(requestTo(URL))
+            .andExpect(jsonPath("$.contents.length()").value(4))
+            .andExpect(jsonPath("$.contents[0].role").value("user"))
+            .andExpect(jsonPath("$.contents[0].parts[0].text").value(org.hamcrest.Matchers.containsString("Capitales")))
+            .andExpect(jsonPath("$.contents[1].role").value("user"))
+            .andExpect(jsonPath("$.contents[2].role").value("model"))
+            .andExpect(jsonPath("$.contents[2].parts[0].text").value("¿Capital de Francia?"))
+            .andExpect(jsonPath("$.contents[3].parts[0].text").value(org.hamcrest.Matchers.containsString("París")))
+            .andRespond(withSuccess(reply("Correcto."), MediaType.APPLICATION_JSON));
+
+        assertThat(service.getChatResponse("París", "Capitales", List.of(
+            new AiService.ChatTurn(false, "Hazme una pregunta"), new AiService.ChatTurn(true, "¿Capital de Francia?"))))
+            .isEqualTo("Correcto.");
+        server.verify();
+    }
 }
