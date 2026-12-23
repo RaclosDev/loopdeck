@@ -10,19 +10,19 @@
     },
     {
       "front": "Argelia",
-      "back": "Algiers"
+      "back": "Argel"
     },
     {
       "front": "Benín",
-      "back": "Porto-Novo"
+      "back": "Porto Novo"
     },
     {
-      "front": "Botswana",
+      "front": "Botsuana",
       "back": "Gaborone"
     },
     {
       "front": "Burkina Faso",
-      "back": "Ouagadougou"
+      "back": "Uagadugú"
     },
     {
       "front": "Burundi",
@@ -34,11 +34,11 @@
     },
     {
       "front": "Camerún",
-      "back": "Yaoundé"
+      "back": "Yaundé"
     },
     {
       "front": "Chad",
-      "back": "N'Djamena"
+      "back": "Yamena"
     },
     {
       "front": "Comoras",
@@ -50,19 +50,19 @@
     },
     {
       "front": "Congo (Rep. Dem.)",
-      "back": "Kinshasa"
+      "back": "Kinsasa"
     },
     {
       "front": "Costa de Marfil",
-      "back": "Yamoussoukro"
+      "back": "Yamusukro"
     },
     {
-      "front": "Djibouti",
-      "back": "Djibouti"
+      "front": "Yibuti",
+      "back": "Yibuti"
     },
     {
       "front": "Egipto",
-      "back": "Cairo"
+      "back": "El Cairo"
     },
     {
       "front": "Eritrea",
@@ -70,11 +70,11 @@
     },
     {
       "front": "Esuatini",
-      "back": "Lobamba"
+      "back": "Mbabane"
     },
     {
       "front": "Etiopía",
-      "back": "Addis Ababa"
+      "back": "Adís Abeba"
     },
     {
       "front": "Gabón",
@@ -86,11 +86,11 @@
     },
     {
       "front": "Ghana",
-      "back": "Accra"
+      "back": "Acra"
     },
     {
       "front": "Guinea",
-      "back": "Conakry"
+      "back": "Conakri"
     },
     {
       "front": "Guinea Ecuatorial",
@@ -98,14 +98,14 @@
     },
     {
       "front": "Guinea-Bisáu",
-      "back": "Bissau"
+      "back": "Bisáu"
     },
     {
       "front": "Kenia",
       "back": "Nairobi"
     },
     {
-      "front": "Lesotho",
+      "front": "Lesoto",
       "back": "Maseru"
     },
     {
@@ -114,18 +114,18 @@
     },
     {
       "front": "Libia",
-      "back": "Tripoli"
+      "back": "Trípoli"
     },
     {
       "front": "Madagascar",
       "back": "Antananarivo"
     },
     {
-      "front": "Malawi",
-      "back": "Lilongwe"
+      "front": "Malaui",
+      "back": "Lilongüe"
     },
     {
-      "front": "Mali",
+      "front": "Malí",
       "back": "Bamako"
     },
     {
@@ -138,7 +138,7 @@
     },
     {
       "front": "Mauritania",
-      "back": "Nouakchott"
+      "back": "Nuakchot"
     },
     {
       "front": "Mayotte",
@@ -154,7 +154,7 @@
     },
     {
       "front": "Nigeria",
-      "back": "Abuja"
+      "back": "Abuya"
     },
     {
       "front": "Níger",
@@ -182,7 +182,7 @@
     },
     {
       "front": "Santo Tomé y Príncipe",
-      "back": "São Tomé"
+      "back": "Santo Tomé"
     },
     {
       "front": "Senegal",
@@ -198,7 +198,7 @@
     },
     {
       "front": "Somalia",
-      "back": "Mogadishu"
+      "back": "Mogadiscio"
     },
     {
       "front": "Sudáfrica",
@@ -206,11 +206,11 @@
     },
     {
       "front": "Sudán",
-      "back": "Khartoum"
+      "back": "Jartum"
     },
     {
       "front": "Sudán del Sur",
-      "back": "Juba"
+      "back": "Yuba"
     },
     {
       "front": "Tanzania",
@@ -218,7 +218,7 @@
     },
     {
       "front": "Territorio Británico del Océano Índico",
-      "back": "Diego Garcia"
+      "back": "Diego García"
     },
     {
       "front": "Togo",
@@ -226,7 +226,7 @@
     },
     {
       "front": "Túnez",
-      "back": "Tunis"
+      "back": "Túnez"
     },
     {
       "front": "Uganda",

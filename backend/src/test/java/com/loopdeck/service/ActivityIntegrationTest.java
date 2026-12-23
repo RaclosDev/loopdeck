@@ -18,7 +18,9 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -87,6 +89,16 @@ class ActivityIntegrationTest {
         var result = activity.of(owner, NOW);
         assertEquals(67, result.accuracy());
         assertEquals(3, result.days().get(5).reviews());
+    }
+
+    @Test void saysWhetherAnyCardOfTheAccountHasBeenFailed() {
+        String mine = card(owner);
+        jdbc.update("UPDATE cards SET lapses = 2 WHERE id = ?", card(other));
+        assertFalse(activity.of(owner, NOW).failed());
+        jdbc.update("UPDATE cards SET lapses = 1 WHERE id = ?", mine);
+        assertTrue(activity.of(owner, NOW).failed());
+        jdbc.update("UPDATE cards SET suspended = true WHERE id = ?", mine);
+        assertFalse(activity.of(owner, NOW).failed(), "la de un hueco quitado no cuenta");
     }
 
     @Test void daysFollowTheTimeZoneOfTheAccount() {

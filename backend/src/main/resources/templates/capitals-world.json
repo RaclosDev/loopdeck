@@ -18,11 +18,11 @@
     },
     {
       "front": "Alemania",
-      "back": "Berlin"
+      "back": "Berlín"
     },
     {
       "front": "Andorra",
-      "back": "Andorra la Vella"
+      "back": "Andorra la Vieja"
     },
     {
       "front": "Angola",
@@ -38,11 +38,11 @@
     },
     {
       "front": "Arabia Saudí",
-      "back": "Riyadh"
+      "back": "Riad"
     },
     {
       "front": "Argelia",
-      "back": "Algiers"
+      "back": "Argel"
     },
     {
       "front": "Argentina",
@@ -50,7 +50,7 @@
     },
     {
       "front": "Armenia",
-      "back": "Yerevan"
+      "back": "Ereván"
     },
     {
       "front": "Aruba",
@@ -62,11 +62,11 @@
     },
     {
       "front": "Austria",
-      "back": "Vienna"
+      "back": "Viena"
     },
     {
       "front": "Azerbaiyán",
-      "back": "Baku"
+      "back": "Bakú"
     },
     {
       "front": "Bahamas",
@@ -78,7 +78,7 @@
     },
     {
       "front": "Bangladesh",
-      "back": "Dhaka"
+      "back": "Daca"
     },
     {
       "front": "Barbados",
@@ -86,11 +86,11 @@
     },
     {
       "front": "Belice",
-      "back": "Belmopan"
+      "back": "Belmopán"
     },
     {
       "front": "Benín",
-      "back": "Porto-Novo"
+      "back": "Porto Novo"
     },
     {
       "front": "Bermudas",
@@ -109,7 +109,7 @@
       "back": "Sarajevo"
     },
     {
-      "front": "Botswana",
+      "front": "Botsuana",
       "back": "Gaborone"
     },
     {
@@ -122,11 +122,11 @@
     },
     {
       "front": "Bulgaria",
-      "back": "Sofia"
+      "back": "Sofía"
     },
     {
       "front": "Burkina Faso",
-      "back": "Ouagadougou"
+      "back": "Uagadugú"
     },
     {
       "front": "Burundi",
@@ -134,11 +134,11 @@
     },
     {
       "front": "Bután",
-      "back": "Thimphu"
+      "back": "Timbu"
     },
     {
       "front": "Bélgica",
-      "back": "Brussels"
+      "back": "Bruselas"
     },
     {
       "front": "Cabo Verde",
@@ -146,11 +146,11 @@
     },
     {
       "front": "Camboya",
-      "back": "Phnom Penh"
+      "back": "Nom Pen"
     },
     {
       "front": "Camerún",
-      "back": "Yaoundé"
+      "back": "Yaundé"
     },
     {
       "front": "Canadá",
@@ -162,11 +162,11 @@
     },
     {
       "front": "Chad",
-      "back": "N'Djamena"
+      "back": "Yamena"
     },
     {
       "front": "Chequia",
-      "back": "Prague"
+      "back": "Praga"
     },
     {
       "front": "Chile",
@@ -174,7 +174,7 @@
     },
     {
       "front": "China",
-      "back": "Beijing"
+      "back": "Pekín"
     },
     {
       "front": "Chipre",
@@ -182,7 +182,7 @@
     },
     {
       "front": "Ciudad del Vaticano",
-      "back": "Vatican City"
+      "back": "Ciudad del Vaticano"
     },
     {
       "front": "Colombia",
@@ -198,15 +198,15 @@
     },
     {
       "front": "Congo (Rep. Dem.)",
-      "back": "Kinshasa"
+      "back": "Kinsasa"
     },
     {
       "front": "Corea del Norte",
-      "back": "Pyongyang"
+      "back": "Pionyang"
     },
     {
       "front": "Corea del Sur",
-      "back": "Seoul"
+      "back": "Seúl"
     },
     {
       "front": "Costa Rica",
@@ -214,7 +214,7 @@
     },
     {
       "front": "Costa de Marfil",
-      "back": "Yamoussoukro"
+      "back": "Yamusukro"
     },
     {
       "front": "Croacia",
@@ -222,7 +222,7 @@
     },
     {
       "front": "Cuba",
-      "back": "Havana"
+      "back": "La Habana"
     },
     {
       "front": "Curazao",
@@ -230,11 +230,11 @@
     },
     {
       "front": "Dinamarca",
-      "back": "Copenhagen"
+      "back": "Copenhague"
     },
     {
-      "front": "Djibouti",
-      "back": "Djibouti"
+      "front": "Yibuti",
+      "back": "Yibuti"
     },
     {
       "front": "Dominica",
@@ -246,7 +246,7 @@
     },
     {
       "front": "Egipto",
-      "back": "Cairo"
+      "back": "El Cairo"
     },
     {
       "front": "El Salvador",
@@ -254,7 +254,7 @@
     },
     {
       "front": "Emiratos Árabes Unidos",
-      "back": "Abu Dhabi"
+      "back": "Abu Dabi"
     },
     {
       "front": "Eritrea",
@@ -266,7 +266,7 @@
     },
     {
       "front": "Eslovenia",
-      "back": "Ljubljana"
+      "back": "Liubliana"
     },
     {
       "front": "España",
@@ -278,15 +278,15 @@
     },
     {
       "front": "Estonia",
-      "back": "Tallinn"
+      "back": "Tallin"
     },
     {
       "front": "Esuatini",
-      "back": "Lobamba"
+      "back": "Mbabane"
     },
     {
       "front": "Etiopía",
-      "back": "Addis Ababa"
+      "back": "Adís Abeba"
     },
     {
       "front": "Filipinas",
@@ -302,7 +302,7 @@
     },
     {
       "front": "Francia",
-      "back": "Paris"
+      "back": "París"
     },
     {
       "front": "Gabón",
@@ -314,11 +314,11 @@
     },
     {
       "front": "Georgia",
-      "back": "Tbilisi"
+      "back": "Tiflis"
     },
     {
       "front": "Ghana",
-      "back": "Accra"
+      "back": "Acra"
     },
     {
       "front": "Gibraltar",
@@ -326,11 +326,11 @@
     },
     {
       "front": "Grecia",
-      "back": "Athens"
+      "back": "Atenas"
     },
     {
-      "front": "Grenada",
-      "back": "St. George's"
+      "front": "Granada",
+      "back": "Saint George's"
     },
     {
       "front": "Groenlandia",
@@ -346,19 +346,19 @@
     },
     {
       "front": "Guatemala",
-      "back": "Guatemala City"
+      "back": "Ciudad de Guatemala"
     },
     {
       "front": "Guayana Francesa",
-      "back": "Cayenne"
+      "back": "Cayena"
     },
     {
       "front": "Guernsey",
-      "back": "St. Peter Port"
+      "back": "Saint Peter Port"
     },
     {
       "front": "Guinea",
-      "back": "Conakry"
+      "back": "Conakri"
     },
     {
       "front": "Guinea Ecuatorial",
@@ -366,7 +366,7 @@
     },
     {
       "front": "Guinea-Bisáu",
-      "back": "Bissau"
+      "back": "Bisáu"
     },
     {
       "front": "Guyana",
@@ -374,7 +374,7 @@
     },
     {
       "front": "Haití",
-      "back": "Port-au-Prince"
+      "back": "Puerto Príncipe"
     },
     {
       "front": "Honduras",
@@ -382,7 +382,7 @@
     },
     {
       "front": "Hong Kong",
-      "back": "City of Victoria"
+      "back": "Ciudad de Victoria"
     },
     {
       "front": "Hungría",
@@ -390,23 +390,23 @@
     },
     {
       "front": "India",
-      "back": "New Delhi"
+      "back": "Nueva Delhi"
     },
     {
       "front": "Indonesia",
-      "back": "Jakarta"
+      "back": "Yakarta"
     },
     {
       "front": "Irak",
-      "back": "Baghdad"
+      "back": "Bagdad"
     },
     {
-      "front": "Iran",
-      "back": "Tehran"
+      "front": "Irán",
+      "back": "Teherán"
     },
     {
       "front": "Irlanda",
-      "back": "Dublin"
+      "back": "Dublín"
     },
     {
       "front": "Isla de Man",
@@ -422,7 +422,7 @@
     },
     {
       "front": "Islandia",
-      "back": "Reykjavik"
+      "back": "Reikiavik"
     },
     {
       "front": "Islas Caimán",
@@ -437,7 +437,7 @@
       "back": "Avarua"
     },
     {
-      "front": "Islas Faroe",
+      "front": "Islas Feroe",
       "back": "Tórshavn"
     },
     {
@@ -446,7 +446,7 @@
     },
     {
       "front": "Islas Marianas del Norte",
-      "back": "Saipan"
+      "back": "Saipán"
     },
     {
       "front": "Islas Marshall",
@@ -482,11 +482,11 @@
     },
     {
       "front": "Israel",
-      "back": "Jerusalem"
+      "back": "Jerusalén"
     },
     {
       "front": "Italia",
-      "back": "Rome"
+      "back": "Roma"
     },
     {
       "front": "Jamaica",
@@ -494,7 +494,7 @@
     },
     {
       "front": "Japón",
-      "back": "Tokyo"
+      "back": "Tokio"
     },
     {
       "front": "Jersey",
@@ -502,11 +502,11 @@
     },
     {
       "front": "Jordania",
-      "back": "Amman"
+      "back": "Amán"
     },
     {
       "front": "Kazajistán",
-      "back": "Astana"
+      "back": "Astaná"
     },
     {
       "front": "Kenia",
@@ -514,11 +514,11 @@
     },
     {
       "front": "Kirguizistán",
-      "back": "Bishkek"
+      "back": "Biskek"
     },
     {
       "front": "Kiribati",
-      "back": "South Tarawa"
+      "back": "Tarawa Sur"
     },
     {
       "front": "Kosovo",
@@ -526,14 +526,14 @@
     },
     {
       "front": "Kuwait",
-      "back": "Kuwait City"
+      "back": "Ciudad de Kuwait"
     },
     {
       "front": "Laos",
-      "back": "Vientiane"
+      "back": "Vientián"
     },
     {
-      "front": "Lesotho",
+      "front": "Lesoto",
       "back": "Maseru"
     },
     {
@@ -546,7 +546,7 @@
     },
     {
       "front": "Libia",
-      "back": "Tripoli"
+      "back": "Trípoli"
     },
     {
       "front": "Liechtenstein",
@@ -554,11 +554,11 @@
     },
     {
       "front": "Lituania",
-      "back": "Vilnius"
+      "back": "Vilna"
     },
     {
       "front": "Luxemburgo",
-      "back": "Luxembourg"
+      "back": "Luxemburgo"
     },
     {
       "front": "Líbano",
@@ -566,7 +566,7 @@
     },
     {
       "front": "Macedonia del Norte",
-      "back": "Skopje"
+      "back": "Skopie"
     },
     {
       "front": "Madagascar",
@@ -577,20 +577,20 @@
       "back": "Kuala Lumpur"
     },
     {
-      "front": "Malawi",
-      "back": "Lilongwe"
+      "front": "Malaui",
+      "back": "Lilongüe"
     },
     {
       "front": "Maldivas",
       "back": "Malé"
     },
     {
-      "front": "Mali",
+      "front": "Malí",
       "back": "Bamako"
     },
     {
       "front": "Malta",
-      "back": "Valletta"
+      "back": "La Valeta"
     },
     {
       "front": "Marruecos",
@@ -606,7 +606,7 @@
     },
     {
       "front": "Mauritania",
-      "back": "Nouakchott"
+      "back": "Nuakchot"
     },
     {
       "front": "Mayotte",
@@ -618,11 +618,11 @@
     },
     {
       "front": "Moldavia",
-      "back": "Chișinău"
+      "back": "Chisináu"
     },
     {
       "front": "Mongolia",
-      "back": "Ulan Bator"
+      "back": "Ulán Bator"
     },
     {
       "front": "Montenegro",
@@ -638,15 +638,15 @@
     },
     {
       "front": "Myanmar",
-      "back": "Naypyidaw"
+      "back": "Naipyidó"
     },
     {
       "front": "México",
-      "back": "Mexico City"
+      "back": "Ciudad de México"
     },
     {
       "front": "Mónaco",
-      "back": "Monaco"
+      "back": "Mónaco"
     },
     {
       "front": "Namibia",
@@ -658,7 +658,7 @@
     },
     {
       "front": "Nepal",
-      "back": "Kathmandu"
+      "back": "Katmandú"
     },
     {
       "front": "Nicaragua",
@@ -666,7 +666,7 @@
     },
     {
       "front": "Nigeria",
-      "back": "Abuja"
+      "back": "Abuya"
     },
     {
       "front": "Niue",
@@ -678,7 +678,7 @@
     },
     {
       "front": "Nueva Caledonia",
-      "back": "Nouméa"
+      "back": "Numea"
     },
     {
       "front": "Nueva Zelanda",
@@ -690,27 +690,27 @@
     },
     {
       "front": "Omán",
-      "back": "Muscat"
+      "back": "Mascate"
     },
     {
       "front": "Pakistán",
       "back": "Islamabad"
     },
     {
-      "front": "Palau",
+      "front": "Palaos",
       "back": "Ngerulmud"
     },
     {
       "front": "Palestina",
-      "back": "Ramallah"
+      "back": "Ramala"
     },
     {
       "front": "Panamá",
-      "back": "Panama City"
+      "back": "Ciudad de Panamá"
     },
     {
       "front": "Papúa Nueva Guinea",
-      "back": "Port Moresby"
+      "back": "Puerto Moresby"
     },
     {
       "front": "Paraguay",
@@ -718,7 +718,7 @@
     },
     {
       "front": "Países Bajos",
-      "back": "Amsterdam"
+      "back": "Ámsterdam"
     },
     {
       "front": "Perú",
@@ -726,15 +726,15 @@
     },
     {
       "front": "Polinesia Francesa",
-      "back": "Papeetē"
+      "back": "Papeete"
     },
     {
       "front": "Polonia",
-      "back": "Warsaw"
+      "back": "Varsovia"
     },
     {
       "front": "Portugal",
-      "back": "Lisbon"
+      "back": "Lisboa"
     },
     {
       "front": "Puerto Rico",
@@ -742,7 +742,7 @@
     },
     {
       "front": "Reino Unido",
-      "back": "London"
+      "back": "Londres"
     },
     {
       "front": "República Centroafricana",
@@ -762,11 +762,11 @@
     },
     {
       "front": "Rumania",
-      "back": "Bucharest"
+      "back": "Bucarest"
     },
     {
       "front": "Rusia",
-      "back": "Moscow"
+      "back": "Moscú"
     },
     {
       "front": "Sahara Occidental",
@@ -794,7 +794,7 @@
     },
     {
       "front": "San Marino",
-      "back": "City of San Marino"
+      "back": "San Marino"
     },
     {
       "front": "San Pedro y Miquelón",
@@ -814,7 +814,7 @@
     },
     {
       "front": "Santo Tomé y Príncipe",
-      "back": "São Tomé"
+      "back": "Santo Tomé"
     },
     {
       "front": "Senegal",
@@ -822,7 +822,7 @@
     },
     {
       "front": "Serbia",
-      "back": "Belgrade"
+      "back": "Belgrado"
     },
     {
       "front": "Seychelles",
@@ -834,7 +834,7 @@
     },
     {
       "front": "Singapur",
-      "back": "Singapore"
+      "back": "Singapur"
     },
     {
       "front": "Sint Maarten",
@@ -842,15 +842,15 @@
     },
     {
       "front": "Siria",
-      "back": "Damascus"
+      "back": "Damasco"
     },
     {
       "front": "Somalia",
-      "back": "Mogadishu"
+      "back": "Mogadiscio"
     },
     {
       "front": "Sri Lanka",
-      "back": "Colombo"
+      "back": "Sri Jayawardenapura Kotte"
     },
     {
       "front": "Sudáfrica",
@@ -858,19 +858,19 @@
     },
     {
       "front": "Sudán",
-      "back": "Khartoum"
+      "back": "Jartum"
     },
     {
       "front": "Sudán del Sur",
-      "back": "Juba"
+      "back": "Yuba"
     },
     {
       "front": "Suecia",
-      "back": "Stockholm"
+      "back": "Estocolmo"
     },
     {
       "front": "Suiza",
-      "back": "Bern"
+      "back": "Berna"
     },
     {
       "front": "Surinam",
@@ -882,7 +882,7 @@
     },
     {
       "front": "Taiwán",
-      "back": "Taipei"
+      "back": "Taipéi"
     },
     {
       "front": "Tanzania",
@@ -890,11 +890,11 @@
     },
     {
       "front": "Tayikistán",
-      "back": "Dushanbe"
+      "back": "Dusambé"
     },
     {
       "front": "Territorio Británico del Océano Índico",
-      "back": "Diego Garcia"
+      "back": "Diego García"
     },
     {
       "front": "Timor Oriental",
@@ -906,15 +906,15 @@
     },
     {
       "front": "Tonga",
-      "back": "Nuku'alofa"
+      "back": "Nukualofa"
     },
     {
       "front": "Trinidad y Tobago",
-      "back": "Port of Spain"
+      "back": "Puerto España"
     },
     {
       "front": "Turkmenistán",
-      "back": "Ashgabat"
+      "back": "Asjabad"
     },
     {
       "front": "Turquía",
@@ -926,11 +926,11 @@
     },
     {
       "front": "Túnez",
-      "back": "Tunis"
+      "back": "Túnez"
     },
     {
       "front": "Ucrania",
-      "back": "Kyiv"
+      "back": "Kiev"
     },
     {
       "front": "Uganda",
@@ -942,7 +942,7 @@
     },
     {
       "front": "Uzbekistán",
-      "back": "Tashkent"
+      "back": "Taskent"
     },
     {
       "front": "Vanuatu",
@@ -954,7 +954,7 @@
     },
     {
       "front": "Vietnam",
-      "back": "Hanoi"
+      "back": "Hanói"
     },
     {
       "front": "Wallis y Futuna",
@@ -962,7 +962,7 @@
     },
     {
       "front": "Yemen",
-      "back": "Sana'a"
+      "back": "Saná"
     },
     {
       "front": "Zambia",

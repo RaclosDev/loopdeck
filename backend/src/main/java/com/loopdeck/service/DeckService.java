@@ -1,5 +1,6 @@
 package com.loopdeck.service;
 
+import com.loopdeck.exception.InvalidInputException;
 import com.loopdeck.exception.RejectedInputException;
 import com.loopdeck.model.Deck;
 import com.loopdeck.repository.CardRepository;
@@ -21,6 +22,7 @@ public class DeckService {
     private final com.loopdeck.mapper.DeckMapper deckMapper;
     private final StudyCalendars calendars;
     private final IdempotencyKeys idempotency;
+    private final NewCardQuota quota;
 
     public record CreateDeckRequest(@NotBlank String name, String description, String parentId) {}
     public record UpdateDeckRequest(@NotBlank String name, String description) {}
@@ -75,6 +77,16 @@ public class DeckService {
         return deckRepository.save(deck);
     }
 
+    /** {@code limit} nulo: sin límite. No toca ninguna tarjeta ni ningún repaso. */
+    @Transactional
+    public Deck limitNewCards(String userId, String deckId, Integer limit) {
+        if (limit != null && (limit < 1 || limit > 999)) throw new InvalidInputException("El límite de nuevas debe estar entre 1 y 999");
+        Deck deck = deckRepository.findByIdAndUserId(deckId, userId)
+                .orElseThrow(() -> new RejectedInputException("Ese mazo ya no existe"));
+        deck.setNewPerDay(limit);
+        return deckRepository.save(deck);
+    }
+
     @Transactional
     public void deleteDeck(String userId, String deckId) {
         Deck deck = deckRepository.findByIdAndUserId(deckId, userId)
@@ -82,7 +94,17 @@ public class DeckService {
         deckRepository.delete(deck);
     }
 
-    public record DeckStats(String deckId, long newCount, long learningCount, long reviewCount, long totalCount, long noteCount) {}
+    public record DeckStats(String deckId, long newCount, long learningCount, long reviewCount, long totalCount, long noteCount) {
+        /** {@code raw} es nulo si el mazo no tiene tarjetas; {@code newLeft}, si no tiene límite de nuevas. */
+        static DeckStats of(String deckId, CardRepository.DeckStatsProjection raw, Long newLeft) {
+            if (raw == null) return new DeckStats(deckId, 0, 0, 0, 0, 0);
+            long fresh = count(raw.getNewCount());
+            return new DeckStats(deckId, newLeft == null ? fresh : Math.min(fresh, newLeft), count(raw.getLearningCount()),
+                count(raw.getReviewCount()), count(raw.getTotalCount()), count(raw.getNoteCount()));
+        }
+        private static long count(Long value) { return value == null ? 0 : value; }
+        long pending() { return newCount + learningCount + reviewCount; }
+    }
 
     @Transactional(readOnly = true)
     public java.util.Map<String, DeckStats> getDeckStats(String userId) {
@@ -91,22 +113,13 @@ public class DeckService {
 
         List<String> deckIds = decks.stream().map(Deck::getId).toList();
         java.time.Instant now = java.time.Instant.now();
-        List<CardRepository.DeckStatsProjection> statsList = cardRepository.getStatsForDecks(deckIds, now, calendars.of(userId).dayEnd(now));
+        StudyCalendar calendar = calendars.of(userId);
+        var newLeft = quota.left(decks, calendar, now);
+        var raw = cardRepository.getStatsForDecks(deckIds, now, calendar.dayEnd(now)).stream()
+            .collect(java.util.stream.Collectors.toMap(CardRepository.DeckStatsProjection::getDeckId, value -> value));
 
         java.util.Map<String, DeckStats> result = new java.util.HashMap<>();
-        for (Deck d : decks) {
-            result.put(d.getId(), new DeckStats(d.getId(), 0, 0, 0, 0, 0));
-        }
-
-        for (CardRepository.DeckStatsProjection s : statsList) {
-            result.put(s.getDeckId(), new DeckStats(s.getDeckId(), 
-                s.getNewCount() != null ? s.getNewCount() : 0L, 
-                s.getLearningCount() != null ? s.getLearningCount() : 0L, 
-                s.getReviewCount() != null ? s.getReviewCount() : 0L,
-                s.getTotalCount() != null ? s.getTotalCount() : 0L,
-                s.getNoteCount() != null ? s.getNoteCount() : 0L));
-        }
-
+        for (String id : deckIds) result.put(id, DeckStats.of(id, raw.get(id), newLeft.get(id)));
         return result;
     }
 }

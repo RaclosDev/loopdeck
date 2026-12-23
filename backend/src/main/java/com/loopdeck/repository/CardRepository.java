@@ -69,6 +69,25 @@ public interface CardRepository extends JpaRepository<Card, String> {
         "AND (c.state = 'new' OR " + DUE + ")) r) t WHERE t.rn = 1 ORDER BY t.k1, t.k2, t.k3, t.due, t.id LIMIT :limit", nativeQuery = true)
     List<Card> findStudyBatch(@Param("deckId") String deckId, @Param("now") Instant now, @Param("dayEnd") Instant dayEnd, @Param("limit") int limit, @Param("studyOrder") String studyOrder);
 
+    /**
+     * Lo mismo que {@link #findStudyBatch} en un mazo con límite de nuevas: solo entran {@code :newLeft}, una por nota.
+     * Son siempre las mismas aunque el orden sea al azar: si cambiaran, cada tanda de una sesión traería otras.
+     */
+    @Query(value = "SELECT t.* FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.note_id ORDER BY " + STUDY_ORDER + ") AS rn FROM " +
+        "(SELECT c.*, " + STUDY_KEYS + " FROM cards c WHERE c.deck_id = :deckId AND c.suspended = false AND c.buried = false " +
+        "AND ((c.state <> 'new' AND " + DUE + ") OR c.id IN (SELECT a.id FROM (SELECT DISTINCT ON (x.note_id) x.id, x.due FROM cards x " +
+        "WHERE x.deck_id = :deckId AND x.state = 'new' AND x.suspended = false AND x.buried = false ORDER BY x.note_id, x.due, x.id) a " +
+        "ORDER BY a.due, a.id LIMIT :newLeft))) r) t WHERE t.rn = 1 ORDER BY t.k1, t.k2, t.k3, t.due, t.id LIMIT :limit", nativeQuery = true)
+    List<Card> findLimitedStudyBatch(@Param("deckId") String deckId, @Param("now") Instant now, @Param("dayEnd") Instant dayEnd, @Param("limit") int limit,
+        @Param("studyOrder") String studyOrder, @Param("newLeft") long newLeft);
+
+    interface StartedProjection { String getDeckId(); long getStarted(); }
+    /** Nuevas que se han empezado desde {@code :dayStart} en cada mazo. Las que se han deshecho no cuentan. */
+    @Query(value = "SELECT c.deck_id AS \"deckId\", COUNT(DISTINCT c.id) AS started FROM cards c JOIN reviews r ON r.card_id = c.id " +
+        "WHERE c.deck_id IN (:deckIds) AND c.state <> 'new' AND r.undone = FALSE AND r.reviewed_at >= :dayStart " +
+        "AND r.previous_state->>'state' = 'new' GROUP BY c.deck_id", nativeQuery = true)
+    List<StartedProjection> countStarted(@Param("deckIds") List<String> deckIds, @Param("dayStart") Instant dayStart);
+
     /** Entierra las hermanas nuevas o de repaso de una tarjeta recién repasada. */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Card c SET c.buried = true, c.buriedAt = :now WHERE c.noteId = :noteId AND c.id <> :cardId " +
@@ -100,6 +119,10 @@ public interface CardRepository extends JpaRepository<Card, String> {
         "AND c.suspended=false AND c.buried=false AND c.state <> 'new' AND c.due > :now AND c.due < :dayEnd " +
         "AND (c.state <> 'review' OR c.intervalDays < 1) GROUP BY c.deckId")
     List<NextDueProjection> findNextDue(@Param("deckIds") List<String> deckIds, @Param("now") Instant now, @Param("dayEnd") Instant dayEnd);
+
+    /** Si alguna tarjeta de la cuenta se ha fallado al repasarla. */
+    @Query("SELECT COUNT(c) > 0 FROM Card c WHERE c.lapses > 0 AND c.suspended = false AND c.deckId IN (SELECT d.id FROM Deck d WHERE d.userId = :userId)")
+    boolean anyFailed(@Param("userId") String userId);
 
     void deleteByDeckId(String deckId);
 

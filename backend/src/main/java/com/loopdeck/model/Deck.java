@@ -3,7 +3,9 @@ package com.loopdeck.model;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/** Solo escribe lo que cambia: renombrar un mazo y ponerle límite a la vez no se pisan. */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "decks", indexes = {
     @Index(name = "idx_deck_user_id", columnList = "user_id"),
     @Index(name = "idx_deck_parent_id", columnList = "parent_id")
@@ -27,6 +29,10 @@ public class Deck {
 
     @Column(name = "created_at")
     private Instant createdAt;
+
+    /** Tarjetas nuevas que salen al día; nulo, sin límite. */
+    @Column(name = "new_per_day")
+    private Integer newPerDay;
 
     @PrePersist
     void prePersist() {
@@ -68,6 +74,10 @@ public class Deck {
     public Instant getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public Integer getNewPerDay() { return newPerDay; }
+
+    public void setNewPerDay(Integer newPerDay) { this.newPerDay = newPerDay; }
 
     public static DeckBuilder builder() { return new DeckBuilder(); }
 
