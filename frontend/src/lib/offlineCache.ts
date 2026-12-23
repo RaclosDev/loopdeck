@@ -24,7 +24,7 @@ export function stillUseful(pathname: string, response: Response, now = new Date
 
 /** Última cuenta que usó este navegador: si cambia, la caché sin conexión ya no es suya. */
 const LAST_ACCOUNT_KEY = 'loopdeck_last_sub';
-const lastAccount = () => localStorage.getItem(LAST_ACCOUNT_KEY);
+export const lastAccount = () => localStorage.getItem(LAST_ACCOUNT_KEY);
 
 /**
  * Lista blanca de lo que se guarda para consultar sin conexión: los mazos, sus estadísticas y sus

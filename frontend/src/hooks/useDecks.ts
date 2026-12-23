@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { decksApi } from '../services/api';
+import { retrySaved } from '../lib/savedDecks';
 import { createRequestKey } from '../lib/requestKey';
 import { Deck } from '../types';
 
@@ -17,6 +18,7 @@ export function useDecks() {
       return data;
     },
     staleTime: 5 * 60 * 1000,
+    refetchInterval: retrySaved,
   });
   return { ...query, isError: query.isLoadingError };
 }
@@ -32,6 +34,7 @@ export function useDeckStats() {
       return data;
     },
     staleTime: 60 * 1000,
+    refetchInterval: retrySaved,
   });
   return { ...query, isError: query.isLoadingError };
 }
@@ -43,6 +46,7 @@ export function useActivity() {
     queryKey: ['activity', user?.id],
     queryFn: () => decksApi.getActivity(),
     staleTime: 60 * 1000,
+    refetchInterval: retrySaved,
   });
   return { ...query, isError: query.isLoadingError };
 }

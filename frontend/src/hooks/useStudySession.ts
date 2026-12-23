@@ -10,9 +10,17 @@ import { CancelledError, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { studyApi } from '../services/api';
 import { invalidateStudyData } from '../lib/queryInvalidation';
-import type { DueCardDto, ReviewBody, ReviewResult, StudyBatch, PreparedStudy } from '../types';
+import type {
+  DueCardDto,
+  Note,
+  ReviewBody,
+  ReviewResult,
+  StudyBatch,
+  PreparedStudy,
+} from '../types';
 import { studyBatchOptions } from '../lib/studyQuery';
 import { preparedStudy, previewKey } from '../lib/studyPreparation';
+import { STUDY_DAY_START_HOUR } from '../lib/studyDay';
 import { setReturningCard } from '../lib/returningCards';
 import {
   OUTBOX_EVENT,
@@ -39,8 +47,6 @@ const MAX_REQUEUE_WAIT_MS = 6 * 60 * 60 * 1000;
 
 const isLearning = (card: DueCardDto['card']) =>
   typeof card.state === 'string' && card.state.includes('learn');
-/** El día de estudio cambia a las 4:00, igual que en el servidor (StudyDay). */
-const STUDY_DAY_START_HOUR = 4;
 /** Si toca estudiarla ya: las de repaso se cuentan por días, así que valen todas las de hoy. */
 function isDue(card: DueCardDto['card']): boolean {
   if (card.state === 'new') return true;
@@ -79,6 +85,12 @@ async function sendReview(action: PendingReview): Promise<ReviewResult | 'confli
   });
 }
 
+const withEdits = (items: DueCardDto[], edited: Map<string, Note>) =>
+  items.map((item) => {
+    const note = edited.get(item.note.id);
+    return note && (item.note.version ?? 0) < (note.version ?? 0) ? { ...item, note } : item;
+  });
+
 export function useStudySession(deckId: string | undefined, order: string, account?: string) {
   const client = useQueryClient();
   const [queue, setQueueState] = useState<DueCardDto[]>([]);
@@ -110,6 +122,8 @@ export function useStudySession(deckId: string | undefined, order: string, accou
   const pending = useRef<PendingReview[]>([]);
   // Tarjetas falladas que pasan a aprendizaje/reaprendizaje y vuelven a la cola cuando vencen.
   const waiting = useRef(new Map<string, Waiting>());
+  /** Las notas corregidas en esta sesión: una tanda pedida antes puede traer aún la versión anterior. */
+  const edited = useRef(new Map<string, Note>());
   const releaseRef = useRef<() => void>(() => undefined);
   const loadingRef = useRef(true);
   const restored = useRef<DueCardDto | null>(null);
@@ -183,7 +197,10 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         if (version !== generation.current || epoch !== writeEpoch.current || busy.current) return;
         setQueue((items) => {
           const ids = new Set(items.map((item) => item.card.id));
-          return [...items, ...batch.items.filter((item) => !ids.has(item.card.id))];
+          return [
+            ...items,
+            ...withEdits(batch.items, edited.current).filter((item) => !ids.has(item.card.id)),
+          ];
         });
         setCounts({
           new: batch.counts.newCount,
@@ -252,7 +269,9 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           ? new Set((await storedReviews(account)).map((review) => review.cardId))
           : new Set<string>();
         if (version !== generation.current) return;
-        const fresh = batch.items.filter((item) => !answered.has(item.card.id));
+        const fresh = withEdits(batch.items, edited.current).filter(
+          (item) => !answered.has(item.card.id),
+        );
         if (!fresh.length && batch.hasMore && batch.items.length)
           throw new Error('La cola ha cambiado; vuelve a cargarla');
         const fetched = restored.current
@@ -502,7 +521,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       setQueue([]);
       restored.current =
         !result.alreadyUndone && !result.card.suspended && !result.card.buried && isDue(result.card)
-          ? { ...action.pair, card: result.card }
+          ? withEdits([{ ...action.pair, card: result.card }], edited.current)[0]
           : null;
       setIsComplete(false);
       setLoadError(false);
@@ -523,6 +542,18 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     }
   };
 
+  /** Pone la nota corregida en todas las copias que guarda la sesión, también las de deshacer. */
+  const replaceNote = (note: Note) => {
+    edited.current.set(note.id, note);
+    const fix = (pair: DueCardDto) => (pair.note.id === note.id ? { ...pair, note } : pair);
+    setQueue((items) => items.map(fix));
+    setUndoStack((stack) => stack.map((action) => ({ ...action, pair: fix(action.pair) })));
+    for (const action of pending.current) action.pair = fix(action.pair);
+    for (const entry of waiting.current.values()) entry.pair = fix(entry.pair);
+    if (restored.current) restored.current = fix(restored.current);
+    void invalidateStudyData(client, deckId);
+  };
+
   return {
     queue,
     counts,
@@ -540,6 +571,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     retrySave: flushReviews,
     handleCustomInterval: (minutes: number) => handleRate(3, minutes),
     handleUndo,
+    replaceNote,
     handleFlip: () => {
       if (!loading && (!busy.current || pending.current.length > 0) && queueRef.current[0]) {
         revealed.current = queueRef.current[0].card.id;

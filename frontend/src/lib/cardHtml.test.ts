@@ -62,6 +62,15 @@ describe('what comes from elsewhere', () => {
   });
 });
 
+it('keeps a block of code with blank lines and comments when everything is already HTML', () => {
+  const code = 'def f():\n    # prueba\n\n    return 1\n\n# fin';
+  const body = dom(`<p>Así:</p>\n<pre><code class="language-python">${code}\n</code></pre>`);
+  expect(body.querySelector('h1')).toBeNull();
+  expect(body.querySelector('pre code')!.textContent!.trimEnd()).toBe(code);
+  // Con texto suelto alrededor sigue siendo markdown.
+  expect(dom('<p>uno</p>\n\n**dos**').querySelector('strong')!.textContent).toBe('dos');
+});
+
 describe('the excerpt of a list', () => {
   it('has no marks and does not glue cells or paragraphs together', () => {
     expect(cardExcerpt('**uno** `dos`\n\n- tres\n- cuatro')).toBe('uno dos tres cuatro');

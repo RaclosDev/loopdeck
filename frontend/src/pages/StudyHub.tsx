@@ -21,14 +21,16 @@ import {
   FileText,
 } from 'lucide-react';
 import { useDecks, useDeckStats } from '../hooks/useDecks';
+import { isSavedCopy } from '../lib/savedDecks';
 import { useReturnTo } from '../hooks/useReturnTo';
 import { useAuth } from '../context/AuthContext';
 import DeckMenu from '../components/DeckMenu';
-import { cardsText, deckSize } from '../lib/countText';
+import { cardsText, deckSize, reviewText } from '../lib/countText';
 import { returningText, useReturningCards } from '../lib/returningCards';
 import { DEMO } from '../demo/mode';
 import { errorMessage } from '../lib/errorMessage';
 import { useUnsavedWork } from '../lib/reloadGuard';
+import { wordFileProblem } from '../lib/wordFile';
 
 const METHODS = [
   { title: 'Guía', path: 'guide', icon: BookOpen },
@@ -46,11 +48,18 @@ function StudyHub() {
   const {
     data: decks = [],
     isLoading: loadingDecks,
-    isError: errorDecks,
+    isError: failedDecks,
     isFetching: fetchingDecks,
+    dataUpdatedAt: decksAt,
     refetch: retryDecks,
   } = useDecks();
   const deck = decks.find((d) => d.id === deckId);
+  // Que falte en la copia del dispositivo no quiere decir que no exista: solo que no se ha podido mirar.
+  // El aviso se queda mientras se reintenta: «Reintentar» no desaparece bajo el dedo.
+  const unchecked = useRef(false);
+  if (deck || !isSavedCopy(decksAt)) unchecked.current = false;
+  else if (!fetchingDecks) unchecked.current = true;
+  const errorDecks = failedDecks || unchecked.current;
   const {
     data: allStats = {},
     isLoading: loadingStats,
@@ -58,7 +67,11 @@ function StudyHub() {
     refetch: retryStats,
   } = useDeckStats();
 
-  const { data: docInfo } = useQuery({
+  const {
+    data: docInfo,
+    isFetching: checkingDoc,
+    refetch: checkDoc,
+  } = useQuery({
     queryKey: ['deckDoc', deckId],
     queryFn: () => decksApi.hasDocument(deckId!),
     enabled: !!deckId,
@@ -75,6 +88,12 @@ function StudyHub() {
   const stats = !errorStats ? allStats[deckId || ''] : undefined;
   const pending = stats ? pendingCards(stats) : 0;
   const hasDocument = docInfo?.hasDocument || false;
+  // Sin saber si ya tiene apuntes no se ofrece subirlos: se cambiarían los que hay sin avisar.
+  const openDocument = () => {
+    if (!docInfo) void checkDoc();
+    else if (hasDocument) setShowDocModal(true);
+    else fileInputRef.current?.click();
+  };
 
   const { user } = useAuth();
   const refreshCounts = useCallback(() => void retryStats(), [retryStats]);
@@ -109,6 +128,11 @@ function StudyHub() {
 
     setUploadingDoc(true);
     try {
+      const problem = await wordFileProblem(file);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
       await decksApi.uploadDocument(deckId!, file);
       queryClient.setQueryData(['deckDoc', deckId], { hasDocument: true });
       setDocVersion((n) => n + 1);
@@ -188,7 +212,7 @@ function StudyHub() {
           ) : pending > 0 || !stats ? (
             <Link className="sheet-action sheet-action--primary hub-review" to={`/study/${deckId}`}>
               <Play size={16} fill="currentColor" aria-hidden="true" />
-              {pending > 0 ? `Repasar ${cardsText(pending)}` : 'Repasar'}
+              {stats && pending > 0 ? reviewText(pending, stats) : 'Repasar'}
             </Link>
           ) : (
             <p className="hub-clear">
@@ -234,15 +258,21 @@ function StudyHub() {
         <button
           type="button"
           className="row-item"
-          disabled={uploadingDoc || DEMO}
-          onClick={() => (hasDocument ? setShowDocModal(true) : fileInputRef.current?.click())}
+          disabled={uploadingDoc || DEMO || (!docInfo && checkingDoc)}
+          onClick={openDocument}
         >
           <FileText size={20} aria-hidden="true" />
           <span>
-            {hasDocument ? 'Apuntes' : uploadingDoc ? 'Subiendo…' : 'Añadir apuntes'}
+            {uploadingDoc
+              ? 'Subiendo…'
+              : hasDocument || (!docInfo && !DEMO)
+                ? 'Apuntes'
+                : 'Añadir apuntes'}
           </span>{' '}
           {hasDocument ? (
             <ChevronRight size={18} aria-hidden="true" />
+          ) : !docInfo && !DEMO ? (
+            <small>{checkingDoc ? 'Comprobando…' : 'No cargan. Reintentar'}</small>
           ) : (
             <small>{DEMO ? 'Con tu cuenta' : 'Word (.docx)'}</small>
           )}

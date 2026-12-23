@@ -40,8 +40,8 @@ test('first visit on a slow phone stays within its weight and time budgets', asy
   const vitals: unknown[] = [];
 
   await page.route('**/api/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
-  await page.route('**/api/vitals', (route) => {
-    vitals.push(route.request().postDataJSON());
+  await page.route('**/api/vitals/batch', (route) => {
+    vitals.push(...route.request().postDataJSON());
     return route.fulfill({ status: 204 });
   });
   page.on('request', (request) => {
@@ -90,12 +90,21 @@ test('first visit on a slow phone stays within its weight and time budgets', asy
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  // La velocidad real se envía al propio servidor, sin identificadores.
+  // La velocidad real se envía al propio servidor, junta al salir y sin identificadores.
+  expect(vitals).toHaveLength(0);
+  // Playwright no ve lo que sale al cerrar la página: se le hace creer que ha pasado a segundo plano.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  });
   await expect.poll(() => vitals.length).toBeGreaterThan(0);
-  expect(vitals[0]).toMatchObject({ route: '/', device: 'mobile' });
+  expect(vitals).toContainEqual(
+    expect.objectContaining({ name: 'FCP', route: '/', device: 'mobile' }),
+  );
   expect(Object.keys(vitals[0] as object).sort()).toEqual(
     ['connection', 'device', 'installed', 'name', 'rating', 'route', 'value'].sort(),
   );
+  await page.evaluate(() => Reflect.deleteProperty(document, 'visibilityState'));
 
   const started = Date.now();
   await page.getByRole('link', { name: 'Probar la demo' }).click();

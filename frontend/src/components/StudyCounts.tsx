@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { useOnline } from '../hooks/useOnline';
 import type { DeckStats } from '../types';
 
 export function pendingCards(stats: DeckStats) {
@@ -80,11 +82,26 @@ export function CountsNotice({
         </button>
       </div>
     );
-  if (loading)
-    return (
-      <p className="counts-notice" role="status">
-        Cargando recuentos…
-      </p>
-    );
+  if (loading) return <LoadingCounts />;
   return null;
+}
+
+/** Desde aquí la espera ya no es normal y se explica. */
+export const LONG_WAIT_MS = 5_000;
+
+/** Con el servidor parado, la primera petición lo despierta y puede tardar: sin decirlo, parece rota. */
+function LoadingCounts() {
+  const online = useOnline();
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p className="counts-notice" role="status">
+      {long && online
+        ? 'Está tardando más de lo normal. El servidor puede estar despertando.'
+        : 'Cargando recuentos…'}
+    </p>
+  );
 }

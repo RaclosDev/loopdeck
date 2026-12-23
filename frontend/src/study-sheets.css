@@ -224,6 +224,10 @@ body.light-mode .sheet-canvas {
   line-height: 1.6;
   font-size: 0.875rem;
 }
+.today-sheet--loading .counts-notice {
+  max-width: 30ch;
+  text-align: center;
+}
 .counts-notice button {
   color: inherit;
   background: none;

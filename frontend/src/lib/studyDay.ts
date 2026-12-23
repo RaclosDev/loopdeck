@@ -1,5 +1,5 @@
 /** El día de estudio cambia a las 4:00, igual que en el servidor (StudyDay). */
-const STUDY_DAY_START_HOUR = 4;
+export const STUDY_DAY_START_HOUR = 4;
 
 /** Cuándo empezó el día de estudio en el que cae `now`, en la hora de este dispositivo. */
 export function studyDayStart(now: Date): Date {

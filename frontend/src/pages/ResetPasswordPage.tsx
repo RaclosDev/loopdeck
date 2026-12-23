@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import api from '../api/client';
@@ -24,8 +25,10 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
-  /** La contraseña no sirve; lo demás puede arreglarse con un enlace nuevo. */
+  /** La contraseña no sirve. */
   const [wrong, setWrong] = useState(false);
+  /** El servidor ha rechazado el enlace: hace falta otro. Sin conexión, el mismo sigue valiendo. */
+  const [refused, setRefused] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -35,6 +38,7 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
+    setRefused(false);
     const problem = newPasswordProblem(password);
     setWrong(!!problem);
     if (problem) {
@@ -55,6 +59,7 @@ export default function ResetPasswordPage() {
       }
       setDone(true);
     } catch (err) {
+      setRefused(isAxiosError(err) && err.response?.status === 400);
       setError(errorMessage(err, 'No se ha podido cambiar la contraseña.'));
     } finally {
       setLoading(false);
@@ -82,7 +87,10 @@ export default function ResetPasswordPage() {
     return (
       <AuthCard title="Enlace no válido">
         <div className="flex w-full flex-col gap-3">
-          <p role="alert">Este enlace no es válido. Pide uno nuevo para cambiar la contraseña.</p>
+          <p role="alert">
+            Falta la clave del enlace. Si has recargado la página, vuelve a abrirlo desde el correo;
+            si no, pide uno nuevo.
+          </p>
           <Link className="fam-btn fam-btn--ink fam-btn--block fam-btn--lg" to={AUTH_PATHS.forgot}>
             Pedir un enlace nuevo
           </Link>
@@ -136,7 +144,7 @@ export default function ResetPasswordPage() {
         {error && (
           <p role="alert" id="reset-error" className="text-sm text-[var(--fam-danger)]">
             {error}{' '}
-            {!wrong && (
+            {refused && (
               <Link className="fam-textlink fam-textlink--sm" to={AUTH_PATHS.forgot}>
                 Pedir un enlace nuevo
               </Link>

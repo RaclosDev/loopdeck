@@ -12,7 +12,8 @@ const WRONG_OPTIONS = 3;
 const MIN_QUIZ_NOTES = WRONG_OPTIONS + 1;
 
 /** Si lo cargado da para una pregunta completa. */
-export const hasQuizNotes = (notes: StudyNote[]) => notes.length >= MIN_QUIZ_NOTES;
+export const hasQuizNotes = (notes: StudyNote[]) =>
+  notes.length >= MIN_QUIZ_NOTES && hasDifferentAnswers(notes);
 
 export function shuffleArray<T>(array: T[]): T[] {
   const copy = [...array];
@@ -40,6 +41,36 @@ function withoutLinks(html: string): string {
 function visibleAnswer(html: string): string {
   const images = [...parseHtml(html).querySelectorAll('img')].map((img) => img.getAttribute('src'));
   return [readableText(html).toLocaleLowerCase('es'), ...images].join('\n').trim();
+}
+
+/** Lo que se lee de cada nota, que no cambia mientras dura el test. */
+const readings = new WeakMap<StudyNote, { question: string; answer: string }>();
+function reading(note: StudyNote) {
+  let read = readings.get(note);
+  if (!read) {
+    const sides = noteSides(note);
+    read = {
+      question: visibleAnswer(cardHtml(sides.front)),
+      answer: visibleAnswer(cardHtml(sides.back)),
+    };
+    readings.set(note, read);
+  }
+  return read;
+}
+
+/** Si hay alguna pregunta con al menos una respuesta mala que ofrecer: con todas iguales no hay test. */
+export function hasDifferentAnswers(notes: StudyNote[]): boolean {
+  // Se comparan las distintas: en un mazo con todas iguales no hay que mirar cada pareja.
+  const seen = new Map<string, { question: string; answer: string }>();
+  for (const note of notes) {
+    const one = reading(note);
+    const key = `${one.question}\u0000${one.answer}`;
+    if (!one.answer || seen.has(key)) continue;
+    for (const other of seen.values())
+      if (other.answer !== one.answer && other.question !== one.question) return true;
+    seen.set(key, one);
+  }
+  return false;
 }
 
 /**

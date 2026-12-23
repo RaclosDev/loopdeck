@@ -14,7 +14,7 @@ export default function OfflineNotice() {
       style={{ top: 'env(safe-area-inset-top, 0px)' }}
     >
       {!online && (
-        <p className="m-0 flex items-center gap-1.5 rounded-b-md border border-t-0 border-[var(--border-medium)] bg-card px-3 py-0.5 text-xs font-semibold text-foreground">
+        <p className="offline-pill m-0 flex items-center gap-1.5 rounded-b-md border border-t-0 border-[var(--border-medium)] bg-card px-3 py-0.5 text-xs font-semibold text-foreground">
           <WifiOff size={12} aria-hidden="true" />
           Sin conexión
         </p>

@@ -4,18 +4,21 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useDecks, useDeckStats } from '../hooks/useDecks';
 import useStore from '../store/useStore';
+import { isSavedCopy } from '../lib/savedDecks';
 import { loadStudy } from '../lib/studyQuery';
-import { preparedStudy, prepareStudyGroup } from '../lib/studyPreparation';
+import { isPreparing, preparedStudy, prepareStudyGroup } from '../lib/studyPreparation';
 
 export default function StudyPreparation() {
   const client = useQueryClient();
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const { data: decks = [] } = useDecks();
-  const { data: stats, isLoading, isError } = useDeckStats();
+  const { data: decks = [], dataUpdatedAt: decksAt } = useDecks();
+  const { data: stats, isLoading, isError, dataUpdatedAt: statsAt } = useDeckStats();
+  // Con la copia guardada no se prepara nada: habría que repetirlo al llegar los datos del servidor.
+  const saved = isSavedCopy(decksAt) || isSavedCopy(statsAt);
   const order = useStore((state) => state.settings?.studyOrder || 'new_first');
   useEffect(() => {
-    if (!user?.id || !stats || isLoading || isError || !decks.length) return;
+    if (!user?.id || !stats || isLoading || isError || saved || !decks.length) return;
     let stopped = false;
     let running = false;
     const account = user.id;
@@ -38,7 +41,10 @@ export default function StudyPreparation() {
             Number(visible.has(a.id) || pathname === `/hub/${a.id}`),
         )
         .map((deck) => deck.id)
-        .filter((id) => !preparedStudy(client, id, account, order));
+        .filter(
+          (id) =>
+            !preparedStudy(client, id, account, order) && !isPreparing(client, id, account, order),
+        );
       if (ids.length) {
         // Failed speculative imports are retried by the normal study route on entry.
         void loadStudy().catch(() => undefined);
@@ -61,8 +67,9 @@ export default function StudyPreparation() {
       stopped = true;
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', run);
-      void client.cancelQueries({ queryKey: ['studyPreparation', account] });
+      // Lo que ya está en marcha no se cancela al cambiar de pantalla: el servidor lo terminaría igual
+      // y la pantalla siguiente volvería a pedirlo. Lo anulan un repaso, una edición o el fin de la sesión.
     };
-  }, [client, user?.id, decks, stats, isLoading, isError, order, pathname]);
+  }, [client, user?.id, decks, stats, isLoading, isError, saved, order, pathname]);
   return null;
 }

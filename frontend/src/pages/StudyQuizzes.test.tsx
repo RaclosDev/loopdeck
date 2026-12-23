@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -348,4 +349,16 @@ describe('a deck that comes in chunks', () => {
       expect(hits()).toHaveTextContent('7 de 7');
     },
   );
+});
+
+it.each([
+  ['test', <StudyQuiz />],
+  ['chunked test', <StudyChunkedQuiz />],
+])('a %s with the same answer everywhere goes back to the deck', async (_name, page) => {
+  open(
+    page,
+    [1, 2, 3, 4, 5].map((id) => note(id, `Pregunta ${id}.`, 'Verdadero')),
+  );
+  expect(await screen.findByText('Pantalla del mazo')).toBeInTheDocument();
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('repiten la pregunta o la respuesta'));
 });

@@ -1,12 +1,23 @@
 import { isLongCardContent, parseNoteFields, renderCloze } from '../lib/noteFields';
 import useStore from '../store/useStore';
 import StudyLoadError from '../components/StudyLoadError';
-import { useState, useEffect, useMemo } from 'react';
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  type ComponentProps,
+  type ComponentType,
+} from 'react';
+import toast from 'react-hot-toast';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { cardHtml } from '../lib/cardHtml';
-import { CalendarClock, Undo2, Timer } from 'lucide-react';
+import { preloadNoteImages } from '../lib/preloadImages';
+import { CalendarClock, Pencil, Undo2, Timer } from 'lucide-react';
 import { StudyBar } from '../components/StudyBar';
 import FlashCard from '../components/FlashCard';
+import type NoteEditor from '../components/NoteEditor';
+import ListenButton from '../components/ListenButton';
 import RatingButtons from '../components/RatingButtons';
 import { useDecks, useDeckStats } from '../hooks/useDecks';
 import { nextDeckToReview } from '../lib/nextDeck';
@@ -15,6 +26,8 @@ import SessionResult from '../components/SessionResult';
 import { useStudySession } from '../hooks/useStudySession';
 import { useAuth } from '../context/AuthContext';
 import { Skeleton } from '../components/ui/skeleton';
+import { GONE_NOTE } from '../lib/goneNote';
+import type { Note } from '../types';
 import { useReturnTo } from '../hooks/useReturnTo';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { returningText, useReturningCards } from '../lib/returningCards';
@@ -69,12 +82,18 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     handleRate,
     retrySave,
     handleUndo,
+    replaceNote,
     handleFlip,
     handleCustomInterval,
   } = useStudySession(deckId, settings?.studyOrder || 'new_first', user?.id);
   const returning = useReturningCards(user?.id, nothing).filter((item) => item.deckId === deckId);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [customScheduleOpen, setCustomScheduleOpen] = useState(false);
+  /** El editor se descarga la primera vez que se usa. */
+  const [Editor, setEditor] = useState<ComponentType<ComponentProps<typeof NoteEditor>> | null>(
+    null,
+  );
+  const [editing, setEditing] = useState<Note | null>(null);
   useEffect(() => {
     if (!settings?.showTimer || isComplete) return;
     const timer = setInterval(
@@ -116,6 +135,10 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     }
   }, [note?.id, note?.noteType, card?.id, card?.cardOrdinal, fields]);
 
+  // Las fotos de la siguiente se piden mientras se mira esta: al pasar ya están.
+  const nextNote = queue[undoing ? 0 : 1]?.note;
+  useEffect(() => preloadNoteImages(nextNote), [nextNote]);
+
   // Las tarjetas con mucho texto usan una disposición de lectura: tarjeta a todo
   // el espacio y controles en una fila pequeña al pie.
   const reading = useMemo(
@@ -134,6 +157,26 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     return () => clearTimeout(timer);
   }, [flipped]);
 
+  // Con la respuesta a la vista, que es cuando se ve la errata. Las de huecos se corrigen en Tarjetas:
+  // quitar un hueco cambia qué tarjetas hay, y la sesión ya tiene las suyas.
+  const editable = flipped && !!note && note.noteType !== 'cloze' && !isComplete;
+  /** La tarjeta que se puede corregir ahora: mientras se descarga el editor se puede haber pasado a otra. */
+  const correctable = useRef<string | undefined>(undefined);
+  correctable.current = editable ? card?.id : undefined;
+  const edit = async () => {
+    if (!editable || !note) return;
+    const wanted = card?.id;
+    try {
+      if (!Editor) {
+        const { default: Loaded } = await import('../components/NoteEditor');
+        setEditor(() => Loaded);
+      }
+      if (correctable.current === wanted) setEditing(note);
+    } catch {
+      toast.error('No se ha podido abrir el editor. Comprueba la conexión.');
+    }
+  };
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -142,6 +185,7 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
         e.repeat ||
         loading ||
         loadError ||
+        editing ||
         target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')
       )
         return;
@@ -153,6 +197,9 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
       } else if (isFlipped && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         handleRate(parseInt(e.key));
+      } else if (e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey && editable) {
+        e.preventDefault();
+        void edit();
       } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         handleUndo();
@@ -161,6 +208,8 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [
+    editing,
+    edit,
     isFlipped,
     card,
     queue,
@@ -180,6 +229,7 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
         deckId={deckId}
         title="Repaso"
         returnTo={returnTo}
+        needsNetwork
         onRetry={() => {
           void retryDecks();
           void loadNext();
@@ -283,6 +333,18 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     );
   }
 
+  // Una tarjeta inversa enseña el dorso de la nota como pregunta: se lee en el idioma del dorso.
+  const inverse = note?.noteType !== 'cloze' && card.cardOrdinal === 1;
+  const cloze = note?.noteType === 'cloze';
+  const listen = (
+    <ListenButton
+      deckId={deckId}
+      html={flipped ? backHtml : frontHtml}
+      side={cloze || flipped === inverse ? 'front' : 'back'}
+      face={`${card.id}-${flipped}`}
+    />
+  );
+
   // Solo se frena el toque, sin cambiar el aspecto: con el teclado se puede calificar al momento.
   const tapStyle = { pointerEvents: tapsFor === flipped ? 'auto' : 'none' } as const;
 
@@ -301,6 +363,19 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
         compact={reading}
         end={
           <>
+            {/* Con las tarjetas largas, en la fila de abajo no cabe junto a las notas. */}
+            {reading && listen}
+            {/* Su hueco está siempre: la cabecera no se mueve al girar. */}
+            <button
+              type="button"
+              className="btn-quiet study-edit"
+              style={editable ? tapStyle : { visibility: 'hidden' }}
+              aria-label="Corregir la tarjeta"
+              title="Corregir (E)"
+              onClick={() => void edit()}
+            >
+              <Pencil size={18} aria-hidden="true" />
+            </button>
             {settings?.showTimer && (
               <span className="study-bar__timer" aria-label="Tiempo de la sesión">
                 <Timer size={14} aria-hidden="true" />
@@ -448,6 +523,7 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
               >
                 <Undo2 size={16} aria-hidden="true" /> Deshacer
               </button>
+              {listen}
               {flipped && (
                 <button
                   className="btn-quiet"
@@ -462,6 +538,17 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
           </div>
         )}
       </div>
+      {Editor && (
+        <Editor
+          note={editing}
+          onClose={() => setEditing(null)}
+          onSaved={replaceNote}
+          onGone={() => {
+            setEditing(null);
+            toast.error(GONE_NOTE);
+          }}
+        />
+      )}
       <CustomReviewScheduleDialog
         open={customScheduleOpen}
         onOpenChange={setCustomScheduleOpen}

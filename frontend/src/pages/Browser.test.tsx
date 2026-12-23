@@ -107,3 +107,23 @@ it('deletes the card from its editor, after confirming', async () => {
   await waitFor(() => expect(notesApi.delete).toHaveBeenCalledWith('n'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
+
+it('shows the change at once, without waiting for the list to be asked again', async () => {
+  vi.mocked(notesApi.update).mockResolvedValue({} as never);
+  vi.mocked(notesApi.getPage).mockReturnValue(new Promise(() => undefined));
+  const front = side('Frente');
+  front.innerHTML = 'Corregida';
+  fireEvent.input(front);
+  save();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByText('Corregida')).toBeInTheDocument();
+});
+
+it('takes the deleted card out at once', async () => {
+  vi.mocked(notesApi.delete).mockResolvedValue(undefined);
+  vi.mocked(notesApi.getPage).mockReturnValue(new Promise(() => undefined));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.queryByRole('button', { name: /^Editar/ })).toBeNull();
+});

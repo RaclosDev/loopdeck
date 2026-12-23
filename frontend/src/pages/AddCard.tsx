@@ -1,4 +1,9 @@
-import { createImportJob } from '../services/noteImport';
+import {
+  createImportJob,
+  listedConcepts,
+  MAX_MASS_LENGTH,
+  missingConcepts,
+} from '../services/noteImport';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateStudyData } from '../lib/queryInvalidation';
 import toast from 'react-hot-toast';
@@ -31,6 +36,7 @@ import { NoDecks } from '../components/NewDeck';
 import InfoPopover from '../components/InfoPopover';
 import FlashCard from '../components/FlashCard';
 import { Button } from '../components/ui/button';
+import { isSavedCopy } from '../lib/savedDecks';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import {
   Dialog,
@@ -76,6 +82,7 @@ export default function AddCard() {
     data: decks = [],
     isLoading: loadingDecks,
     isError: errorDecks,
+    dataUpdatedAt: decksAt,
     refetch: retryDecks,
   } = useDecks();
   const [selectedDeckId, setSelectedDeckId] = useState<string>(
@@ -106,10 +113,11 @@ export default function AddCard() {
   const requestKey = useRef(createRequestKey(savedDraft?.attempt));
 
   const [lookingUpDef, setLookingUpDef] = useState<boolean>(false);
-  /** Definición ya encontrada que sustituiría un dorso con contenido: espera a que el usuario lo confirme. */
-  const [pendingDefinition, setPendingDefinition] = useState<{
-    definition: string;
-    backHtml: string;
+  /** Definición o foto ya elegida que sustituiría un dorso con contenido: espera a que se confirme. */
+  const [replacement, setReplacement] = useState<{
+    what: 'definición' | 'foto';
+    front: string;
+    back: string;
   } | null>(null);
   /** Cara que falta por escribir al intentar guardar. */
   const [missing, setMissing] = useState<'front' | 'back' | null>(null);
@@ -149,9 +157,12 @@ export default function AddCard() {
   const backContentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // A la copia del dispositivo le puede faltar un mazo recién creado en otro: no se cambia por otro
+    // hasta que responda el servidor.
+    if (selectedDeckId && isSavedCopy(decksAt)) return;
     if (decks.length > 0 && !decks.some((deck) => deck.id === selectedDeckId))
       setSelectedDeckId(decks[0].id);
-  }, [decks, selectedDeckId]);
+  }, [decks, decksAt, selectedDeckId]);
 
   // Los editores son divs editables que se rellenan a mano: al desmontarse (modo «En masa») o
   // volver a montarse hay que repintar lo que sigue en el estado, o se guardaría un contenido que
@@ -226,26 +237,22 @@ export default function AddCard() {
     const imgHtml = searchedImage(image);
     setImageSearchModalInfo(null);
     if (field === 'auto') {
-      const back = formatTermHeading(imageSearchModalInfo?.query ?? '');
-      if (frontContentRef.current) frontContentRef.current.innerHTML = imgHtml;
-      if (backContentRef.current) backContentRef.current.innerHTML = back;
-      setFields((prev) => ({ ...prev, front: imgHtml, back }));
+      offerSides('foto', imgHtml, formatTermHeading(imageSearchModalInfo?.query ?? ''));
       return;
     }
     insertImage(field, imgHtml);
   };
 
-  const applyDefinition = (definition: string, backHtml: string) => {
-    // La definición es texto: se inserta como tal para no interpretar HTML ajeno.
-    const text = document.createElement('div');
-    text.textContent = definition;
-    if (frontContentRef.current) frontContentRef.current.innerHTML = text.innerHTML;
-    if (backContentRef.current) backContentRef.current.innerHTML = backHtml;
-    setFields((prev) => ({
-      ...prev,
-      front: text.innerHTML,
-      back: backHtml,
-    }));
+  const applySides = (front: string, back: string) => {
+    if (frontContentRef.current) frontContentRef.current.innerHTML = front;
+    if (backContentRef.current) backContentRef.current.innerHTML = back;
+    setFields((prev) => ({ ...prev, front, back }));
+  };
+
+  /** El término pasa al dorso y lo sustituye: si ya tenía algo escrito, antes se pregunta. */
+  const offerSides = (what: 'definición' | 'foto', front: string, back: string) => {
+    if (hasCardContent(latestFields.current.back)) setReplacement({ what, front, back });
+    else applySides(front, back);
   };
 
   const handleDefinition = async () => {
@@ -268,13 +275,10 @@ export default function AddCard() {
         toast(`El frente ha cambiado: no se ha puesto la definición de «${term}».`);
         return;
       }
-      const backHtml = formatTermHeading(now.front);
-      // El dorso se sustituye: si ya tenía algo escrito, antes se pregunta.
-      if (hasCardContent(now.back)) {
-        setPendingDefinition({ definition: def.definition, backHtml });
-        return;
-      }
-      applyDefinition(def.definition, backHtml);
+      // La definición es texto: se inserta como tal para no interpretar HTML ajeno.
+      const text = document.createElement('div');
+      text.textContent = def.definition;
+      offerSides('definición', text.innerHTML, formatTermHeading(now.front));
     } catch (e: unknown) {
       toast.error(errorMessage(e, 'No se ha podido buscar la definición.'));
     } finally {
@@ -329,7 +333,7 @@ export default function AddCard() {
         if (document.activeElement === backContentRef.current) frontContentRef.current?.focus();
         if (!massInput.trim() && !massImport.pending) forgetDraft();
       }
-      await invalidateStudyData(queryClient, selectedDeckId);
+      void invalidateStudyData(queryClient, selectedDeckId);
       toast.success('Tarjeta añadida');
       if (closeAfter) {
         const deckPage = `/hub/${paramDeckId}`;
@@ -344,15 +348,15 @@ export default function AddCard() {
     }
   };
 
+  const concepts = listedConcepts(massInput);
+  const massLength = concepts.join('\n').length;
+  const massTooLong = massLength > MAX_MASS_LENGTH;
   const handleMassAdd = async () => {
-    if (!massImport.pending && (!massInput.trim() || !selectedDeckId)) return;
-    await massImport.run(async () => {
-      const lines = massInput
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean);
-      const generated = await aiApi.massDefine(lines.join('\n'));
-      return createImportJob(selectedDeckId, generated, addTags(tags, tagInput).join(','));
+    if (!massImport.pending && (concepts.length === 0 || massTooLong || !selectedDeckId)) return;
+    await massImport.run(async (signal) => {
+      const generated = await aiApi.massDefine(concepts.join('\n'), signal);
+      const job = createImportJob(selectedDeckId, generated, addTags(tags, tagInput).join(','));
+      return { ...job, missing: missingConcepts(concepts, job) };
     });
   };
 
@@ -362,12 +366,12 @@ export default function AddCard() {
   useEffect(() => {
     if (importsFinished.current === massImport.finished) return;
     importsFinished.current = massImport.finished;
-    setMassInput('');
+    setMassInput(massImport.missing.join('\n'));
     setCreatedIn(massImport.finishedDeck);
     setDraftNotice(false);
     const now = latestFields.current;
-    if (!now.front.trim() && !now.back.trim()) forgetDraft();
-  }, [massImport.finished, massImport.finishedDeck, forgetDraft]);
+    if (!now.front.trim() && !now.back.trim() && massImport.missing.length === 0) forgetDraft();
+  }, [massImport.finished, massImport.finishedDeck, massImport.missing, forgetDraft]);
 
   const startOver = () => {
     massImport.discard();
@@ -399,6 +403,8 @@ export default function AddCard() {
   useEffect(() => {
     const handler = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        // Con un diálogo abierto no se guarda lo que hay detrás.
+        if (replacement || imageSearchModalInfo) return;
         e.preventDefault();
         if (addMode === 'single') handleAdd(false);
         else handleMassAdd();
@@ -406,7 +412,17 @@ export default function AddCard() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [fields, selectedDeckId, selectedType, tags, tagInput, massInput, addMode]);
+  }, [
+    fields,
+    selectedDeckId,
+    selectedType,
+    tags,
+    tagInput,
+    massInput,
+    addMode,
+    replacement,
+    imageSearchModalInfo,
+  ]);
 
   if (errorDecks)
     return (
@@ -590,15 +606,26 @@ export default function AddCard() {
               setCreatedIn(null);
             }}
             placeholder="Un concepto por línea&#10;Polimorfismo&#10;Herencia&#10;Abstracción"
+            aria-invalid={massTooLong || undefined}
+            aria-describedby={massTooLong ? 'mass-too-long' : undefined}
           />
+          {massTooLong && (
+            <p id="mass-too-long" className="add-card-missing" role="alert">
+              La lista es demasiado larga: como máximo 5.000 caracteres. Hazla en dos tandas.
+            </p>
+          )}
           {tagField}
           <button
             className="btn btn-primary"
             onClick={handleMassAdd}
-            disabled={massImport.running || (!massImport.pending && !massInput.trim())}
+            disabled={
+              massImport.running || (!massImport.pending && (concepts.length === 0 || massTooLong))
+            }
           >
             {massImport.running ? (
-              <span className="spinner-sm" />
+              <>
+                <span className="spinner-sm" /> {massImport.pending ? 'Guardando…' : 'Generando…'}
+              </>
             ) : massImport.pending ? (
               'Reintentar guardado'
             ) : (
@@ -607,6 +634,18 @@ export default function AddCard() {
               </>
             )}
           </button>
+          {massImport.running && !massImport.pending && (
+            <button type="button" className="sheet-action" onClick={massImport.cancel}>
+              Cancelar
+            </button>
+          )}
+          {createdIn && !massImport.running && massImport.missing.length > 0 && (
+            <p role="status" className="import-progress">
+              {massImport.missing.length === 1
+                ? 'Falta 1 concepto que la IA no ha definido. Sigue en la lista.'
+                : `Faltan ${massImport.missing.length} conceptos que la IA no ha definido. Siguen en la lista.`}
+            </p>
+          )}
           {createdIn && !massImport.running && (
             <Link className="sheet-action" to={`/browser?deck=${createdIn}`}>
               Ver tarjetas creadas
@@ -704,32 +743,24 @@ export default function AddCard() {
         </div>
       )}
 
-      <Dialog
-        open={pendingDefinition !== null}
-        onOpenChange={(open) => !open && setPendingDefinition(null)}
-      >
+      <Dialog open={replacement !== null} onOpenChange={(open) => !open && setReplacement(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>¿Sustituir el dorso?</DialogTitle>
             <DialogDescription>
-              La definición irá en el frente y el término en el dorso. Se perderá lo que hay escrito
-              en el dorso.
+              La {replacement?.what} irá en el frente y el término en el dorso. Se perderá lo que
+              hay escrito en el dorso.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex gap-3">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={() => setPendingDefinition(null)}
-            >
+            <Button variant="secondary" className="flex-1" onClick={() => setReplacement(null)}>
               Conservar lo escrito
             </Button>
             <Button
               className="flex-1"
               onClick={() => {
-                if (pendingDefinition)
-                  applyDefinition(pendingDefinition.definition, pendingDefinition.backHtml);
-                setPendingDefinition(null);
+                if (replacement) applySides(replacement.front, replacement.back);
+                setReplacement(null);
               }}
             >
               Sustituir

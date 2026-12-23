@@ -24,12 +24,22 @@ describe('lookupDefinition', () => {
     const fetchMock = vi.fn(async () => new Response('', { status: 503 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await lookupDefinition('cucaracha');
+    // No se ha podido buscar: no es lo mismo que no haberla encontrado.
+    await expect(lookupDefinition('cucaracha')).rejects.toThrow('503');
 
     expect(fetchMock.mock.calls[0]).toHaveLength(2);
     expect((fetchMock.mock.calls[0] as unknown[])[1]).toMatchObject({
       signal: expect.any(AbortSignal),
     });
+  });
+
+  it('dice que no hay definición solo si se ha podido buscar', async () => {
+    vi.mocked(aiApi.definition).mockResolvedValue({ definition: '' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ query: { pages: [{ missing: true }] } }))),
+    );
+    expect(await lookupDefinition('xyzzy')).toBeNull();
   });
 
   it('sigue las redirecciones de Wikipedia cuando la IA no responde', async () => {

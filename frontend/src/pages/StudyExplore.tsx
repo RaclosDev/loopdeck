@@ -8,6 +8,7 @@ import { cardHtml } from '../lib/cardHtml';
 import { useStudyNotes } from '../hooks/useStudyNotes';
 import StudyMore from '../components/StudyMore';
 import FlashCard from '../components/FlashCard';
+import ListenButton from '../components/ListenButton';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useUnsavedWork } from '../lib/reloadGuard';
 import { useReturnToDeck } from '../utils/returnToDeck';
@@ -104,7 +105,19 @@ function StudyExplore() {
         deckName={deck.name}
         title="Paseo"
         onBack={returnToDeck}
-        end={<StudyCount current={currentIndex + 1} total={total} />}
+        end={
+          <>
+            {currentNote && (
+              <ListenButton
+                deckId={deckId}
+                html={isFlipped ? backHtml : frontHtml}
+                side={isFlipped && currentNote.noteType !== 'cloze' ? 'back' : 'front'}
+                face={`${currentNote.id}-${isFlipped}`}
+              />
+            )}
+            <StudyCount current={currentIndex + 1} total={total} />
+          </>
+        }
       />
 
       <div className="explore-stage">

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createImportJob, saveImportJob } from './noteImport';
+import { createImportJob, missingConcepts, saveImportJob } from './noteImport';
 import { notesApi } from './api';
 vi.mock('./api', () => ({ notesApi: { importBulk: vi.fn() } }));
 
@@ -31,4 +31,17 @@ describe('resumable bulk save', () => {
     expect(save.mock.calls[2][2]).toBe(retryKey);
     expect(job.saved).toBe(205);
   });
+});
+
+it.each([
+  [['1-butanol', '2-butanol', 'Éter'], ['1-butanol', 'éter'], ['2-butanol']],
+  [['Mitosis', 'Meiosis', 'Ósmosis'], ['Mitosis', 'Mitosis', 'Ósmosis'], ['Meiosis']],
+  [['1. Uno', '2) Dos'], ['Uno', 'Dos'], []],
+  [['perro, gato, pez'], ['perro', 'gato', 'pez'], []],
+])('of %j, with cards for %j, %j are missing', (asked, made, missing) => {
+  const job = createImportJob(
+    'd',
+    made.map((front) => ({ front, back: 'x' })),
+  );
+  expect(missingConcepts(asked, job)).toEqual(missing);
 });

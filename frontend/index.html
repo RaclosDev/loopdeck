@@ -130,10 +130,12 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        #boot-splash,
-        #boot-splash img {
+        #boot-splash {
           transition: none;
-          animation: none;
+        }
+        /* Aparece a su hora, pero de golpe. */
+        #boot-splash img {
+          animation-duration: 1ms;
         }
       }
     </style>

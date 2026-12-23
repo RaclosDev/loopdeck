@@ -80,9 +80,13 @@ export const decksApi = {
 };
 
 export const accountApi = {
-  /** Zona horaria de la cuenta: con ella decide el servidor cuándo empieza el día de estudio. */
-  setTimeZone: async (timeZone: string): Promise<void> => {
-    await api.put('/users/me/time-zone', { timeZone });
+  /**
+   * Zona horaria de la cuenta: con ella decide el servidor cuándo empieza el día de estudio.
+   * @returns si la cuenta tenía otra zona hasta ahora.
+   */
+  setTimeZone: async (timeZone: string): Promise<boolean> => {
+    const res = await api.put<{ changed: boolean }>('/users/me/time-zone', { timeZone });
+    return res.data?.changed === true;
   },
   /** Todos los datos de la cuenta en JSON, listos para descargar. */
   exportData: async (): Promise<Blob> => {
@@ -277,8 +281,8 @@ export const aiApi = {
     const res = await api.get('/ai/definition', { params: { word }, timeout: 20_000 });
     return res.data;
   },
-  chat: async (prompt: string, context?: string, signal?: AbortSignal): Promise<AiChatResponse> => {
-    const res = await api.post('/ai/chat', { prompt, context } as AiChatPayload, {
+  chat: async (payload: AiChatPayload, signal?: AbortSignal): Promise<AiChatResponse> => {
+    const res = await api.post('/ai/chat', payload, {
       timeout: SLOW_REQUEST_TIMEOUT_MS,
       signal,
     });
@@ -291,9 +295,10 @@ export const aiApi = {
       reason: reason?.trim() || undefined,
     });
   },
-  massDefine: async (words: string): Promise<unknown> => {
+  massDefine: async (words: string, signal?: AbortSignal): Promise<unknown> => {
     const res = await api.post('/ai/mass-define', { words } as AiMassDefinePayload, {
       timeout: SLOW_REQUEST_TIMEOUT_MS,
+      signal,
     });
     return res.data;
   },

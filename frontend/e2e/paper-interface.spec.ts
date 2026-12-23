@@ -450,7 +450,7 @@ test('login, registration and safe errors', async ({ page }) => {
   await page.getByLabel('Contraseña', { exact: true }).fill('fixture-only');
   await page.locator('button[type=submit]').click();
   // Puede ser la primera vez: se ofrece crear la cuenta en vez de darlo por error.
-  const offer = page.getByRole('group', { name: /No hay ninguna cuenta con estos datos/ });
+  const offer = page.getByRole('group', { name: /No se ha podido entrar con estos datos/ });
   await expect(offer).toBeFocused();
   await expect(offer.getByRole('button', { name: 'Crear cuenta nueva' })).toBeVisible();
   await noOverflow(page);
@@ -748,7 +748,12 @@ test('the notes of a deck fill the screen on a phone and can be retried, replace
   await dialog.getByRole('button', { name: 'Cambiar' }).click();
   await (
     await chooser
-  ).setFiles({ name: 'otro.docx', mimeType: 'application/zip', buffer: Buffer.from('PK') });
+  ).setFiles({
+    name: 'otro.docx',
+    mimeType: 'application/zip',
+    // El principio y el índice de un zip vacío: lo mínimo que la app da por entero.
+    buffer: Buffer.concat([Buffer.from('PK\x03\x04PK\x05\x06', 'latin1'), Buffer.alloc(18)]),
+  });
   await expect(page.getByText('Apuntes cambiados')).toBeVisible();
   // Al cambiarlos se vuelven a descargar.
   await expect.poll(() => calls.slice(-2)).toEqual(['POST', 'GET']);
@@ -1051,7 +1056,7 @@ test('review returns to decks and advances before a delayed save completes', asy
 test('review entered from studying returns to its deck hub with Escape', async ({ page }) => {
   await fixture(page);
   await page.goto('/hub/paper-deck');
-  await page.getByRole('link', { name: 'Repasar 9 tarjetas' }).click();
+  await page.getByRole('link', { name: 'Hacer 9 repasos' }).click();
   await expect(page.getByRole('button', { name: 'Mostrar respuesta', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/hub/paper-deck');

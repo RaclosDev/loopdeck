@@ -8,6 +8,7 @@ import LogoutDialog from './LogoutDialog';
 import ThemeToggle from './ThemeToggle';
 import { syncThemeColor, useTheme } from '../utils/theme';
 import { DEMO, EMBED } from '../demo/mode';
+import Avatar from './Avatar';
 import AndroidUpdatePrompt from './AndroidUpdatePrompt';
 import { useBackToClose } from '../hooks/useBackToClose';
 import { moveMenuFocus } from '../utils/menuKeys';
@@ -76,7 +77,6 @@ export default function Layout() {
   const [loggingOut, setLoggingOut] = useState(false);
   // En la demo es «salir», y no hay nada que confirmar.
   const askLogout = () => (DEMO ? void logout() : setLoggingOut(true));
-  const userInitial = (user?.name?.trim()[0] ?? 'U').toUpperCase();
   const deferredPrompt = useStore((s) => s.deferredPrompt);
   const setDeferredPrompt = useStore((s) => s.setDeferredPrompt);
 
@@ -287,11 +287,7 @@ export default function Layout() {
                   aria-expanded={accountMenuOpen}
                   onClick={() => setAccountMenuOpen((open) => !open)}
                 >
-                  {user?.picture ? (
-                    <img src={user.picture} alt="" referrerPolicy="no-referrer" />
-                  ) : (
-                    <span aria-hidden="true">{userInitial}</span>
-                  )}
+                  <Avatar name={user?.name} picture={user?.picture} />
                 </button>
                 {accountMenuOpen && (
                   <div

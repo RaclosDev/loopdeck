@@ -6,7 +6,16 @@ import DeckMenu from './DeckMenu';
 import { StudyTally, pendingCards } from './StudyCounts';
 
 /** Un mazo de la lista: tocar la hoja lo abre y el botón empieza el repaso. */
-export default function DeckSheet({ deck, stats }: { deck: Deck; stats?: DeckStats }) {
+export default function DeckSheet({
+  deck,
+  stats,
+  loading = false,
+}: {
+  deck: Deck;
+  stats?: DeckStats;
+  /** Los recuentos están en camino: su hueco queda reservado. */
+  loading?: boolean;
+}) {
   const due = stats ? pendingCards(stats) : 0;
   return (
     <article
@@ -21,7 +30,11 @@ export default function DeckSheet({ deck, stats }: { deck: Deck; stats?: DeckSta
           </Link>
         </h2>
         <div className="deck-sheet-meta">
-          <span>{stats ? cardsText(deckSize(stats)) : 'Recuento no disponible'}</span>
+          {loading ? (
+            <span className="animate-pulse deck-sheet-wait" aria-hidden="true" />
+          ) : (
+            <span>{stats ? cardsText(deckSize(stats)) : 'Recuento no disponible'}</span>
+          )}
           {stats && due > 0 && <StudyTally counts={stats} />}
           {stats && stats.totalCount > 0 && due === 0 && (
             <span className="deck-up-to-date">
@@ -44,6 +57,7 @@ export default function DeckSheet({ deck, stats }: { deck: Deck; stats?: DeckSta
           <span className="sr-only"> de {deck.name}</span>
         </Link>
       )}
+      {loading && <span className="animate-pulse deck-sheet-go is-waiting" aria-hidden="true" />}
       <DeckMenu deck={deck} />
     </article>
   );

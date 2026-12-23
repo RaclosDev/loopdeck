@@ -1002,10 +1002,15 @@ body.dark-mode .brand span:first-child {
 .today-sheet--loading {
   display: grid;
   place-items: center;
-  min-height: 232px;
+}
+.today-sheet--loading,
+.today-sheet.is-held {
+  min-height: 220px;
+  align-content: center;
 }
 @media (min-width: 769px) {
-  .today-sheet--loading {
+  .today-sheet--loading,
+  .today-sheet.is-held {
     min-height: 160px;
   }
 }

@@ -5,17 +5,12 @@ import { invalidateStudyData } from '../lib/queryInvalidation';
 import toast from 'react-hot-toast';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { errorMessage } from '../lib/errorMessage';
-import { useUnsavedWork } from '../lib/reloadGuard';
 import { cardExcerpt } from '../lib/cardHtml';
-import { hasCardContent, sanitizeHtml } from '../lib/utils';
 import { readableText } from '../utils/quizOptions';
-import { insertAtCursor } from '../utils/insertAtCursor';
-import { imageQuery, searchedImage } from '../utils/imageSearch';
-import ImageTools from '../components/ImageTools';
-import ImageSearchModal from '../components/ImageSearchModal';
-import { handleCardPaste } from '../utils/imageUtils';
-import { editedTags, tagList } from '../lib/tags';
-import { isAxiosError } from 'axios';
+import NoteEditor from '../components/NoteEditor';
+import { GONE_NOTE, isGone } from '../lib/goneNote';
+import { tagList } from '../lib/tags';
+import type { NotePage } from '../types';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { notesApi } from '../services/api';
@@ -32,7 +27,7 @@ import {
 } from '../components/ui/dialog';
 import { Skeleton } from '../components/ui/skeleton';
 import { SelectMenu } from '@/components/ui/select-menu';
-import { Trash2, Search, Loader2, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 type BrowserNote = Note & { parsedFields: Record<string, string>; state: string };
 
@@ -43,10 +38,6 @@ const phaseOf = (state: string) => {
 };
 const frontOf = (note: BrowserNote) =>
   note.parsedFields.front || filledCloze(note.parsedFields.text || '');
-const readableTags = (tags?: string) => tagList(tags).join(', ');
-
-/** Se borró en otro dispositivo o pestaña con esta lista abierta. */
-const isGone = (error: unknown) => isAxiosError(error) && error.response?.status === 404;
 
 export default function Browser() {
   const queryClient = useQueryClient();
@@ -67,7 +58,6 @@ export default function Browser() {
   const page = Math.min(100_000, Math.max(0, Math.floor(Number(searchParams.get('page')) || 0)));
   const [searchQuery, setSearchQuery] = useState(search);
   const [editingNote, setEditingNote] = useState<BrowserNote | null>(null);
-  const [editTags, setEditTags] = useState('');
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const dialogOpen = editingNote !== null || deletingNoteId !== null;
   useEffect(() => setSearchQuery(search), [search]);
@@ -101,13 +91,6 @@ export default function Browser() {
     setSearchParams({}, { replace: true });
   };
 
-  const [editFront, setEditFront] = useState('');
-  const [editBack, setEditBack] = useState('');
-  /** Cara que falta por escribir al intentar guardar. */
-  const [missing, setMissing] = useState<'front' | 'back' | null>(null);
-  const editFrontRef = useRef<HTMLDivElement>(null);
-  const editBackRef = useRef<HTMLDivElement>(null);
-  const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const {
@@ -158,87 +141,20 @@ export default function Browser() {
       changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1)));
   }, [browserData, updatingNotes, page]);
 
-  const originalFront = (note: BrowserNote) =>
-    note.parsedFields[note.noteType === 'cloze' ? 'text' : 'front'] || '';
-  const handleEditClick = (note: BrowserNote) => {
-    setEditingNote(note);
-    setMissing(null);
-    setEditFront(originalFront(note));
-    setEditBack(note.parsedFields.back || '');
-    setEditTags(readableTags(note.tags));
-  };
-
-  const editChanged =
-    !!editingNote &&
-    (editFront !== originalFront(editingNote) ||
-      editBack !== (editingNote.parsedFields.back || '') ||
-      editTags !== readableTags(editingNote.tags));
-  useUnsavedWork(editChanged);
-  const [discarding, setDiscarding] = useState(false);
-  /** Cierra la edición; si hay cambios, antes pregunta (tocar fuera o «atrás» es fácil sin querer). */
-  const closeEdit = () => {
-    if (saving) return;
-    if (editChanged) setDiscarding(true);
-    else setEditingNote(null);
-  };
-
-  const [searchingImage, setSearchingImage] = useState<'front' | 'back' | null>(null);
-  const insertImage = (side: 'front' | 'back', html: string) => {
-    const editor = (side === 'front' ? editFrontRef : editBackRef).current;
-    insertAtCursor(editor, html);
-    if (!editor) return;
-    (side === 'front' ? setEditFront : setEditBack)(editor.innerHTML);
-    if (missing === side) setMissing(null);
-  };
-  const sideHeading = (side: 'front' | 'back', name: string) => (
-    <div className="note-edit-heading">
-      <span className="form-label text-sm">{name}</span>
-      <ImageTools
-        side={side === 'front' ? 'frente' : 'dorso'}
-        onUpload={(html) => insertImage(side, html)}
-        onSearch={() => setSearchingImage(side)}
-      />
-    </div>
-  );
-
   const forgetGoneNote = () => {
     setEditingNote(null);
-    toast.error('Esa tarjeta ya no existe: se ha borrado en otro sitio.');
+    toast.error(GONE_NOTE);
     void invalidateStudyData(queryClient);
   };
 
-  const handleSaveEdit = async () => {
-    if (!editingNote) return;
-    const cloze = editingNote.noteType === 'cloze';
-    const empty = !hasCardContent(editFront)
-      ? 'front'
-      : !cloze && !hasCardContent(editBack)
-        ? 'back'
-        : null;
-    setMissing(empty);
-    if (empty) return (empty === 'front' ? editFrontRef : editBackRef).current?.focus();
-    setSaving(true);
-    try {
-      const fields = { ...editingNote.parsedFields };
-      if (editingNote.noteType === 'cloze') fields.text = editFront;
-      else {
-        fields.front = editFront;
-        fields.back = editBack;
-      }
-      const newFieldsJson = JSON.stringify(fields);
-      await notesApi.update(editingNote.id, {
-        fieldsJson: newFieldsJson,
-        tags: editedTags(editingNote.tags, editTags),
-      });
-      await invalidateStudyData(queryClient);
-      setEditingNote(null);
-      toast.success('Tarjeta guardada');
-    } catch (error) {
-      if (isGone(error)) return forgetGoneNote();
-      toast.error(errorMessage(error, 'No se ha podido guardar la tarjeta.'));
-    } finally {
-      setSaving(false);
-    }
+  /** Lo que el servidor ya ha confirmado se ve en la lista al momento; el resto se renueva detrás. */
+  const showInList = async (change: (page: NotePage) => NotePage) => {
+    await queryClient.cancelQueries({ queryKey: ['notePage'] });
+    queryClient.setQueriesData<NotePage>(
+      { queryKey: ['notePage'] },
+      (page) => page && change(page),
+    );
+    void invalidateStudyData(queryClient);
   };
 
   const confirmDelete = async () => {
@@ -247,7 +163,10 @@ export default function Browser() {
     try {
       await notesApi.delete(deletingNoteId);
       setEditingNote(null);
-      await invalidateStudyData(queryClient);
+      await showInList((shown) => {
+        const items = shown.items.filter((item) => item.note.id !== deletingNoteId);
+        return { ...shown, items, total: shown.total - (shown.items.length - items.length) };
+      });
       toast.success('Tarjeta eliminada');
     } catch (error) {
       if (isGone(error)) return forgetGoneNote();
@@ -397,7 +316,7 @@ export default function Browser() {
                   type="button"
                   className="note-row-open"
                   aria-label={`Editar «${excerpts[index].name}»`}
-                  onClick={() => handleEditClick(note)}
+                  onClick={() => setEditingNote(note)}
                 />
               </li>
             );
@@ -432,161 +351,21 @@ export default function Browser() {
           </Button>
         </nav>
       )}
-      <Dialog open={!!editingNote} onOpenChange={(open) => !open && closeEdit()}>
-        <DialogContent
-          className="max-w-[500px]"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            const editor = editFrontRef.current;
-            if (!editor) return;
-            // Se sigue por el final del texto.
-            editor.focus();
-            const cursor = window.getSelection();
-            cursor?.selectAllChildren(editor);
-            cursor?.collapseToEnd();
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || saving) return;
-            event.preventDefault();
-            void handleSaveEdit();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Editar tarjeta</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-4 my-4">
-            <div>
-              {sideHeading(
-                'front',
-                editingNote?.noteType === 'cloze' ? 'Texto con huecos' : 'Frente',
-              )}
-              <div
-                ref={editFrontRef}
-                className={`form-input min-h-[80px] p-3${missing === 'front' ? ' is-missing' : ''}`}
-                contentEditable
-                role="textbox"
-                aria-multiline="true"
-                aria-label="Frente de la tarjeta"
-                aria-invalid={missing === 'front'}
-                aria-describedby={missing === 'front' ? 'edit-front-missing' : undefined}
-                tabIndex={0}
-                dangerouslySetInnerHTML={{
-                  __html: sanitizeHtml(
-                    editingNote?.parsedFields[
-                      editingNote.noteType === 'cloze' ? 'text' : 'front'
-                    ] || '',
-                  ),
-                }}
-                onPaste={(e) => void handleCardPaste(e)}
-                onInput={(e) => {
-                  setEditFront(e.currentTarget.innerHTML);
-                  if (missing === 'front') setMissing(null);
-                }}
-              />
-              {missing === 'front' && (
-                <p className="field-missing" id="edit-front-missing" role="alert">
-                  {editingNote?.noteType === 'cloze' ? 'Escribe el texto' : 'Escribe el frente'}
-                </p>
-              )}
-            </div>
-            {editingNote?.noteType !== 'cloze' && (
-              <div>
-                {sideHeading('back', 'Dorso')}
-                <div
-                  ref={editBackRef}
-                  className={`form-input min-h-[80px] p-3${missing === 'back' ? ' is-missing' : ''}`}
-                  contentEditable
-                  role="textbox"
-                  aria-multiline="true"
-                  aria-label="Dorso de la tarjeta"
-                  aria-invalid={missing === 'back'}
-                  aria-describedby={missing === 'back' ? 'edit-back-missing' : undefined}
-                  tabIndex={0}
-                  dangerouslySetInnerHTML={{
-                    __html: sanitizeHtml(editingNote?.parsedFields.back || ''),
-                  }}
-                  onPaste={(e) => void handleCardPaste(e)}
-                  onInput={(e) => {
-                    setEditBack(e.currentTarget.innerHTML);
-                    if (missing === 'back') setMissing(null);
-                  }}
-                />
-                {missing === 'back' && (
-                  <p className="field-missing" id="edit-back-missing" role="alert">
-                    Escribe el dorso
-                  </p>
-                )}
-              </div>
-            )}
-            <div>
-              <label htmlFor="edit-tags" className="form-label mb-1 block text-sm">
-                Etiquetas
-              </label>
-              <input
-                id="edit-tags"
-                className="form-input w-full"
-                autoComplete="off"
-                placeholder="Separadas por comas"
-                value={editTags}
-                onChange={(e) => setEditTags(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter className="note-edit-actions gap-3">
-            <Button
-              variant="ghost"
-              className="note-delete"
-              disabled={saving}
-              onClick={() => editingNote && setDeletingNoteId(editingNote.id)}
-            >
-              <Trash2 aria-hidden="true" /> Eliminar
-            </Button>
-            <Button className="flex-1" onClick={handleSaveEdit} disabled={saving}>
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Guardar'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {searchingImage && (
-        <ImageSearchModal
-          isOpen
-          initialQuery={imageQuery(
-            ...(searchingImage === 'front' ? [editFront, editBack] : [editBack, editFront]).map(
-              readableText,
+      <NoteEditor
+        note={editingNote}
+        onClose={() => setEditingNote(null)}
+        onSaved={(saved) =>
+          void showInList((shown) => ({
+            ...shown,
+            items: shown.items.map((item) =>
+              item.note.id === saved.id ? { ...item, note: saved } : item,
             ),
-          )}
-          onSelect={(image) => {
-            setSearchingImage(null);
-            insertImage(searchingImage, searchedImage(image));
-          }}
-          onClose={() => setSearchingImage(null)}
-        />
-      )}
-
-      <Dialog open={discarding} onOpenChange={setDiscarding}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>¿Descartar los cambios?</DialogTitle>
-          </DialogHeader>
-          <p className="text-muted-foreground text-sm my-2">No se han guardado.</p>
-          <DialogFooter className="mt-4 flex gap-3">
-            <Button variant="secondary" className="flex-1" onClick={() => setDiscarding(false)}>
-              Seguir editando
-            </Button>
-            <Button
-              variant="destructive"
-              className="flex-1"
-              onClick={() => {
-                setDiscarding(false);
-                setEditingNote(null);
-              }}
-            >
-              Descartar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          }))
+        }
+        onOutdated={() => void invalidateStudyData(queryClient)}
+        onGone={forgetGoneNote}
+        onDelete={(note) => setDeletingNoteId(note.id)}
+      />
 
       <Dialog open={!!deletingNoteId} onOpenChange={(open) => !open && setDeletingNoteId(null)}>
         <DialogContent>

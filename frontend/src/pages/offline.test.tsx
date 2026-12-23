@@ -83,14 +83,16 @@ it.each([
     open(path);
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByText(/Sin resultados|Aún no hay|No hay plantillas/)).toBeNull();
-    setOnline(true);
     api().mockResolvedValue(
       ({
         '/browser': { items: [{ note, state: 'new' }], total: 1 },
         '/hub/deck/guide': { notes: [note], total: 1, next: null },
       }[path] ?? []) as never,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    const retry = screen.getByRole('button', { name: 'Reintentar' });
+    // Los modos de estudio se recuperan solos al volver la red; en las listas se pide a mano.
+    setOnline(true);
+    if (path !== '/hub/deck/guide') fireEvent.click(retry);
     await waitFor(() => expect(screen.queryByText(text)).toBeNull());
   },
 );

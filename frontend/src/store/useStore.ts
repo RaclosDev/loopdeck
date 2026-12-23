@@ -13,7 +13,6 @@ interface Settings {
   showTimer: boolean;
   animationsEnabled: boolean;
   studyOrder: string;
-  theme: 'dark' | 'light';
 }
 
 interface StoreState {
@@ -35,7 +34,6 @@ const useStore = create<StoreState>()(
         showTimer: false,
         animationsEnabled: true,
         studyOrder: 'new_first',
-        theme: 'light',
       },
       updateSettings: (newSettings: Partial<Settings>) =>
         set((s) => ({ settings: { ...s.settings, ...newSettings } })),

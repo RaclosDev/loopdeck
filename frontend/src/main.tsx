@@ -22,6 +22,7 @@ import { startErrorReporting } from './lib/clientErrors';
 import { createQueryClient } from './lib/queryClient';
 
 import { applyThemeColor } from './utils/colorHelper';
+import { followSystemTheme } from './utils/theme';
 import { EMBED } from './demo/mode';
 import { rememberAndroidApp } from './services/androidApp';
 import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
@@ -44,6 +45,8 @@ const savedColor = localStorage.getItem('loopdeck_custom_color');
 if (savedColor) {
   applyThemeColor(savedColor);
 }
+
+followSystemTheme();
 
 if ('serviceWorker' in navigator && !EMBED) startAppUpdates();
 if (import.meta.env.PROD) startErrorReporting();

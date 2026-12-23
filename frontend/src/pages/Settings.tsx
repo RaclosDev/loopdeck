@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar';
 import { DEMO } from '../demo/mode';
 import useStore from '../store/useStore';
 import { ChevronRight, Download, LogOut } from 'lucide-react';
@@ -5,7 +6,7 @@ import { useState } from 'react';
 import { PRIVACY_PATH, TERMS_PATH } from '../lib/authRedirect';
 import { useAuth } from '../context/AuthContext';
 import { applyThemeColor } from '../utils/colorHelper';
-import { setTheme, useTheme } from '../utils/theme';
+import { setTheme, useThemeChoice, type ThemeChoice } from '../utils/theme';
 import { SegmentedControl } from '../components/ui/segmented-control';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -42,12 +43,8 @@ export default function Settings() {
   const [customColor, setCustomColor] = useState(
     localStorage.getItem('loopdeck_custom_color') || '#0b5f74',
   );
-  const currentTheme = useTheme();
+  const themeChoice = useThemeChoice();
 
-  const handleThemeChange = (newTheme: 'dark' | 'light') => {
-    setTheme(newTheme);
-    updateSettings({ theme: newTheme });
-  };
   const [showClearModal, setShowClearModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -132,11 +129,7 @@ export default function Settings() {
       {user && (
         <div className="settings-user">
           <span className="settings-avatar" aria-hidden="true">
-            {user.picture ? (
-              <img src={user.picture} alt="" referrerPolicy="no-referrer" />
-            ) : (
-              user.name?.charAt(0).toUpperCase() || '?'
-            )}
+            <Avatar name={user.name} picture={user.picture} />
           </span>
           <div>
             <p>{user.name}</p>
@@ -158,9 +151,10 @@ export default function Settings() {
               options={[
                 { value: 'light', label: 'Claro' },
                 { value: 'dark', label: 'Oscuro' },
+                { value: 'auto', label: 'Auto' },
               ]}
-              value={currentTheme}
-              onChange={(value) => handleThemeChange(value === 'dark' ? 'dark' : 'light')}
+              value={themeChoice}
+              onChange={(value) => setTheme(value as ThemeChoice)}
             />
           </div>
           <div className="row-item settings-colors">

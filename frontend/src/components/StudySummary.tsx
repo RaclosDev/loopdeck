@@ -13,11 +13,17 @@ export default function StudySummary({
   stats,
   action,
   returning,
+  note,
+  held = false,
 }: {
   stats: DeckStats[];
   /** «1 tarjeta vuelve a las 14:32»: aún no está pendiente, pero hoy no se ha terminado. */
   returning?: string;
   action?: ReactNode;
+  /** De cuándo son los recuentos, si aún no son los del servidor. */
+  note?: string;
+  /** Conserva el alto que ocupaba mientras cargaba. */
+  held?: boolean;
 }) {
   const counts = STATES.map((state) => ({
     ...state,
@@ -25,9 +31,13 @@ export default function StudySummary({
   }));
   const total = counts.reduce((sum, state) => sum + state.count, 0);
   return (
-    <section className="paper-sheet today-sheet" aria-labelledby="study-summary-title">
+    <section
+      className={`paper-sheet today-sheet${held ? ' is-held' : ''}`}
+      aria-labelledby="study-summary-title"
+    >
       <h2 id="study-summary-title" className="sheet-eyebrow">
         Para hoy
+        {note && <span className="sheet-eyebrow__note"> · {note}</span>}
       </h2>
       <p className="today-total">
         {total === 0 ? (

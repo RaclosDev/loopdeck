@@ -4,6 +4,7 @@ import { googleLogout } from '@react-oauth/google';
 import { jwtDecode, JwtPayload } from 'jwt-decode';
 import { purgeDraftsExcept } from '../lib/cardDraft';
 import { adoptAccount } from '../lib/offlineCache';
+import { showSavedDecks } from '../lib/savedDecks';
 import { TOKEN_KEY, endLocalSession, revokeRefreshCookie } from '../lib/session';
 import { refreshAcrossTabs } from '../lib/refreshLock';
 import { DEMO, DEMO_TOKEN, leaveDemo } from '../demo/mode';
@@ -95,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const decoded = jwtDecode<CustomJwtPayload>(stored);
           await synchronizeIdentity(stored);
           known = userFromToken(stored);
+          if (!DEMO && known.id) await showSavedDecks(queryClient, known.id);
           expired = !!decoded.exp && decoded.exp * 1000 < Date.now() + EXPIRY_LEEWAY_MS;
         } catch (err) {
           console.error('Token inválido', err);
