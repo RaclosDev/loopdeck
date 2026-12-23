@@ -73,15 +73,8 @@ export default function ImageSearchModal({
       } else {
         setTimeout(() => inputRef.current?.focus(), 100);
       }
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          onClose();
-        }
-      };
-      window.addEventListener('keydown', handleKeyDown);
       return () => {
         document.body.style.overflow = '';
-        window.removeEventListener('keydown', handleKeyDown);
       };
     } else {
       document.body.style.overflow = '';
@@ -92,7 +85,7 @@ export default function ImageSearchModal({
       setError(null);
       setNotFound(false);
     }
-  }, [isOpen, initialQuery, handleSearch, onClose]);
+  }, [isOpen, initialQuery, handleSearch]);
 
   const searchImages = (e: React.FormEvent) => {
     e.preventDefault();

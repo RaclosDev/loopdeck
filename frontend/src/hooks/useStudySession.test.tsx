@@ -7,11 +7,17 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { studyApi } from '../services/api';
 import { setReturningCard, useReturningCards } from '../lib/returningCards';
+import { rememberAnswer, savedCards } from '../lib/savedBatch';
 import { useStudySession } from './useStudySession';
 import type { DueCardDto, StudyBatch } from '../types';
 
 vi.mock('../services/api', () => ({
   studyApi: { getBatch: vi.fn(), reviewCard: vi.fn(), restoreCard: vi.fn() },
+}));
+vi.mock('../lib/savedBatch', () => ({
+  savedCards: vi.fn(async () => []),
+  rememberBatch: vi.fn(),
+  rememberAnswer: vi.fn(),
 }));
 const pair = { card: { id: 'one', state: 'new' }, note: { id: 'note' } } as DueCardDto;
 const batch = (items = [pair]): StudyBatch => ({
@@ -19,8 +25,11 @@ const batch = (items = [pair]): StudyBatch => ({
   counts: { newCount: items.length, learningCount: 0, reviewCount: 0, totalCount: items.length },
   hasMore: false,
 });
-function session(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
-  return renderHook(() => useStudySession('deck', 'new_first'), {
+function session(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  account?: string,
+) {
+  return renderHook(() => useStudySession('deck', 'new_first', account), {
     wrapper: ({ children }) => (
       <StrictMode>
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -427,7 +436,8 @@ it('a late background block cannot reinsert a card after rating it', async () =>
   act(() => result.current.handleFlip());
   await act(() => result.current.handleRate(4));
   expect(result.current.isComplete).toBe(true);
-  expect(studyApi.getBatch).toHaveBeenCalledTimes(2);
+  // La tanda entera que canceló la respuesta, su repetición y la de la cola vacía.
+  expect(studyApi.getBatch).toHaveBeenCalledTimes(3);
 });
 
 it('does not complete from an empty preview that still reports pending cards', async () => {
@@ -645,4 +655,48 @@ it.each([
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('goes on without network with the batch saved in the device, and only without network', async () => {
+  vi.mocked(studyApi.getBatch).mockRejectedValue(new Error('offline'));
+  vi.mocked(studyApi.reviewCard).mockRejectedValue(new Error('offline'));
+  vi.mocked(savedCards).mockResolvedValue([pair]);
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  const failed = session(undefined, 'ana');
+  await waitFor(() => expect(failed.result.current.loadError).toBe(true));
+  failed.unmount();
+
+  online.mockReturnValue(false);
+  const { result } = session(undefined, 'ana');
+  await waitFor(() => expect(result.current.queue).toHaveLength(1));
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.counts.new).toBe(1);
+  act(() => result.current.handleFlip());
+  await act(async () => void (await result.current.handleRate(3)));
+  expect(rememberAnswer).toHaveBeenCalledWith('ana', 'deck', pair.card);
+  expect(result.current.saveError).toBe(true);
+  online.mockRestore();
+});
+
+it('asks for the counts of the decks when the queue ends, not after every answer', async () => {
+  const client = new QueryClient();
+  const refetched = vi.spyOn(client, 'invalidateQueries');
+  const second = { ...pair, card: { ...pair.card, id: 'two' } };
+  vi.mocked(studyApi.getBatch)
+    .mockResolvedValueOnce(batch([pair, second]))
+    .mockResolvedValue(batch([]));
+  vi.mocked(studyApi.reviewCard).mockResolvedValue({ card: pair.card, reviewId: 'ok' });
+  const { result } = session(client);
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  const counts = () =>
+    refetched.mock.calls
+      .map(([filters]) => filters!)
+      .filter(({ queryKey }) => queryKey?.[0] === 'deckStats')
+      .map(({ refetchType }) => refetchType);
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(4));
+  expect(counts()).toEqual(['none']);
+  act(() => result.current.handleFlip());
+  await act(() => result.current.handleRate(4));
+  expect(counts()).toEqual(['none', 'active']);
 });

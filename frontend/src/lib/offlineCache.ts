@@ -29,8 +29,9 @@ export const lastAccount = () => localStorage.getItem(LAST_ACCOUNT_KEY);
 /**
  * Lista blanca de lo que se guarda para consultar sin conexión: los mazos, sus estadísticas y sus
  * notas. Todo lo demás se queda fuera a propósito: la exportación, los documentos, las passkeys,
- * el perfil, la IA, las plantillas y la sesión no deben quedarse en el disco, y la cola de estudio
- * (/study) tampoco: una cola antigua serviría tarjetas ya repasadas.
+ * el perfil, la IA, las plantillas y la sesión no deben quedarse en el disco. La cola de estudio
+ * (/study) tampoco la guarda el service worker, porque serviría tarjetas ya repasadas: la guarda la app,
+ * que sabe cuáles se han respondido (ver savedBatch.ts).
  */
 const DECKS = /^\/api\/decks$/;
 const STATS = /^\/api\/decks\/stats$/;
@@ -40,6 +41,13 @@ const NOTE_PAGES = /^\/api\/(?:decks\/[^/]+\/)?notes\/page$/;
 const NOTE_TAGS = /^\/api\/(?:decks\/[^/]+\/)?notes\/tags$/;
 const CARD_STATES = /^\/api\/decks\/[^/]+\/card-states$/;
 const STUDY_NOTES = /^\/api\/decks\/[^/]+\/study-notes$/;
+/**
+ * La tanda de repaso que guarda la app de un mazo; no es una ruta del servidor. Se tira al cambiar o borrar el
+ * mazo; al editar una tarjeta la corrige la propia app, sin dejar sin repaso a los demás mazos.
+ */
+const savedBatchOf = (deckPath: string) =>
+  new RegExp(`^${deckPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/study/saved-(?:batch|answers)$`);
+const ONE_DECK = /^\/api\/decks\/[^/]+$/;
 const OFFLINE_API_PATHS = [
   DECKS,
   STATS,
@@ -53,6 +61,8 @@ const OFFLINE_API_PATHS = [
 
 /** Escrituras que dejan antigua parte de lo guardado: un repaso no toca el contenido de las notas. */
 const REVIEW_WRITE = /^\/api\/cards\/[^/]+\/(?:review|restore)$/;
+/** Cambia cuántas nuevas salen hoy de un mazo, no sus tarjetas. */
+const LIMIT_WRITE = /^(\/api\/decks\/[^/]+)\/new-per-day$/;
 const CONTENT_WRITE =
   /^\/api\/(?:decks(?:\/[^/]+(?:\/import)?)?|notes(?:\/[^/]+)?|templates\/import)$/;
 
@@ -74,7 +84,12 @@ export function offlineCacheFor({
 /** Rutas guardadas que dejan de valer cuando se escribe en `pathname`; vacío si no afecta a ninguna. */
 export function outdatedByWrite(pathname: string): RegExp[] {
   if (REVIEW_WRITE.test(pathname)) return [STATS, ACTIVITY, NOTE_PAGES, CARD_STATES];
-  return CONTENT_WRITE.test(pathname) ? OFFLINE_API_PATHS : [];
+  const limited = LIMIT_WRITE.exec(pathname)?.[1];
+  if (limited) return [DECKS, STATS, savedBatchOf(limited)];
+  if (!CONTENT_WRITE.test(pathname)) return [];
+  return ONE_DECK.test(pathname)
+    ? [...OFFLINE_API_PATHS, savedBatchOf(pathname)]
+    : OFFLINE_API_PATHS;
 }
 
 /** Mensaje al service worker: lo que aún esté en camino es de la sesión que se cierra y no se guarda. */

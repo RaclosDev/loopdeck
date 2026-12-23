@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useOnline } from '../hooks/useOnline';
 import { useReturnTo } from '../hooks/useReturnTo';
 import { savedNoteCount } from '../lib/savedNotes';
+import { storedReviews } from '../lib/reviewOutbox';
 import { StudyBar } from './StudyBar';
 
 /** Un modo de estudio que no ha cargado: la misma cabecera, con su salida, y la acción de reintentar. */
@@ -12,6 +13,7 @@ export default function StudyLoadError({
   onRetry,
   returnTo = deckId ? `/hub/${deckId}` : '/',
   needsNetwork = false,
+  account,
 }: {
   deckId?: string;
   /** El modo: «Repaso», «Guía»… */
@@ -20,6 +22,8 @@ export default function StudyLoadError({
   returnTo?: string;
   /** El repaso lo prepara el servidor: sin red se ofrecen los modos que sí funcionan. */
   needsNetwork?: boolean;
+  /** Para decir si hay respuestas suyas esperando la conexión. */
+  account?: string;
 }) {
   const goTo = useReturnTo();
   const online = useOnline();
@@ -37,6 +41,18 @@ export default function StudyLoadError({
     };
   }, [offline, deckId]);
 
+  const [unsent, setUnsent] = useState(false);
+  useEffect(() => {
+    let current = true;
+    if (offline && account)
+      void storedReviews(account).then((reviews) => {
+        if (current) setUnsent(reviews.some((review) => review.deckId === deckId));
+      });
+    return () => {
+      current = false;
+    };
+  }, [offline, account, deckId]);
+
   const retry = useRef(onRetry);
   useEffect(() => {
     retry.current = onRetry;
@@ -44,8 +60,13 @@ export default function StudyLoadError({
   useEffect(() => {
     const back = () => retry.current();
     window.addEventListener('online', back);
-    return () => window.removeEventListener('online', back);
-  }, []);
+    // El fallo puede llegar antes que el aviso de que no hay red: entonces sí se usa lo guardado.
+    if (needsNetwork) window.addEventListener('offline', back);
+    return () => {
+      window.removeEventListener('online', back);
+      window.removeEventListener('offline', back);
+    };
+  }, [needsNetwork]);
 
   return (
     <div className="study-container">
@@ -57,6 +78,9 @@ export default function StudyLoadError({
       />
       <div className="paper-sheet sheet-empty" role="alert">
         <h2>{offline ? 'El repaso necesita conexión' : 'No se han podido cargar las tarjetas'}</h2>
+        {offline && unsent && (
+          <p>Tus respuestas están guardadas y se enviarán solas cuando haya conexión.</p>
+        )}
         {offline && saved > 0 && (
           <div className="study-offline">
             <p>Mientras tanto puedes estudiar así:</p>

@@ -179,6 +179,16 @@ describe('the list of passkeys', () => {
     await waitFor(() => expect(screen.queryByText('Mi móvil')).toBeNull());
   });
 
+  it('one already deleted on another device leaves the list, without an error', async () => {
+    vi.mocked(passkeysApi.list).mockResolvedValue([saved]);
+    vi.mocked(passkeysApi.remove).mockRejectedValue(status(404));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Borrar la llave Mi móvil' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Borrar llave' }));
+    await waitFor(() => expect(screen.queryByText('Mi móvil')).toBeNull());
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('says it could not load them instead of showing none, and retries', async () => {
     vi.mocked(passkeysApi.list).mockRejectedValueOnce(status(500)).mockResolvedValueOnce([saved]);
     show();

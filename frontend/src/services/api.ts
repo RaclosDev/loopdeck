@@ -1,3 +1,4 @@
+import { updateSavedNote } from '../lib/savedBatch';
 import {
   Deck,
   DeckStats,
@@ -42,6 +43,11 @@ export const decksApi = {
   },
   update: async (id: string, data: DeckUpdateBody): Promise<Deck> => {
     const res = await api.put(`/decks/${id}`, data);
+    return res.data;
+  },
+  /** `limit` nulo: sin límite. */
+  limitNewCards: async (id: string, limit: number | null): Promise<Deck> => {
+    const res = await api.put<Deck>(`/decks/${id}/new-per-day`, { limit });
     return res.data;
   },
   delete: async (id: string): Promise<void> => {
@@ -197,10 +203,12 @@ export const notesApi = {
     page: number,
     search: string,
     tag: string,
+    /** Solo las que se han fallado, de más a menos. */
+    failed: boolean,
     signal?: AbortSignal,
   ): Promise<NotePage> => {
     const res = await api.get<NotePage>(deckId ? `/decks/${deckId}/notes/page` : '/notes/page', {
-      params: { page, size: 25, search, tag },
+      params: { page, size: 25, search, tag, ...(failed && { order: 'failed' }) },
       signal,
     });
     return res.data;
@@ -216,11 +224,13 @@ export const notesApi = {
     return res.data;
   },
   update: async (id: string, data: NoteUpdateBody): Promise<Note> => {
-    const res = await api.put(`/notes/${id}`, data);
+    const res = await api.put<Note>(`/notes/${id}`, data);
+    await updateSavedNote(id, res.data);
     return res.data;
   },
   delete: async (id: string): Promise<void> => {
     await api.delete(`/notes/${id}`);
+    await updateSavedNote(id, null);
   },
   importBulk: async (
     deckId: string,

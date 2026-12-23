@@ -9,6 +9,8 @@ export interface ImportJob {
   keys: string[];
   /** Conceptos pedidos que la IA no ha devuelto: no se pierden, vuelven a la lista. */
   missing?: string[];
+  /** Lo que había en el cuadro y no se ha importado, porque las tarjetas venían de un archivo. */
+  kept?: string;
 }
 const BATCH_SIZE = 100;
 
@@ -45,6 +47,14 @@ export function missingConcepts(asked: string[], job: ImportJob): string[] {
   return asked.filter((concept) => !made.has(loosely(concept)));
 }
 
+export const importJobOf = (deckId: string, notes: ImportNoteBody[], kept?: string): ImportJob => ({
+  deckId,
+  notes,
+  kept,
+  saved: 0,
+  keys: Array.from({ length: Math.ceil(notes.length / BATCH_SIZE) }, () => crypto.randomUUID()),
+});
+
 export function createImportJob(deckId: string, response: unknown, tags = ''): ImportJob {
   let generated: unknown = response;
   if (typeof generated === 'string') {
@@ -73,12 +83,7 @@ export function createImportJob(deckId: string, response: unknown, tags = ''): I
       throw new UserError('Una de las tarjetas es demasiado grande.');
     return { noteType: 'basic', fieldsJson, tags };
   });
-  return {
-    deckId,
-    notes,
-    saved: 0,
-    keys: Array.from({ length: Math.ceil(notes.length / BATCH_SIZE) }, () => crypto.randomUUID()),
-  };
+  return importJobOf(deckId, notes);
 }
 
 export async function saveImportJob(

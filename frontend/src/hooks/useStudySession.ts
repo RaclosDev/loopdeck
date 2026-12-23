@@ -21,6 +21,8 @@ import type {
 import { studyBatchOptions } from '../lib/studyQuery';
 import { preparedStudy, previewKey } from '../lib/studyPreparation';
 import { STUDY_DAY_START_HOUR } from '../lib/studyDay';
+import { flushPendingReviews } from '../services/reviewSync';
+import { rememberAnswer, rememberBatch, savedCards } from '../lib/savedBatch';
 import { setReturningCard } from '../lib/returningCards';
 import {
   OUTBOX_EVENT,
@@ -29,7 +31,7 @@ import {
   queueReview,
   retryDelay,
   storedReviews,
-  whileSending,
+  sendOnce,
 } from '../lib/reviewOutbox';
 
 type UndoAction = { pair: DueCardDto; reviewId: string; rating: number };
@@ -71,18 +73,18 @@ const REJECTED_MESSAGE = 'El servidor no ha aceptado una respuesta y se ha desca
 async function sendReview(action: PendingReview): Promise<ReviewResult | 'conflict' | 'rejected'> {
   await action.stored;
   const { requestId } = action;
-  return whileSending(requestId, async () => {
-    try {
-      const result = await studyApi.reviewCard(action.pair.card.id, action.body);
-      await dropReview(requestId);
-      return result;
-    } catch (error) {
-      const kind = classifyReviewError(error);
-      if (kind === 'retry') throw error;
-      await dropReview(requestId);
-      return kind;
-    }
-  });
+  try {
+    const result = await sendOnce(requestId, () =>
+      studyApi.reviewCard(action.pair.card.id, action.body),
+    );
+    await dropReview(requestId);
+    return result;
+  } catch (error) {
+    const kind = classifyReviewError(error);
+    if (kind === 'retry') throw error;
+    await dropReview(requestId);
+    return kind;
+  }
 }
 
 const withEdits = (items: DueCardDto[], edited: Map<string, Note>) =>
@@ -186,6 +188,28 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     waiting.current.clear();
   }, []);
 
+  /** La sesión empezó con las dos tarjetas preparadas y aún no ha llegado la tanda entera. */
+  const incomplete = useRef(false);
+  /** Sin red, añade a la cola lo que quede de la tanda guardada en el dispositivo. */
+  const addSaved = useCallback(
+    async (version: number) => {
+      if (!deckId || !account || navigator.onLine !== false) return;
+      const saved = await savedCards(account, deckId);
+      if (version !== generation.current || !saved.length) return;
+      const answered = new Set(pending.current.map((action) => action.pair.card.id));
+      setQueue((items) => {
+        const ids = new Set(items.map((item) => item.card.id));
+        return [
+          ...items,
+          ...withEdits(saved, edited.current).filter(
+            ({ card }) => !ids.has(card.id) && !answered.has(card.id),
+          ),
+        ];
+      });
+    },
+    [account, deckId, setQueue],
+  );
+
   const fillRemaining = useCallback(
     async (version: number, epoch: number) => {
       if (!deckId) return;
@@ -194,6 +218,8 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           ...studyBatchOptions(deckId, account, order),
           staleTime: 0,
         });
+        incomplete.current = false;
+        if (account) void rememberBatch(account, deckId, batch);
         if (version !== generation.current || epoch !== writeEpoch.current || busy.current) return;
         setQueue((items) => {
           const ids = new Set(items.map((item) => item.card.id));
@@ -209,9 +235,10 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         });
       } catch {
         // The two prepared cards remain usable; the normal refill exposes failures when needed.
+        await addSaved(version);
       }
     },
-    [client, deckId, account, order],
+    [client, deckId, account, order, setQueue, addSaved],
   );
 
   /**
@@ -244,15 +271,48 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       try {
         const key = JSON.stringify(previewKey(deckId, account, order));
         if (initialPreview.current?.key !== key) initialPreview.current = null;
-        const candidate = allowPrepared
+        // Con respuestas de este mazo aún en la cola común, lo preparado puede ser de antes de responderlas: se
+        // pide la tanda y se le quitan. No se espera a la cola: con un servidor lento serían segundos.
+        const before = (account ? await storedReviews(account) : []).filter(
+          (review) => !review.deckId || review.deckId === deckId,
+        );
+        if (version !== generation.current) return;
+        const usePrepared = allowPrepared && !before.length;
+        const candidate = usePrepared
           ? initialPreview.current?.value || preparedStudy(client, deckId, account, order)
           : undefined;
         const preview =
           candidate?.batch.hasMore && !candidate.batch.items.length ? undefined : candidate;
         if (preview) initialPreview.current = { key, value: preview };
-        const batch: StudyBatch =
-          preview?.batch ?? (await fetchBatch(version, allowPrepared ? 10_000 : 0));
+        const answeredHere = async () =>
+          new Set((account ? await storedReviews(account) : []).map((review) => review.cardId));
+        // Las que se han enviado mientras tanto pueden venir como estaban antes; con más repeticiones ya es otra
+        // vuelta de la misma tarjeta, y toca.
+        const sent = new Map(before.map(({ cardId, body }) => [cardId, body.expectedReps]));
+        const isOld = ({ card }: DueCardDto) =>
+          sent.has(card.id) && (card.repetitions ?? 0) <= (sent.get(card.id) ?? Infinity);
+        let batch: StudyBatch =
+          preview?.batch ?? (await fetchBatch(version, usePrepared ? 10_000 : 0));
+        // Una tarjeta con un repaso apuntado y aún sin enviar ya está respondida: no se vuelve a ver.
+        let answered = await answeredHere();
+        if (
+          account &&
+          batch.hasMore &&
+          batch.items.length &&
+          batch.items.every((item) => answered.has(item.card.id) || isOld(item))
+        ) {
+          // Toda la tanda está respondida: las siguientes no llegan hasta que se envíe. Lo hace la cola común,
+          // que además avisa y renueva los recuentos.
+          window.dispatchEvent(new Event(OUTBOX_EVENT));
+          await flushPendingReviews(account);
+          if (version !== generation.current) return;
+          batch = await fetchBatch(version, 0);
+          answered = await answeredHere();
+        }
         if (version !== generation.current) return;
+        // Si hay más que las dos preparadas, la entera se guarda al completarla (fillRemaining).
+        incomplete.current = !!preview && batch.hasMore;
+        if ((!preview || !batch.hasMore) && account) void rememberBatch(account, deckId, batch);
         if (!batch.items.length && batch.hasMore)
           throw new Error('La cola ha cambiado; vuelve a cargarla');
         if (preview)
@@ -264,13 +324,8 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           queryKey: ['studyBatch', deckId, account, order],
           refetchType: 'none',
         });
-        // Una tarjeta con un repaso apuntado y aún sin enviar ya está respondida: no se vuelve a ver.
-        const answered = account
-          ? new Set((await storedReviews(account)).map((review) => review.cardId))
-          : new Set<string>();
-        if (version !== generation.current) return;
         const fresh = withEdits(batch.items, edited.current).filter(
-          (item) => !answered.has(item.card.id),
+          (item) => !answered.has(item.card.id) && !isOld(item),
         );
         if (!fresh.length && batch.hasMore && batch.items.length)
           throw new Error('La cola ha cambiado; vuelve a cargarla');
@@ -287,16 +342,44 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         setQueue(items);
         revealed.current = null;
         setIsFlipped(false);
+        const gone = batch.items.filter(
+          (item) => !fresh.some(({ card }) => card.id === item.card.id),
+        );
+        const left = (total: number, matches: (state: string) => boolean) =>
+          Math.max(0, total - gone.filter(({ card }) => matches(card.state)).length);
         setCounts({
-          new: batch.counts.newCount,
-          learning: batch.counts.learningCount,
-          review: batch.counts.reviewCount,
+          new: left(batch.counts.newCount, (state) => state === 'new'),
+          learning: left(batch.counts.learningCount, (state) => state.includes('learn')),
+          review: left(batch.counts.reviewCount, (state) => state === 'review'),
         });
         setIsComplete(items.length === 0);
         started.current = Date.now();
         if (preview && batch.hasMore) void fillRemaining(version, writeEpoch.current);
       } catch {
-        if (version === generation.current) setLoadError(true);
+        // Sin red se sigue con la tanda guardada en el dispositivo; con red, un fallo es un fallo.
+        const offline =
+          account && navigator.onLine === false ? await savedCards(account, deckId) : [];
+        if (version !== generation.current) return;
+        const back = restored.current;
+        if (!offline.length && !(back && navigator.onLine === false)) return setLoadError(true);
+        // La que se acaba de deshacer va la primera, esté o no en la tanda guardada.
+        const items = withEdits(
+          back ? [back, ...offline.filter(({ card }) => card.id !== back.card.id)] : offline,
+          edited.current,
+        );
+        const count = (matches: (state: string) => boolean) =>
+          items.filter(({ card }) => matches(card.state)).length;
+        setQueue(items);
+        revealed.current = null;
+        restored.current = null;
+        setIsFlipped(false);
+        setCounts({
+          new: count((state) => state === 'new'),
+          learning: count((state) => state.includes('learn')),
+          review: count((state) => state === 'review'),
+        });
+        setIsComplete(false);
+        started.current = Date.now();
       } finally {
         if (version === generation.current) {
           loadingRef.current = false;
@@ -341,6 +424,11 @@ export function useStudySession(deckId: string | undefined, order: string, accou
     clearTimeout(retryTimer.current);
     setSaving(true);
     retryOnLeave.current = null;
+    // Los recuentos de los mazos solo se ven al acabar: pedirlos tras cada respuesta doblaba las peticiones.
+    const renewCounts = () =>
+      void invalidateStudyData(client, deckId, {
+        quiet: version === generation.current && queueRef.current.length > 0,
+      });
     try {
       await client.cancelQueries({ queryKey: ['studyBatch', deckId, account, order] });
       while (actions.length) {
@@ -350,13 +438,13 @@ export function useStudySession(deckId: string | undefined, order: string, accou
           // Otra pestaña o dispositivo ya la repasó, o el servidor no la aceptará nunca:
           // reintentarla no sirve, se descarta.
           actions.shift();
-          void invalidateStudyData(client, deckId);
+          renewCounts();
           if (version === generation.current)
             toast(result === 'conflict' ? CONFLICT_MESSAGE : REJECTED_MESSAGE);
           continue;
         }
         actions.shift();
-        void invalidateStudyData(client, deckId);
+        renewCounts();
         if (version !== generation.current) continue;
         // Con los plazos que tendrá ahora, no los de antes del repaso. Si un servidor anterior no los
         // manda, los botones los dejan en blanco: mejor que anunciar uno que no se va a cumplir.
@@ -380,11 +468,14 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         failures.current = 0;
         setSaveError(false);
         if (!queueRef.current.length) await loadNext(version);
+        // Responder cancela la petición de la tanda entera: se repite, y así queda también guardada.
+        else if (incomplete.current) void fillRemaining(version, writeEpoch.current);
       }
     } catch {
       // Se puede seguir estudiando: la respuesta está guardada y se reintenta sola.
       if (version === generation.current) {
         setSaveError(true);
+        if (incomplete.current || !queueRef.current.length) await addSaved(version);
         retryOnLeave.current = () => void handOver();
         retryTimer.current = setTimeout(
           () => void flushRef.current(),
@@ -477,6 +568,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
       ? queueReview({ requestId, account, deckId, cardId: pair.card.id, body })
       : Promise.resolve();
     pending.current.push({ pair, body, requestId, stored });
+    if (account && deckId) void rememberAnswer(account, deckId, pair.card);
     writeEpoch.current++;
     const state = pair.card.state;
     setCounts((previous) => {
@@ -507,6 +599,7 @@ export function useStudySession(deckId: string | undefined, order: string, accou
         action.pair.card,
         action.reviewId,
       );
+      if (account && deckId) void rememberAnswer(account, deckId, action.pair.card, false);
       void invalidateStudyData(client, deckId);
       if (version !== generation.current) return;
       clearTimeout(waiting.current.get(action.pair.card.id)?.timer);

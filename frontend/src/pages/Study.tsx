@@ -1,5 +1,6 @@
 import { isLongCardContent, parseNoteFields, renderCloze } from '../lib/noteFields';
 import useStore from '../store/useStore';
+import { useOnline } from '../hooks/useOnline';
 import StudyLoadError from '../components/StudyLoadError';
 import {
   useState,
@@ -59,6 +60,7 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
       ? '/'
       : `/hub/${deckId}`;
   const returnLabel = returnTo === '/' ? 'Volver a mis mazos' : 'Volver al mazo';
+  const online = useOnline();
   const settings = useStore((s) => s.settings);
   const { user } = useAuth();
 
@@ -223,38 +225,44 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
     handleUndo,
   ]);
 
-  if (loadError || deckError)
-    return (
-      <StudyLoadError
-        deckId={deckId}
-        title="Repaso"
-        returnTo={returnTo}
-        needsNetwork
-        onRetry={() => {
-          void retryDecks();
-          void loadNext();
-        }}
-      />
-    );
-
   // Ya no quedan tarjetas cargadas y las últimas respuestas siguen sin enviarse.
   if (saveError && queue.length === 0 && !undoing) {
     return (
-      <div className="page-state" role="alert">
-        <h1 className="study-title">Faltan respuestas por enviar</h1>
+      <div className="page-state" role={online ? 'alert' : 'status'}>
+        <h1 className="study-title">
+          {online ? 'Faltan respuestas por enviar' : 'Hecho sin conexión'}
+        </h1>
         <p>
-          Están guardadas en este dispositivo y se enviarán solas, sin duplicarse, en cuanto haya
-          conexión.
+          Tus respuestas están guardadas en este dispositivo y se enviarán solas, sin duplicarse, en
+          cuanto haya conexión.
         </p>
-        <button className="sheet-action" disabled={saving} onClick={() => void retrySave()}>
-          {saving ? 'Enviando…' : 'Reintentar ahora'}
-        </button>
+        {online && (
+          <button className="sheet-action" disabled={saving} onClick={() => void retrySave()}>
+            {saving ? 'Enviando…' : 'Reintentar ahora'}
+          </button>
+        )}
         <button className="sheet-action" onClick={() => goTo(returnTo)}>
           {returnLabel}
         </button>
       </div>
     );
   }
+
+  // Con tarjetas en pantalla se puede seguir aunque la lista de mazos no haya llegado.
+  if (loadError || (deckError && queue.length === 0))
+    return (
+      <StudyLoadError
+        deckId={deckId}
+        title="Repaso"
+        returnTo={returnTo}
+        needsNetwork
+        account={user?.id}
+        onRetry={() => {
+          void retryDecks();
+          void loadNext();
+        }}
+      />
+    );
 
   if (!undoing && (loading || (queue.length === 0 && saving))) {
     // La misma forma que la sesión: barra, tarjeta que ocupa el alto y botón a todo el ancho.
@@ -410,7 +418,10 @@ function StudySession({ deckId }: { deckId: string | undefined }) {
       />
 
       <div aria-live="polite" className="shrink-0 text-center text-xs text-muted-foreground">
-        {saveError && 'Respuestas sin enviar: están guardadas y se reintenta solo.'}
+        {/* Sin red va desde el principio: si saliera al responder, movería la tarjeta. */}
+        {online
+          ? saveError && 'Respuestas sin enviar: están guardadas y se reintenta solo.'
+          : 'Tus respuestas se guardan en el dispositivo.'}
       </div>
 
       {/* Card area */}

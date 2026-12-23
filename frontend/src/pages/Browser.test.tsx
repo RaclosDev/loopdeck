@@ -82,7 +82,7 @@ it('says that the card was deleted elsewhere and refreshes the list', async () =
 });
 
 it('searches in every deck unless one is chosen', () => {
-  expect(notesApi.getPage).toHaveBeenCalledWith('', 0, '', '', expect.anything());
+  expect(notesApi.getPage).toHaveBeenCalledWith('', 0, '', '', false, expect.anything());
 });
 
 it('changes the tags and respects the ones it already had', async () => {
@@ -126,4 +126,14 @@ it('takes the deleted card out at once', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.queryByRole('button', { name: /^Editar/ })).toBeNull();
+});
+
+it('ignores the space the keyboard adds after a word, and leaves it in the box', async () => {
+  fireEvent.keyDown(side('Frente'), { key: 'Escape' });
+  const box = await screen.findByRole('searchbox', { name: 'Buscar tarjetas' });
+  fireEvent.change(box, { target: { value: 'perro ' } });
+  await waitFor(() =>
+    expect(vi.mocked(notesApi.getPage).mock.lastCall?.slice(0, 3)).toEqual(['', 0, 'perro']),
+  );
+  expect(box).toHaveValue('perro ');
 });

@@ -718,6 +718,17 @@ test('auto image offers several photos and builds an image card', async ({ page 
   await expect(editors.nth(1).locator('strong')).toHaveText('PERRO');
 });
 
+/** El principio de un zip y un índice que nombra el documento: lo mínimo que la app da por un Word entero. */
+function smallestWord() {
+  const start = Buffer.from('PK\x03\x04', 'latin1');
+  const index = Buffer.from('word/document.xml', 'latin1');
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt32LE(index.length, 12);
+  end.writeUInt32LE(start.length, 16);
+  return Buffer.concat([start, index, end]);
+}
+
 test('the notes of a deck fill the screen on a phone and can be retried, replaced or removed', async ({
   page,
 }) => {
@@ -751,8 +762,7 @@ test('the notes of a deck fill the screen on a phone and can be retried, replace
   ).setFiles({
     name: 'otro.docx',
     mimeType: 'application/zip',
-    // El principio y el índice de un zip vacío: lo mínimo que la app da por entero.
-    buffer: Buffer.concat([Buffer.from('PK\x03\x04PK\x05\x06', 'latin1'), Buffer.alloc(18)]),
+    buffer: smallestWord(),
   });
   await expect(page.getByText('Apuntes cambiados')).toBeVisible();
   // Al cambiarlos se vuelven a descargar.

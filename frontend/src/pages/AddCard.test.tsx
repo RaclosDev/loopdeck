@@ -16,6 +16,7 @@ vi.mock('../utils/definitionService', () => ({ lookupDefinition: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ana' } }) }));
 const decksState = vi.hoisted(() => ({ dataUpdatedAt: 1, ids: ['deck'] }));
 vi.mock('../hooks/useDecks', () => ({
+  useLimitNewCards: () => ({}),
   useDecks: () => ({
     data: decksState.ids.map((id) => ({ id, name: id === 'deck' ? 'Historia' : 'Otro' })),
     dataUpdatedAt: decksState.dataUpdatedAt,
@@ -338,6 +339,87 @@ it('says which side is missing next to it, and remembers the deck for the next v
   expect(localStorage.getItem('loopdeck_last_deck')).toBe('deck');
 });
 
+describe('pasting cards that are already made', () => {
+  const paste = (value: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    fireEvent.change(screen.getByLabelText(/^Conceptos/), { target: { value } });
+  };
+
+  it('shows how they look and adds them without the AI, as text and with the tags', async () => {
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    paste('List<String>;una lista\nperro;dog\nsuelta');
+    expect(screen.getByRole('list', { name: 'Así quedan' })).toHaveTextContent('List<String>');
+    expect(screen.getByText(/^1 línea no se añadirá/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Etiquetas'), { target: { value: 'java' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Añadir 2 tarjetas/ }));
+    expect(await screen.findByRole('link', { name: 'Ver tarjetas creadas' })).toBeInTheDocument();
+    expect(aiApi.massDefine).not.toHaveBeenCalled();
+    const [deckId, notes] = vi.mocked(notesApi.importBulk).mock.calls[0];
+    expect(deckId).toBe('deck');
+    expect(notes[0]).toEqual({
+      noteType: 'basic',
+      fieldsJson: JSON.stringify({ front: 'List&lt;String&gt;', back: 'una lista' }),
+      tags: 'java',
+    });
+  });
+
+  it('offers to spread the new cards over several days only when there are many', async () => {
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    const add = async (count: number) => {
+      paste(Array.from({ length: count }, (_, i) => `p${i};r${i}`).join('\n'));
+      fireEvent.click(
+        screen.getByRole('button', { name: new RegExp(`^Añadir ${count} tarjetas`) }),
+      );
+      await screen.findByRole('link', { name: 'Ver tarjetas creadas' });
+    };
+    const offer = () => screen.queryByRole('button', { name: 'Repartirlas en varios días' });
+    await add(50);
+    expect(offer()).toBeNull();
+    await add(51);
+    await waitFor(() => expect(offer()).toBeInTheDocument());
+    fireEvent.click(offer()!);
+    expect(await screen.findByRole('dialog', { name: 'Nuevas por día' })).toBeInTheDocument();
+  });
+
+  it('opens a file, and says it when there are no cards in it', async () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'En masa' }));
+    const input = document.querySelector('input[type=file][accept*=".csv"]')!;
+    fireEvent.change(input, { target: { files: [new File(['solo texto'], 'nota.txt')] } });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('No hay tarjetas')),
+    );
+    const csv = new File(['front,back\ngato,cat'], 'palabras.csv');
+    fireEvent.change(input, { target: { files: [csv] } });
+    expect(await screen.findByText('palabras.csv')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Añadir 1 tarjeta/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
+    expect(screen.getByLabelText(/^Conceptos/)).toBeInTheDocument();
+  });
+
+  it('keeps the concepts that were written when the cards come from a file', async () => {
+    vi.mocked(notesApi.importBulk).mockResolvedValue(undefined);
+    open();
+    paste('Mitosis\nMeiosis');
+    fireEvent.change(document.querySelector('input[type=file][accept*=".csv"]')!, {
+      target: { files: [new File(['gato;cat'], 'palabras.csv')] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Añadir 1 tarjeta/ }));
+    await screen.findByRole('link', { name: 'Ver tarjetas creadas' });
+    expect(screen.getByLabelText(/^Conceptos/)).toHaveValue('Mitosis\nMeiosis');
+  });
+
+  it('does not add more than a thousand at once, and leaves the AI at hand', () => {
+    open();
+    paste('a;b\n'.repeat(1001));
+    expect(screen.getByRole('alert')).toHaveTextContent('como máximo 1000');
+    expect(screen.getByRole('button', { name: /^Añadir tarjetas/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /crearlas con IA/ })).toBeInTheDocument();
+  });
+});
+
 describe('importing in bulk', () => {
   it('makes one card per line, commas included, with the tags on screen', async () => {
     vi.mocked(aiApi.massDefine).mockResolvedValue([{ front: 'Uno', back: 'A' }] as never);
@@ -473,4 +555,23 @@ it('does not move the card to another deck because the copy of the device lacks 
   } finally {
     Object.assign(decksState, { dataUpdatedAt: 1, ids: ['deck'] });
   }
+});
+
+it('a card is not added without the picture that is still being prepared', async () => {
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      readAsDataURL() {}
+    },
+  );
+  const { container } = open();
+  type('Frente', 'Término');
+  type('Dorso', 'Significado');
+  fireEvent.change(container.querySelector('input[type=file][accept="image/*"]')!, {
+    target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+  });
+  fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+  await act(async () => undefined);
+  expect(notesApi.create).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });

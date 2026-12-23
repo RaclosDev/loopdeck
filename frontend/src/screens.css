@@ -290,6 +290,12 @@
   justify-content: space-between;
   margin-bottom: -18px;
 }
+/* Los puntos llegan al borde de la hoja; la zona de toque se queda como está. */
+.hub-top .deck-menu-btn {
+  justify-content: flex-end;
+  margin-right: -0.375rem;
+  padding: 0;
+}
 .study-canvas-page .canvas-back {
   margin: 0;
 }
@@ -391,11 +397,27 @@
   grid-template-columns: 1fr auto 1fr;
   white-space: nowrap;
 }
-.study-tools:has(.listen-button) > * {
+/* Sin `:has()` delante: con «> *» detrás, cada tecla recalcularía los estilos de toda la página. */
+.study-tools > * {
   justify-self: start;
 }
 .study-tools > .listen-button ~ * {
   justify-self: end;
+}
+.note-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-medium);
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+.note-draft p {
+  flex: 1 1 100%;
+  margin: 0;
 }
 .deck-voices {
   display: grid;
@@ -799,6 +821,47 @@ body.dark-mode .page-canvas :is(.paper-tabs button[aria-pressed='true']) {
   min-height: 200px;
   resize: vertical;
 }
+.pasted-open {
+  justify-self: start;
+}
+.pasted-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pasted-file > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.pasted-cards {
+  display: grid;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.pasted-cards .row-list {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+.pasted-cards li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.pasted-cards li > * {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pasted-cards strong {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
 .add-card-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -898,6 +961,7 @@ body.dark-mode .page-canvas :is(.paper-tabs button[aria-pressed='true']) {
 .browser-filters .select-menu-btn.is-active .select-menu-chevron {
   color: inherit;
 }
+.browser-filters:focus,
 .note-list:focus {
   outline: none;
 }
@@ -1068,6 +1132,16 @@ body.dark-mode .page-canvas :is(.paper-tabs button[aria-pressed='true']) {
 .week-head strong {
   color: var(--ink);
 }
+.card.stats-failed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 12px 16px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
 .stats-loading {
   display: grid;
   gap: 12px;
@@ -1209,7 +1283,7 @@ body.dark-mode .page-canvas :is(.paper-tabs button[aria-pressed='true']) {
   background: var(--accent-primary);
   color: var(--color-primary-foreground);
   font:
-    400 1.5rem/1 'Anton',
+    400 24px/1 'Anton',
     sans-serif;
   overflow: hidden;
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame } from 'lucide-react';
+import { ChevronRight, Flame } from 'lucide-react';
 import { useActivity, useDecks, useDeckStats } from '../hooks/useDecks';
 import { NoDecks } from '../components/NewDeck';
 import { Skeleton } from '../components/ui/skeleton';
@@ -99,7 +99,7 @@ export default function Stats() {
     0,
   );
   const hasReviews =
-    !!activity && (activity.accuracy !== null || activity.days.some(({ reviews }) => reviews > 0));
+    !!activity && (activity.accuracy != null || activity.days.some(({ reviews }) => reviews > 0));
   // Cada bloque sale en cuanto llega lo suyo, salvo si aún puede que no haya nada que enseñar.
   const undecided =
     (loadingStats && !hasReviews) || (loadingActivity && !loadingStats && !errorStats && !total);
@@ -139,7 +139,7 @@ export default function Stats() {
             <div className="kpi-card">
               <dt className="kpi-label">Aciertos, 30 días</dt>
               <dd className="kpi-value">
-                {activity.accuracy === null ? (
+                {activity.accuracy == null ? (
                   '—'
                 ) : (
                   <>
@@ -159,6 +159,11 @@ export default function Stats() {
                 : undefined
             }
           />
+          {activity.failed && (
+            <Link className="card stats-failed" to="/browser?order=failed">
+              Las que más fallas <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          )}
         </>
       ) : loadingActivity ? (
         <div className="stats-loading" role="status" aria-label="Cargando tu actividad">

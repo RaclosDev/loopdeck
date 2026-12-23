@@ -88,8 +88,10 @@ export function sanitizeHtml(html: string): string {
       'img',
       'hr',
       'div',
+      'del',
+      's',
     ],
-    ALLOWED_ATTR: ['href', 'target', 'class', 'style', 'src', 'alt', 'title'],
+    ALLOWED_ATTR: ['href', 'target', 'class', 'style', 'src', 'alt', 'title', 'start'],
     ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   });
 }

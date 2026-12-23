@@ -6,6 +6,8 @@ export interface Deck {
   presetId: string | null;
   description: string;
   createdAt: string;
+  /** Tarjetas nuevas que salen al día; falta si no hay límite. */
+  newPerDay?: number | null;
 }
 
 export interface DeckStats {
@@ -19,10 +21,12 @@ export interface DeckStats {
 /** Lo repasado, por día de estudio. */
 export interface StudyActivity {
   streak: number;
-  /** Porcentaje de respuestas que no fueron «Olvidada» en 30 días; nulo si no hay ninguna. */
-  accuracy: number | null;
+  /** Porcentaje de respuestas que no fueron «Olvidada» en 30 días; falta si no hay ninguna. */
+  accuracy?: number | null;
   /** Los últimos siete días, el más antiguo primero. */
   days: { date: string; reviews: number }[];
+  /** Si alguna tarjeta se ha fallado al repasarla. Falta en lo guardado por versiones anteriores. */
+  failed?: boolean;
 }
 
 export interface Card {
@@ -134,7 +138,8 @@ export interface StudyNotesChunk {
 }
 
 export interface NotePage {
-  items: { note: Note; state: string }[];
+  /** `lapses`: cuántas veces se ha fallado; solo llega al pedir las que más se fallan. */
+  items: { note: Note; state: string; lapses?: number }[];
   total: number;
   page: number;
   size: number;

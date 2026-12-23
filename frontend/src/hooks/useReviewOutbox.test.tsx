@@ -60,7 +60,7 @@ it('does nothing without an open session', async () => {
 });
 
 it('keeps the reviews while offline and sends them when the network returns', async () => {
-  await saved('one');
+  await saved('kept');
   vi.mocked(studyApi.reviewCard)
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValue({} as never);
@@ -100,8 +100,8 @@ it('keeps retrying by itself and picks up what a study session leaves behind', a
 });
 
 it('sends what is pending before the local data goes, and says how many are left', async () => {
-  await saved('one');
-  await saved('two');
+  await saved('first');
+  await saved('second');
   vi.mocked(studyApi.reviewCard)
     .mockResolvedValueOnce({} as never)
     .mockRejectedValueOnce(new Error('offline'));

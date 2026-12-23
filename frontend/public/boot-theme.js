@@ -12,3 +12,21 @@ try {
 } catch {
   document.documentElement.classList.add('boot-light');
 }
+
+// Con sesión, o en la demo, los archivos de la app se piden ya: los apunta la compilación (vite-session-preload.ts).
+try {
+  const files = document.currentScript?.dataset.session;
+  if (
+    files &&
+    (/^\/demo(\/|$)/.test(location.pathname) || localStorage.getItem('loopdeck_jwt_token'))
+  ) {
+    for (const href of files.split(' ')) {
+      const link = document.createElement('link');
+      link.rel = 'modulepreload';
+      link.href = href;
+      document.head.append(link);
+    }
+  }
+} catch {
+  // Sin almacenamiento no hay sesión guardada: la app los pedirá cuando le hagan falta.
+}

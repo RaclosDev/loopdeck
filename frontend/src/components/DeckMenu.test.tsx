@@ -10,7 +10,12 @@ vi.mock('../lib/speech', async (original) => ({
   ...(await original<typeof import('../lib/speech')>()),
   spokenLanguages: () => device.languages,
 }));
-vi.mock('../hooks/useDecks', () => ({ useDeleteDeck: () => ({}), useUpdateDeck: () => ({}) }));
+const limit = vi.hoisted(() => vi.fn());
+vi.mock('../hooks/useDecks', () => ({
+  useDeleteDeck: () => ({}),
+  useUpdateDeck: () => ({}),
+  useLimitNewCards: () => ({ mutateAsync: limit }),
+}));
 
 const open = () => {
   render(
@@ -46,4 +51,17 @@ it('chooses a language for each side and remembers it, also one no longer instal
   expect(options.at(-1)).toHaveTextContent('Not_valid');
   fireEvent.change(front, { target: { value: 'en-GB' } });
   expect(deckVoices('deck')).toEqual({ front: 'en-GB', back: '' });
+});
+
+it('limits the new cards of a day with one touch', async () => {
+  device.languages = '';
+  open();
+  fireEvent.click(screen.getByRole('button', { name: /Nuevas por día.*Sin límite/ }));
+  expect(await screen.findByRole('button', { name: 'Sin límite' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  fireEvent.click(screen.getByRole('button', { name: '20' }));
+  expect(limit).toHaveBeenCalledWith({ id: 'deck', limit: 20 });
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

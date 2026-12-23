@@ -1,6 +1,9 @@
 import { getTheme } from './utils/theme';
 import { loadStudy } from './lib/studyQuery';
+import { loadDashboard, loadLayout } from './lib/firstScreen';
 import { useEffect, useState, lazy, Suspense } from 'react';
+// Antes que el enrutador: tiene que enterarse primero de cada «atrás». Las pantallas que lo usan llegan después.
+import './hooks/useBackToClose';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppToaster from './components/AppToaster';
 import OfflineNotice from './components/OfflineNotice';
@@ -18,9 +21,9 @@ import { DEMO } from './demo/mode';
 import { useReviewOutbox } from './hooks/useReviewOutbox';
 import { useTimeZoneSync } from './hooks/useTimeZoneSync';
 import { useVersionCheck } from './hooks/useVersionCheck';
-import Dashboard from './pages/Dashboard';
 
-const Layout = lazy(() => import('./components/Layout'));
+const Layout = lazy(loadLayout);
+const Dashboard = lazy(loadDashboard);
 const Study = lazy(loadStudy);
 const StudyHub = lazy(() => import('./pages/StudyHub'));
 const StudyGuide = lazy(() => import('./pages/StudyGuide'));

@@ -1,14 +1,26 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { GraduationCap, MoreVertical, Pencil, Plus, Search, Trash2, Volume2 } from 'lucide-react';
+import {
+  CalendarPlus,
+  Download,
+  GraduationCap,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import type { Deck } from '../types';
 import { useDeleteDeck, useUpdateDeck } from '../hooks/useDecks';
 import { useSpokenLanguages } from '../hooks/useSpokenLanguages';
+import { cardsText } from '../lib/countText';
 import { errorMessage } from '../lib/errorMessage';
 import BottomSheet from './BottomSheet';
 import DeckNameDialog from './DeckNameDialog';
 import DeckVoicesDialog from './DeckVoicesDialog';
+import NewPerDayDialog, { limitText } from './NewPerDayDialog';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 
@@ -26,7 +38,7 @@ export default function DeckMenu({
 }) {
   const deleteDeck = useDeleteDeck();
   const updateDeck = useUpdateDeck();
-  const [open, setOpen] = useState<'menu' | 'rename' | 'voices' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'rename' | 'limit' | 'voices' | 'delete' | null>(null);
   const languages = useSpokenLanguages();
   const close = () => setOpen(null);
   /** Un doble clic llega antes de que el diálogo se cierre. */
@@ -70,6 +82,22 @@ export default function DeckMenu({
     }
   };
 
+  const download = async () => {
+    close();
+    if (working.current) return;
+    working.current = true;
+    const notice = toast.loading('Preparando el archivo…');
+    try {
+      const { exportDeck } = await import('../services/deckExport');
+      const count = await exportDeck(deck);
+      toast.success(`${cardsText(count)} en un CSV, sin fotos ni formato`, { id: notice });
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se ha podido descargar el mazo.'), { id: notice });
+    } finally {
+      working.current = false;
+    }
+  };
+
   return (
     <>
       <Button
@@ -102,12 +130,21 @@ export default function DeckMenu({
             <Pencil className="bottom-sheet-item-icon" aria-hidden="true" />
             <span>Cambiar nombre</span>
           </button>
+          <button type="button" className="bottom-sheet-item" onClick={() => setOpen('limit')}>
+            <CalendarPlus className="bottom-sheet-item-icon" aria-hidden="true" />
+            <span>Nuevas por día</span>
+            <span className="bottom-sheet-item-value">{limitText(deck.newPerDay)}</span>
+          </button>
           {languages.length > 0 && (
             <button type="button" className="bottom-sheet-item" onClick={() => setOpen('voices')}>
               <Volume2 className="bottom-sheet-item-icon" aria-hidden="true" />
               <span>Escuchar las tarjetas</span>
             </button>
           )}
+          <button type="button" className="bottom-sheet-item" onClick={() => void download()}>
+            <Download className="bottom-sheet-item-icon" aria-hidden="true" />
+            <span>Descargar tarjetas</span>
+          </button>
           <button
             type="button"
             className="bottom-sheet-item is-danger"
@@ -126,6 +163,13 @@ export default function DeckMenu({
         initialName={deck.name}
         onClose={close}
         onConfirm={(name) => void rename(name)}
+        onCloseAutoFocus={focusButton}
+      />
+
+      <NewPerDayDialog
+        deck={deck}
+        open={open === 'limit'}
+        onClose={close}
         onCloseAutoFocus={focusButton}
       />
 

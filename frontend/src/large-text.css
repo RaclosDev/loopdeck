@@ -1,0 +1,54 @@
+/*
+ * Con la letra del sistema mucho más grande. En una media query, 1em es ese tamaño: un móvil de 390 px mide 24em de
+ * serie y 12em al 200 %. Lo que iba en fila pasa a ocupar dos renglones en vez de partir las palabras.
+ */
+@media (max-width: 17em) {
+  .canvas-heading,
+  .templates-page .row-item,
+  .settings-theme-row,
+  .add-card-tools,
+  .paper-tabs {
+    flex-wrap: wrap;
+  }
+  .templates-page .row-item > div,
+  .settings-theme-row > span {
+    flex-basis: 70%;
+  }
+  .row-item > .settings-theme.paper-tabs {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .paper-tabs button {
+    flex: 1 1 auto;
+  }
+  .auth-paper h1 {
+    font-size: min(1.5rem, 12vw);
+  }
+  .canvas-heading h1,
+  .row-item > :is(span, div) {
+    overflow-wrap: break-word;
+  }
+  .add-card-tools-gap {
+    display: none;
+  }
+  .hub-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study-counts:not(.study-counts--compact) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study-counts:not(.study-counts--compact) .study-count {
+    flex-direction: row-reverse;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .study-counts:not(.study-counts--compact) .study-count + .study-count {
+    border-top: 1px solid var(--app-rule);
+    border-left: 0;
+  }
+  /* La barra tiene el ancho de la pantalla para cuatro rótulos: crecen hasta donde caben. */
+  .mobile-bottom-label {
+    font-size: min(0.6875rem, 3.6vw);
+  }
+}

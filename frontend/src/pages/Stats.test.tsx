@@ -85,3 +85,30 @@ it('waits to know whether there is anything before showing zeros or an empty pag
   arrive({ d: { newCount: 0, learningCount: 0, reviewCount: 0, totalCount: 0 } });
   expect(await screen.findByText('Sin datos aún')).toBeInTheDocument();
 });
+
+it('leads to the cards that are failed most, only if there are any', async () => {
+  vi.mocked(decksApi.getActivity).mockResolvedValue({ streak: 1, accuracy: 91, days: week });
+  const { unmount } = open();
+  await screen.findByText('Racha');
+  expect(screen.queryByRole('link', { name: 'Las que más fallas' })).toBeNull();
+  unmount();
+  vi.mocked(decksApi.getActivity).mockResolvedValue({
+    streak: 1,
+    accuracy: 91,
+    days: week,
+    failed: true,
+  });
+  open();
+  expect(await screen.findByRole('link', { name: 'Las que más fallas' })).toHaveAttribute(
+    'href',
+    '/browser?order=failed',
+  );
+});
+
+it('without reviews in thirty days the server leaves the accuracy out', async () => {
+  vi.mocked(decksApi.getActivity).mockResolvedValue({ streak: 0, days: week });
+  open();
+  expect((await screen.findByText('Aciertos, 30 días')).nextElementSibling).toHaveTextContent(
+    /^—$/,
+  );
+});

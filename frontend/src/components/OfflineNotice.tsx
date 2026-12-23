@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { WifiOff } from 'lucide-react';
 import { useOnline } from '../hooks/useOnline';
 
@@ -7,6 +8,11 @@ import { useOnline } from '../hooks/useOnline';
  */
 export default function OfflineNotice() {
   const online = useOnline();
+  // Baja la página lo que ocupa el aviso (index.css).
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('is-offline', !online);
+    return () => document.documentElement.classList.remove('is-offline');
+  }, [online]);
   return (
     <div
       aria-live="polite"
@@ -14,7 +20,7 @@ export default function OfflineNotice() {
       style={{ top: 'env(safe-area-inset-top, 0px)' }}
     >
       {!online && (
-        <p className="offline-pill m-0 flex items-center gap-1.5 rounded-b-md border border-t-0 border-[var(--border-medium)] bg-card px-3 py-0.5 text-xs font-semibold text-foreground">
+        <p className="m-0 flex items-center gap-1.5 rounded-b-md border border-t-0 border-[var(--border-medium)] bg-card px-3 py-0.5 text-xs font-semibold text-foreground">
           <WifiOff size={12} aria-hidden="true" />
           Sin conexión
         </p>

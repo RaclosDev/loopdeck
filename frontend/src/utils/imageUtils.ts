@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import { cleanPastedHtml, htmlToText } from '../lib/utils';
 
 /**
@@ -54,6 +55,8 @@ export const compressImageFromPaste = (
 export const handleCardPaste = async (
   e: React.ClipboardEvent<HTMLDivElement> | ClipboardEvent,
   onImageInsert?: () => void,
+  /** La imagen pegada se está preparando: lo que se guarde ahora iría sin ella. */
+  onPicking?: (picking: boolean) => void,
 ) => {
   const clipboardData =
     (e as React.ClipboardEvent<HTMLDivElement>).clipboardData ||
@@ -78,6 +81,7 @@ export const handleCardPaste = async (
       e.preventDefault(); // Prevent default paste of raw large image
       const file = item.getAsFile();
       if (file) {
+        onPicking?.(true);
         try {
           const compressedDataUrl = await compressImageFromPaste(file);
           // Insert the compressed image at cursor position
@@ -88,8 +92,10 @@ export const handleCardPaste = async (
           if (onImageInsert) {
             onImageInsert();
           }
-        } catch (err) {
-          console.error('Error compressing image:', err);
+        } catch {
+          toast.error('No se ha podido leer la imagen.');
+        } finally {
+          onPicking?.(false);
         }
       }
       break; // Only handle the first image

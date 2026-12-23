@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios';
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePasskeyAutoSignIn } from './usePasskeySignIn';
@@ -51,5 +52,29 @@ describe('usePasskeyAutoSignIn', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(startLogin).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('si la cuenta ya no tiene la llave, deja de pedirla sola', async () => {
+    localStorage.setItem(DEVICE_KEY, '1');
+    const encoder = new ArrayBuffer(1);
+    get.mockResolvedValue({
+      id: 'x',
+      rawId: encoder,
+      type: 'public-key',
+      response: { clientDataJSON: encoder, authenticatorData: encoder, signature: encoder },
+      getClientExtensionResults: () => ({}),
+    });
+    finishLogin.mockRejectedValue(
+      new AxiosError('no', 'ERR', undefined, undefined, { status: 401 } as never),
+    );
+    for (const seen of ['2', '3']) {
+      const { unmount } = renderHook(() => usePasskeyAutoSignIn(true, vi.fn()));
+      await waitFor(() => expect(localStorage.getItem(DEVICE_KEY)).toBe(seen));
+      unmount();
+    }
+    startLogin.mockClear();
+    renderHook(() => usePasskeyAutoSignIn(true, vi.fn()));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(startLogin).not.toHaveBeenCalled();
   });
 });

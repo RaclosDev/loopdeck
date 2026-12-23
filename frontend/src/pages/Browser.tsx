@@ -9,6 +9,7 @@ import { cardExcerpt } from '../lib/cardHtml';
 import { readableText } from '../utils/quizOptions';
 import NoteEditor from '../components/NoteEditor';
 import { GONE_NOTE, isGone } from '../lib/goneNote';
+import { forgetNoteDraft } from '../lib/noteDraft';
 import { tagList } from '../lib/tags';
 import type { NotePage } from '../types';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -16,6 +17,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { notesApi } from '../services/api';
 import { Note } from '../types';
 import { useDecks } from '../hooks/useDecks';
+import { afterLayerCloses } from '../hooks/useBackToClose';
 import { NoDecks } from '../components/NewDeck';
 import { Button } from '../components/ui/button';
 import {
@@ -29,7 +31,11 @@ import { Skeleton } from '../components/ui/skeleton';
 import { SelectMenu } from '@/components/ui/select-menu';
 import { Search, X } from 'lucide-react';
 
-type BrowserNote = Note & { parsedFields: Record<string, string>; state: string };
+type BrowserNote = Note & {
+  parsedFields: Record<string, string>;
+  state: string;
+  lapses?: number;
+};
 
 const phaseOf = (state: string) => {
   if (state === 'new') return { tone: 'new', label: 'Nueva' };
@@ -38,6 +44,9 @@ const phaseOf = (state: string) => {
 };
 const frontOf = (note: BrowserNote) =>
   note.parsedFields.front || filledCloze(note.parsedFields.text || '');
+
+/** Lo que admite el servidor. */
+const MAX_SEARCH = 500;
 
 export default function Browser() {
   const queryClient = useQueryClient();
@@ -54,24 +63,31 @@ export default function Browser() {
   /** Vacío: todos los mazos. */
   const selectedDeckId = decks.find((deck) => deck.id === initialDeck)?.id || '';
   const selectedTag = searchParams.get('tag') || '';
-  const search = searchParams.get('q') || '';
+  /** Se llega desde Progreso: solo las falladas, de más a menos. */
+  const failed = searchParams.get('order') === 'failed';
+  const search = (searchParams.get('q') || '').trim().slice(0, MAX_SEARCH);
   const page = Math.min(100_000, Math.max(0, Math.floor(Number(searchParams.get('page')) || 0)));
   const [searchQuery, setSearchQuery] = useState(search);
   const [editingNote, setEditingNote] = useState<BrowserNote | null>(null);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const dialogOpen = editingNote !== null || deletingNoteId !== null;
-  useEffect(() => setSearchQuery(search), [search]);
+  const typed = searchQuery.trim();
+  // Si la dirección cambia por otra vía (atrás, un enlace). El espacio final, que ponen muchos teclados, se queda.
+  useEffect(
+    () => setSearchQuery((current) => (current.trim() === search ? current : search)),
+    [search],
+  );
   useEffect(() => {
     // Con un diálogo abierto la búsqueda espera: cambiaría la dirección de la entrada del diálogo.
-    if (searchQuery === search || dialogOpen) return;
+    if (typed === search || dialogOpen) return;
     const timer = setTimeout(() => {
       const params = new URLSearchParams(searchParams);
-      params.set('q', searchQuery);
+      params.set('q', typed);
       params.delete('page');
       setSearchParams(params, { replace: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchQuery, search, dialogOpen, searchParams, setSearchParams]);
+  }, [typed, search, dialogOpen, searchParams, setSearchParams]);
   const changeFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams);
     value ? params.set(key, value) : params.delete(key);
@@ -82,6 +98,9 @@ export default function Browser() {
   };
   /** La página nueva empieza por su primera tarjeta, también para el teclado. */
   const listRef = useRef<HTMLUListElement>(null);
+  const filtersRef = useRef<HTMLDivElement>(null);
+  /** Lo que se ha tocado ya no está: el foco sigue en la lista o, si no hay, en los filtros. */
+  const keepFocus = () => (listRef.current ?? filtersRef.current)?.focus({ preventScroll: true });
   const goToPage = (next: number) => {
     changeFilter('page', String(next));
     listRef.current?.focus({ preventScroll: true });
@@ -89,6 +108,7 @@ export default function Browser() {
   const clearFilters = () => {
     setSearchQuery('');
     setSearchParams({}, { replace: true });
+    keepFocus();
   };
 
   const [deleting, setDeleting] = useState(false);
@@ -100,8 +120,9 @@ export default function Browser() {
     isPlaceholderData: updatingNotes,
     refetch: refetchNotes,
   } = useQuery({
-    queryKey: ['notePage', selectedDeckId, user?.id, page, search, selectedTag],
-    queryFn: ({ signal }) => notesApi.getPage(selectedDeckId, page, search, selectedTag, signal),
+    queryKey: ['notePage', selectedDeckId, user?.id, page, search, selectedTag, failed],
+    queryFn: ({ signal }) =>
+      notesApi.getPage(selectedDeckId, page, search, selectedTag, failed, signal),
     enabled: decks.length > 0,
     staleTime: 60_000,
     // Al buscar, filtrar o pasar de página se deja la lista anterior hasta que llega la nueva, en
@@ -115,11 +136,14 @@ export default function Browser() {
     enabled: decks.length > 0,
     staleTime: 300_000,
   });
-  const filteredNotes: BrowserNote[] = (browserData?.items || []).map(({ note, state }) => ({
-    ...note,
-    state,
-    parsedFields: parseNoteFields(note.fieldsJson),
-  }));
+  const filteredNotes: BrowserNote[] = (browserData?.items || []).map(
+    ({ note, state, lapses }) => ({
+      ...note,
+      state,
+      lapses,
+      parsedFields: parseNoteFields(note.fieldsJson),
+    }),
+  );
   // Escribir en el buscador o en el editor no vuelve a leer todas las tarjetas.
   const excerpts = useMemo(
     () =>
@@ -128,17 +152,21 @@ export default function Browser() {
         return {
           front: front || '(Vacío)',
           back: cardExcerpt(note.parsedFields.back || '') || '(Vacío)',
-          name: readableText(front).slice(0, 60),
+          // Con solo una foto delante, se la llama por el dorso.
+          name: (readableText(front) || readableText(note.parsedFields.back || '')).slice(0, 60),
         };
       }),
     [browserData],
   );
   const total = browserData?.total || 0;
   const loading = loadingDecks || loadingNotes;
-  const filtered = !!search || !!selectedTag;
+  const filtered = !!search || !!selectedTag || failed;
   useEffect(() => {
     if (browserData && !updatingNotes && !browserData.items.length && page > 0)
-      changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1)));
+      // Con el diálogo de borrar cerrándose cambiaría la dirección de su entrada, no la de la lista.
+      afterLayerCloses(() =>
+        changeFilter('page', String(Math.max(0, Math.ceil(browserData.total / 25) - 1))),
+      );
   }, [browserData, updatingNotes, page]);
 
   const forgetGoneNote = () => {
@@ -162,6 +190,7 @@ export default function Browser() {
     setDeleting(true);
     try {
       await notesApi.delete(deletingNoteId);
+      if (editingNote) forgetNoteDraft(editingNote);
       setEditingNote(null);
       await showInList((shown) => {
         const items = shown.items.filter((item) => item.note.id !== deletingNoteId);
@@ -190,7 +219,7 @@ export default function Browser() {
 
   return (
     <div className="fade-in browser-page">
-      <div className="browser-filters" role="search">
+      <div className="browser-filters" role="search" ref={filtersRef} tabIndex={-1}>
         <span className="browser-search">
           <Search size={18} aria-hidden="true" />
           <input
@@ -198,6 +227,7 @@ export default function Browser() {
             aria-label="Buscar tarjetas"
             className="form-input browser-search-input"
             placeholder="Buscar"
+            maxLength={MAX_SEARCH}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -236,9 +266,25 @@ export default function Browser() {
             options={[
               { value: '', label: 'Todas las etiquetas' },
               { separator: true as const },
-              ...tags.map((tag) => ({ value: tag, label: tag })),
+              // La elegida sigue ahí aunque ya no la lleve ninguna.
+              ...(selectedTag && !tags.includes(selectedTag) ? [selectedTag, ...tags] : tags).map(
+                (tag) => ({ value: tag, label: tag }),
+              ),
             ]}
           />
+        )}
+        {failed && (
+          <button
+            type="button"
+            className="select-menu-btn select-menu-btn--pill is-active"
+            aria-label="Quitar «Las que más fallas»"
+            onClick={() => {
+              changeFilter('order', '');
+              keepFocus();
+            }}
+          >
+            Las que más fallas <X size={16} aria-hidden="true" />
+          </button>
         )}
       </div>
       <p className={filtered && total > 0 ? 'browser-count' : 'sr-only'} role="status">
@@ -287,6 +333,8 @@ export default function Browser() {
           {filteredNotes.map((note, index) => {
             const phase = phaseOf(note.state);
             const where = [
+              // Lo primero, para que un mazo o unas etiquetas largas no lo corten.
+              note.lapses && `${note.lapses} ${note.lapses === 1 ? 'fallo' : 'fallos'}`,
               !selectedDeckId && decks.find((deck) => deck.id === note.deckId)?.name,
               ...tagList(note.tags),
             ].filter(Boolean);
@@ -315,7 +363,9 @@ export default function Browser() {
                 <button
                   type="button"
                   className="note-row-open"
-                  aria-label={`Editar «${excerpts[index].name}»`}
+                  aria-label={
+                    excerpts[index].name ? `Editar «${excerpts[index].name}»` : 'Editar tarjeta'
+                  }
                   onClick={() => setEditingNote(note)}
                 />
               </li>
@@ -324,7 +374,8 @@ export default function Browser() {
         </ul>
       )}
 
-      {total > 25 && (
+      {/* Si una página no ha llegado, se puede volver a la anterior. */}
+      {(total > 25 || (isErrorNotes && page > 0)) && (
         <nav
           className="flex flex-wrap items-center justify-between gap-3 my-6"
           aria-label="Páginas de notas"
@@ -340,7 +391,8 @@ export default function Browser() {
             role="status"
             className="order-first w-full text-center whitespace-nowrap sm:order-none sm:w-auto"
           >
-            Página {page + 1} de {Math.ceil(total / 25)}
+            Página {page + 1}
+            {total > 0 && ` de ${Math.ceil(total / 25)}`}
           </span>
           <Button
             variant="secondary"
@@ -368,7 +420,13 @@ export default function Browser() {
       />
 
       <Dialog open={!!deletingNoteId} onOpenChange={(open) => !open && setDeletingNoteId(null)}>
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            if (editingNote) return;
+            event.preventDefault();
+            keepFocus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Eliminar tarjeta</DialogTitle>
           </DialogHeader>

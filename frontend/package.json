@@ -27,6 +27,7 @@
     "axios": "^1.22.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "country-flag-emoji-polyfill": "^0.1.10",
     "docx-preview": "^0.4.1",
     "dompurify": "^3.5.2",
     "jwt-decode": "^4.0.0",

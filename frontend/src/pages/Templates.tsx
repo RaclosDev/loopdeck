@@ -11,7 +11,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { cardsText } from '../lib/countText';
 import { Skeleton } from '../components/ui/skeleton';
-import { Map, Globe, Flag, BookOpen } from 'lucide-react';
+import { Map, Globe, Flag, BookOpen, Loader2 } from 'lucide-react';
 
 function getCategoryIcon(icon?: string, category?: string) {
   switch ((icon || category)?.toLowerCase()) {
@@ -122,9 +122,15 @@ export default function Templates() {
                         variant="outline"
                         onClick={() => handleImportTemplate(template.id)}
                         disabled={importingId !== null}
-                        aria-label={`Añadir ${template.name}`}
+                        aria-label={`${importingId === template.id ? 'Añadiendo' : 'Añadir'} ${template.name}`}
                       >
-                        {importingId === template.id ? 'Añadiendo…' : 'Añadir'}
+                        {/* El botón no cambia de ancho: movería el nombre y la lista. */}
+                        <span className={importingId === template.id ? 'invisible' : undefined}>
+                          Añadir
+                        </span>
+                        {importingId === template.id && (
+                          <Loader2 className="absolute animate-spin" aria-hidden="true" />
+                        )}
                       </Button>
                     )}
                   </li>

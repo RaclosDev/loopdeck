@@ -1,3 +1,13 @@
+/* Windows no dibuja las banderas: enseña «ES». Solo se descarga cuando hay una en pantalla. */
+@font-face {
+  font-family: 'Twemoji Country Flags';
+  src: url('country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2') format('woff2');
+  font-display: swap;
+  unicode-range:
+    U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074,
+    U+E0077, U+E007F;
+}
+
 :root {
   /* Background */
   --wall: #0f172a;
@@ -37,7 +47,9 @@
   /* Gradients */
 
   /* Typography */
-  --font-main: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-main:
+    'Twemoji Country Flags', 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont,
+    sans-serif;
 
   /* Spacing */
   --space-sm: 0.5rem;
@@ -134,7 +146,7 @@ body {
   --mobile-nav-gap: 24px;
 }
 /* El aviso de «Sin conexión» va arriba del todo: la página baja lo que ocupa para que no tape el título. */
-body:has(.offline-pill) {
+:root.is-offline {
   --safe-top: calc(env(safe-area-inset-top, 0px) + 22px);
 }
 
@@ -353,8 +365,8 @@ body.light-mode .theme-toggle-btn {
   border-radius: 50%;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 1.125rem;
+  /* En píxeles, como el círculo: con la letra del sistema grande se saldría de él. */
+  font: 400 18px/1.5 var(--font-display);
   cursor: pointer;
 }
 
@@ -734,6 +746,12 @@ body.light-mode .theme-toggle-btn {
 .bottom-sheet-item.active {
   border-color: var(--accent-primary);
   font-weight: 600;
+}
+
+.bottom-sheet-item-value {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.875rem;
 }
 
 .bottom-sheet-item-icon {
