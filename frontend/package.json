@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "@babel/eslint-parser": "^7.29.20",
-    "@babel/plugin-syntax-typescript": "^7.29.17",
+    "@babel/plugin-syntax-typescript": "^8.1.5",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
